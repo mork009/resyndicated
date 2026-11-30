@@ -24,6 +24,7 @@
 #include "playtest_loadout_dialog.h"
 #include "editor_config.h"
 #include "mission_properties_dialog.h"
+#include "mission_validator.h"
 #include "dialog_theme.h"
 
 #include <cstdlib>
@@ -31,12 +32,10 @@
 #include <format>
 #include <string>
 #include <vector>
-#include <unordered_set>
 #include <atomic>
 #include <thread>
 #include <windows.h>
 
-#include "tile_rasterizer.h"
 #include "rs-utils/io/file.h"
 #include "rs-utils/log/log.h"
 #include "rs-kernel/mgr/missionmanager.h"
@@ -50,6 +49,17 @@ bool PlaytestManager::isPlaytesting() {
     return s_isPlaytestingActive.load();
 }
 
+static std::wstring utf8ToWide(const std::string &utf8) {
+    if (utf8.empty()) return {};
+    int len = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), nullptr, 0);
+    if (len <= 0) {
+        return std::wstring(utf8.begin(), utf8.end());
+    }
+    std::wstring out(static_cast<size_t>(len), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), out.data(), len);
+    return out;
+}
+
 MissionValidationReport PlaytestManager::validateMissionPlayability(rs_knl::Mission *pMission) {
     MissionValidationReport report;
     if (!pMission) {
@@ -57,150 +67,15 @@ MissionValidationReport PlaytestManager::validateMissionPlayability(rs_knl::Miss
         return report;
     }
 
-    // Always rebuild the navigation graph before validation so walkability checks
-    // accurately evaluate all newly painted or modified map tiles!
-    pMission->buildNavigationGraph();
-
-    // 1. Check for Player's Agents (Slots 0..3)
-    int playerAgentCount = 0;
-    int unwalkableSpawnCount = 0;
-    for (size_t i = 0; i < pMission->numPeds(); ++i) {
-        rs_knl::PedInstance *p = pMission->ped(i);
-        if (p && p->isOurAgent()) {
-            playerAgentCount++;
-            if (pMission->map() && !pMission->isTileWalkable(p->tileX(), p->tileY(), p->tileZ())) {
-                unwalkableSpawnCount++;
-                rs_eng::Tile *t = pMission->map()->getTileAt(p->tileX(), p->tileY(), p->tileZ());
-                uint8_t tid = t ? static_cast<uint8_t>(t->id()) : 0;
-                std::string typeName = t ? TileRasterizer::instance().getTileTypeName(static_cast<uint8_t>(t->type())) : "Out of bounds";
-                std::wstring wTypeName(typeName.begin(), typeName.end());
-                report.warnings.push_back(std::format(
-                    L"Player's Agent #{} at ({}, {}, {}) is on tile #{:03} [{}] which is not walkable. Place it on a walkable Ground, Road, or Platform tile.",
-                    p->id() + 1, p->tileX(), p->tileY(), p->tileZ(), tid, wTypeName
-                ));
-            }
+    ValidationReport vr = MissionValidator::validate(pMission);
+    for (const auto &iss : vr.issues) {
+        std::wstring text = utf8ToWide(iss.entityDesc + ": " + iss.message);
+        if (iss.severity == ValidationSeverity::Error) {
+            report.errors.push_back(std::move(text));
+        } else {
+            report.warnings.push_back(std::move(text));
         }
     }
-
-    if (playerAgentCount != 4) {
-        report.errors.push_back(std::format(
-            L"Player's Agents: The mission contains {} Player's Agents. Exactly 4 player agents must be placed on the map.",
-            playerAgentCount
-        ));
-    }
-
-    if (pMission->numPeds() > 256) {
-        report.errors.push_back(std::format(
-            L"Too Many Pedestrians: The mission has {} pedestrians, exceeding the maximum limit of 256 supported by the Syndicate binary level format.",
-            pMission->numPeds()
-        ));
-    }
-
-    std::unordered_set<uint16_t> seenPlaytestPedIds;
-    for (size_t i = 0; i < pMission->numPeds(); ++i) {
-        auto *p = pMission->ped(i);
-        if (!p) continue;
-        if (seenPlaytestPedIds.count(p->id()) > 0) {
-            report.errors.push_back(std::format(
-                L"Duplicate Pedestrian ID #{}: Multiple pedestrians share ID #{}. Each pedestrian must have a unique ID (0..255).",
-                p->id(), p->id()
-            ));
-            break;
-        }
-        seenPlaytestPedIds.insert(p->id());
-    }
-
-    if (pMission->numVehicles() > 64) {
-        report.errors.push_back(std::format(
-            L"Too Many Vehicles: The mission has {} vehicles, exceeding the maximum limit of 64 supported by the Syndicate binary level format.",
-            pMission->numVehicles()
-        ));
-    }
-
-    if (pMission->numStatics() > 400) {
-        report.errors.push_back(std::format(
-            L"Too Many Static Objects: The mission has {} static objects, exceeding the maximum limit of 400 supported by the Syndicate binary level format.",
-            pMission->numStatics()
-        ));
-    }
-
-    // Check if there are ANY walkable tiles reached on the entire map
-    int totalWalkableTiles = 0;
-    if (pMission->map()) {
-        int maxTx = pMission->map()->maxTx();
-        int maxTy = pMission->map()->maxTy();
-        int maxTz = pMission->map()->maxTz();
-        for (int z = 0; z < maxTz; ++z) {
-            for (int y = 0; y < maxTy; ++y) {
-                for (int x = 0; x < maxTx; ++x) {
-                    if (pMission->isTileWalkable(x, y, z)) {
-                        totalWalkableTiles++;
-                    }
-                }
-            }
-        }
-    }
-
-    if (playerAgentCount > 0 && totalWalkableTiles == 0) {
-        report.warnings.push_back(
-            L"No Walkable Tiles: The map contains 0 walkable tiles reachable by the squad. In Syndicate, Tile #000 is empty void. Paint walkable ground (e.g., Concrete, Pavement, Road) under the Player's Agents so they can stand and navigate."
-        );
-    }
-
-    // 2. Check Objectives
-    if (pMission->numObjectives() == 0) {
-        report.warnings.push_back(
-            L"No Mission Objectives: The mission has no objectives defined. The squad will have no victory conditions."
-        );
-    } else {
-        if (pMission->numObjectives() > 6) {
-            report.warnings.push_back(
-                L"Too Many Objectives: Mission defines more than 6 objectives (Syndicate binary level format supports up to 6)."
-            );
-        }
-
-        bool hasPersuadeOrProtectOrUseVehicle = false;
-        bool hasEvacuate = false;
-
-        for (size_t i = 0; i < pMission->numObjectives(); ++i) {
-            rs_knl::ObjectiveDesc *obj = pMission->objective(i);
-            if (!obj) continue;
-
-            if (auto *op = dynamic_cast<rs_knl::ObjPersuade*>(obj)) {
-                hasPersuadeOrProtectOrUseVehicle = true;
-                if (!op->target()) {
-                    report.errors.push_back(std::format(L"Objective #{}: Persuade target Ped is missing or invalid.", i + 1));
-                }
-            } else if (auto *oa = dynamic_cast<rs_knl::ObjAssassinate*>(obj)) {
-                if (!oa->target()) {
-                    report.errors.push_back(std::format(L"Objective #{}: Assassinate target Ped is missing or invalid.", i + 1));
-                }
-            } else if (auto *opr = dynamic_cast<rs_knl::ObjProtect*>(obj)) {
-                hasPersuadeOrProtectOrUseVehicle = true;
-                if (!opr->target()) {
-                    report.errors.push_back(std::format(L"Objective #{}: Protect target Ped is missing or invalid.", i + 1));
-                }
-            } else if (auto *odv = dynamic_cast<rs_knl::ObjDestroyVehicle*>(obj)) {
-                if (!odv->target()) {
-                    report.errors.push_back(std::format(L"Objective #{}: Destroy Vehicle target is missing or invalid.", i + 1));
-                }
-            } else if (auto *ouv = dynamic_cast<rs_knl::ObjUseVehicle*>(obj)) {
-                hasPersuadeOrProtectOrUseVehicle = true;
-                if (!ouv->target()) {
-                    report.errors.push_back(std::format(L"Objective #{}: Use Vehicle target is missing or invalid.", i + 1));
-                }
-            } else if (dynamic_cast<rs_knl::ObjEvacuate*>(obj)) {
-                hasEvacuate = true;
-            }
-        }
-
-        if (hasPersuadeOrProtectOrUseVehicle && !hasEvacuate) {
-            report.warnings.push_back(
-                L"Missing Evacuate Objective: The mission contains a Persuade, Protect, or Use Vehicle objective, but no Evacuate zone is defined. These objectives typically require an Evacuate objective to complete the mission."
-            );
-        }
-    }
-
     return report;
 }
 

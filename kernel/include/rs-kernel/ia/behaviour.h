@@ -26,6 +26,8 @@
 #define IA_BEHAVIOUR_H_
 
 #include <list>
+#include <utility>
+#include <vector>
 
 #include "rs-utils/misc/timer.h"
 #include "rs-kernel/ia/actions.h"
@@ -270,6 +272,38 @@ private:
     PedInstance *pArmedPed_;
 };
 
+/*!
+ * Component for criminals (kPedTypeCriminal).
+ * Criminals remain passive until attacked (kBehvEvtHit):
+ * if armed with a usable shooting weapon they retaliate against the attacker;
+ * otherwise they flee away from the attacker.
+ */
+class CriminalBehaviourComponent : public BehaviourComponent {
+public:
+    enum CriminalStatus {
+        kCrimStatusDefault,
+        kCrimStatusRetaliate,
+        kCrimStatusFlee
+    };
+
+    CriminalBehaviourComponent();
+
+    void execute(const Behaviour::BehaviourParam &param) override;
+
+    void handleBehaviourEvent(const Behaviour::BehaviourEvent &event) override;
+
+    CriminalStatus status() const { return status_; }
+    bool isInPanic() const { return status_ == kCrimStatusFlee; }
+
+private:
+    void calmDown(PedInstance *pPed);
+    void engageAttacker(PedInstance *pPed, PedInstance *pAttacker, Mission *pMission);
+
+    CriminalStatus status_;
+    rs_utl::Timer scoutTimer_;
+    PedInstance *pTarget_;
+};
+
 class PoliceBehaviourComponent : public BehaviourComponent {
 public:
     PoliceBehaviourComponent();
@@ -316,6 +350,8 @@ private:
     bool disengageActive_;
     /*! Remaining cooldown time (ms) before Police disengage an unarmed former target.*/
     int disengageRemainingMs_;
+    /*! Short State 0x20 combat attention timer (ms), refreshed while firing/in-LOS and expired on dz >= 256.*/
+    int32_t combatAttentionMs_{0};
 };
 
 /*!
@@ -353,6 +389,7 @@ public:
     void initFromTactic(Mission *pMission, int tacticIdx);
     void advanceTactic(Mission *pMission);
     int currentTacticIndex() const { return currentTacticIndex_; }
+    int currentRootTacticIndex() const { return currentRootTacticIndex_; }
     uint8_t tacticMode() const { return tacticMode_; }
     uint8_t factionId() const { return factionId_; }
     void setFactionId(uint8_t fId) { factionId_ = fId; }
@@ -363,31 +400,49 @@ public:
     uint16_t tacticParam3() const { return tacticParam3_; }
     int32_t startupDelayTicks() const { return startupDelayTicks_; }
     void setStartupDelayTicks(int32_t ticks) { startupDelayTicks_ = ticks; }
+    PedInstance *target() const { return pTarget_; }
+    static bool matchesTargetMask(const Mission *pMission, const PedInstance *pSelf, const PedInstance *pCand);
 
 private:
-    //! looking for target (player or rival agent)
+    //! looking for target (filtered by AIMissionHeader::enemy_target_mask / tactic)
     PedInstance * findTargetPed(Mission *pMission, PedInstance *pPed);
     PedInstance * findPlayerAgent(Mission *pMission, PedInstance *pPed) { return findTargetPed(pMission, pPed); }
+    void advanceAgentTactic(Mission *pMission, PedInstance *pPed, bool squadWide);
+    void executeAgentCommand(const Behaviour::BehaviourParam &param);
+    void executePlantTimeBomb(const Behaviour::BehaviourParam &param);
+    void executeSelfDestruct(const Behaviour::BehaviourParam &param);
+    void executePersuadeTarget(const Behaviour::BehaviourParam &param);
+    void executeDestroyVehicle(const Behaviour::BehaviourParam &param);
+    bool isTargetUnreachable(const PedInstance *pTarget) const;
+    void markTargetUnreachable(PedInstance *pTarget, int32_t cooldownMs = 5000);
+    void tickUnreachableTargets(uint32_t elapsed);
+    static uint8_t resolveTargetMask(const Mission *pMission);
 private:
     static const int kEnemyScoutDistance;
 
     PlayerHostileStatus status_;
     /*! The ped that the owner has targeted and potentially is shooting at.*/
-    PedInstance *pTarget_;
+    PedInstance *pTarget_{nullptr};
     bool isHunter_{false};
 
     // AI Tactics FSM State
     uint8_t factionId_{1};
     uint8_t targetFactionId_{0};
     int currentTacticIndex_{-1};
+    int currentRootTacticIndex_{-1};
     uint8_t tacticMode_{0};
+    uint8_t tacticSubMode_{0};
     uint16_t tacticParam1_{0};
     uint16_t tacticParam2_{0};
     uint16_t tacticParam3_{0};
     uint8_t tacticFlags_{0};
+    bool scriptStepStarted_{false};
     int32_t tacticTimerTicks_{0};
     int32_t startupDelayTicks_{0};
     int32_t tripwireCooldownTicks_{0};
+    int32_t tacticEvalCooldownMs_{0};
+    int32_t guardCombatAttentionMs_{0};
+    std::vector<std::pair<PedInstance *, int32_t>> unreachableTargets_;
 };
 
 }

@@ -63,43 +63,62 @@ SMALL ARMS WITH AUTOMATICS FOR SUPPORT ARE ALL THAT ARE REALLY NEEDED FOR THIS M
 
 | Ped Index | Type | Health | Spawn Tile (X, Y, Z) | Assigned Vehicle | Initial State & Weapons | Scripted Actions / AI |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Ped #8 | Enemy Agent (Faction 1: Blue) | 16 HP | (79, 42, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Proximity Tripwire -> Player Squad) |
-| Ped #9 | Enemy Agent (Faction 1: Blue) | 16 HP | (83, 32, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Proximity Tripwire -> Player Squad) |
-| Ped #10 | Enemy Agent (Faction 1: Blue) | 16 HP | (99, 42, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Proximity Tripwire -> Player Squad) |
-| Ped #11 | Enemy Agent (Faction 1: Blue) | 16 HP | (99, 41, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Proximity Tripwire -> Player Squad) |
-| Ped #12 | Enemy Agent (Faction 1: Blue) | 16 HP | (100, 13, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Proximity Tripwire -> Player Squad) |
-| Ped #13 | Enemy Agent (Faction 1: Blue) | 16 HP | (101, 13, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Proximity Tripwire -> Player Squad) |
-| Ped #14 | Enemy Agent (Faction 1: Blue) | 16 HP | (63, 57, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Proximity Tripwire -> Player Squad) |
-| Ped #15 | Enemy Agent (Faction 1: Blue) | 16 HP | (64, 57, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Proximity Tripwire -> Player Squad) |
+| Ped #8 | Enemy Agent (Faction 1: Blue) | 16 HP | (79, 42, 0) | None | Stationary Sentry (Header Loadout: Uzi) | Faction 1 AI Tactics: Tactic #1 (Wait / Proximity Trigger — Timed=10) |
+| Ped #9 | Enemy Agent (Faction 1: Blue) | 16 HP | (83, 32, 0) | None | Stationary Sentry (Header Loadout: Uzi) | Faction 1 AI Tactics: Tactic #1 (Wait / Proximity Trigger — Timed=10) |
+| Ped #10 | Enemy Agent (Faction 1: Blue) | 16 HP | (99, 42, 0) | None | Stationary Sentry (Header Loadout: Uzi) | Faction 1 AI Tactics: Tactic #1 (Wait / Proximity Trigger — Timed=10) |
+| Ped #11 | Enemy Agent (Faction 1: Blue) | 16 HP | (99, 41, 0) | None | Stationary Sentry (Header Loadout: Uzi) | Faction 1 AI Tactics: Tactic #1 (Wait / Proximity Trigger — Timed=10) |
+| Ped #12 | Enemy Agent (Faction 1: Blue) | 16 HP | (100, 13, 0) | None | Stationary Sentry (Header Loadout: Uzi) | Faction 1 AI Tactics: Tactic #1 (Wait / Proximity Trigger — Timed=10) |
+| Ped #13 | Enemy Agent (Faction 1: Blue) | 16 HP | (101, 13, 0) | None | Stationary Sentry (Header Loadout: Uzi) | Faction 1 AI Tactics: Tactic #1 (Wait / Proximity Trigger — Timed=10) |
+| Ped #14 | Enemy Agent (Faction 1: Blue) | 16 HP | (63, 57, 0) | None | Stationary Sentry (Header Loadout: Uzi) | Faction 1 AI Tactics: Tactic #1 (Wait / Proximity Trigger — Timed=10) |
+| Ped #15 | Enemy Agent (Faction 1: Blue) | 16 HP | (64, 57, 0) | None | Stationary Sentry (Header Loadout: Uzi) | Faction 1 AI Tactics: Tactic #1 (Wait / Proximity Trigger — Timed=10) |
 
-* **Note on Enemy Agent Loadouts & Behavior**: NPC weapon assignments are loaded statically from mission level data and are not scaled or randomized by player research progress. Enemy agents without a pre-assigned weapon in level data automatically receive a default loaded Pistol at mission start. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
+* **Note on Enemy Agent Loadouts & Behavior**: Enemy syndicate agents in header-controlled squads (`1 .. num_squads - 1`, up to `peds_per_squad` per squad) receive their primary weapon, cyberware tier, and optional Time Bomb or Persuadertron from **Global Faction Properties** (Section 5.1). Agents outside those slots retain their static level-data inventory with no automatic Pistol fallback. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
 
 ---
 
-## 5. Enemy Faction AI Tactics
+## 5. Enemy Faction Properties
 
-**AI Header Config**: `num_squads = 2`, `peds_per_squad = 8`, `max_rush_factions = 5`
+### 5.1 Global Faction Properties
 
-### 5.1 Active Faction Deployments & Effective Resolution
+| Property | Value | Raw Field |
+| :--- | :--- | :--- |
+| **Active Corporate Squads** | 2 total (Player + 1 rival squad(s)) | `num_squads = 2` |
+| **Agents per Squad** | 8 | `peds_per_squad = 8` |
+| **Enemy Cyberware** | Tier 0: Unaugmented (No Cyberware) | `cyber_tier = 0` |
+| **Enemy Weapon** | Uzi | `wpn = 5` |
+| **Equip Time Bomb** | No | `has_time_bomb = 0` |
+| **Equip Persuadertron** | No | `has_persuadertron = 0` |
+| **AI Eval Cadence** | 20 ticks (~1.92s/step) | `ai_tick_interval = 20` |
+| **Enemy Targets** | Player, Police, Guards, Civilians, Criminals (`0x73`) | `enemy_target_mask = 0x73` |
+| **Default Fallback (`Tactic #0`)** | Wait / Proximity Trigger (Timed + Proximity — Timer = 10 (~19.2s at Eval Cadence 20) or all living player agents within 15 tiles) | `mode = 7, faction_id = 255, param1 = 10` |
 
-#### Faction 1 (Blue Syndicate) (8 agents: Peds #8–#15)
+### 5.2 Faction-Specific Properties (Execution Chains)
+
+#### Faction 1 (Blue Syndicate) (8 agent(s): Peds #8–#15)
 
 * **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #1 *(Wildcard (Generic Pool - Sequential Claim))*
-* **Execution Chain**:
-  1. **Tactic #1** [Wildcard / Proximity Tripwire]: Watch Player Squad within 10 tiles (terminal: no timer; advances to Tactic #0 on breach)
-  2. **Tactic #0** [Wildcard / Proximity Tripwire]: Watch Player Squad within 10 tiles (each sentry) OR 10 stages (~13.5s timer)
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #1 *(Wildcard (Generic Pool - Sequential Claim))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Sequential Claim)`: **Tactic #1 — Wait / Proximity Trigger**: Timed + Proximity — Timer = 10 (~19.2s at Eval Cadence 20) or all living player agents within 15 tiles)
 
-### 5.2 Mission AI Tactics Pool
+#### Wildcard (Global / All Hostile Factions) (Shared Pool)
 
-| Tactic # | Chain Role | Faction Owner | Mode | Target / Trigger Details | Next Tactic | Flags |
+* **Chain 1** (starts at Tactic `#1`):
+  1. **[Tactic #1] Wait / Proximity Trigger** — Timed + Proximity — Timer = 10 (~19.2s at Eval Cadence 20) or all living player agents within 15 tiles → *Falls back to Tactic #0 (Wait / Proximity Trigger (Timed + Proximity — Timer = 10 (~19.2s at Eval Cadence 20) or all living player agents within 15 tiles))*
+* **Chain 2** (starts at Tactic `#2`):
+  1. **[Tactic #2] Wait / Proximity Trigger** — Timed + Proximity — Timer = 10 (~19.2s at Eval Cadence 20) or all living player agents within 15 tiles
+  2. **[Tactic #3] Eliminate Faction** — Target: Player Squad → *Falls back to Tactic #0 (Wait / Proximity Trigger (Timed + Proximity — Timer = 10 (~19.2s at Eval Cadence 20) or all living player agents within 15 tiles))*
+
+### 5.3 Raw AI Tactics Pool (Slots 0–127)
+
+| Slot | Chain Role | Faction Owner | Tactic Type | Parameters & Target Details | Next | Flags |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
-| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Proximity Tripwire | Watch Player Squad within 10 tiles (each sentry) OR 10 stages (~13.5s timer) | Tactic #1 | Active |
-| #1 | Root (Active at Start) | Wildcard (Global) | Proximity Tripwire | Watch Player Squad within 10 tiles (terminal: no timer; advances to Tactic #0 on breach) | Tactic #0 (Fallback) | Active |
-| #2 | Root (Active at Start) | Wildcard (Global) | Proximity Tripwire | Watch Player Squad within 10 tiles (each sentry) OR 10 stages (~13.5s timer) | Tactic #3 | Active |
-| #3 | Child (after Tactic #2) | Wildcard (Global) | Objective Sweep | Target: Player Squad | End | Active |
+| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Wait / Proximity Trigger | Timed + Proximity — Timer = 10 (~19.2s at Eval Cadence 20) or all living player agents within 15 tiles | Tactic #1 | Active |
+| #1 | Chain Root | Wildcard (Global) | Wait / Proximity Trigger | Timed + Proximity — Timer = 10 (~19.2s at Eval Cadence 20) or all living player agents within 15 tiles | Tactic #0 (Fallback) | Active |
+| #2 | Chain Root | Wildcard (Global) | Wait / Proximity Trigger | Timed + Proximity — Timer = 10 (~19.2s at Eval Cadence 20) or all living player agents within 15 tiles | Tactic #3 | Active |
+| #3 | Child (after #2) | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Tactic #0 (Fallback) | Active |
 
-* **Wildcard Resolution Note**: Unclaimed faction-specific roots (`1..7`) are assigned first; any remaining active hostile faction sequentially claims unclaimed Wildcard (`255`) roots in slot order `1..127` (Pass 1), wrapping around to reuse earlier Wildcard roots (Pass 2) before ever falling back to `Tactic #0`.
+* **Resolution Note**: Squads `1..7` sequentially claim unclaimed explicit (`1..7`) then Wildcard (`255`) chain roots in slots `1..127` (skipping self-targeted Eliminate Faction roots), advance through incomplete root chains while grouped, and fall back to `Tactic #0` when no slot `1..127` chain applies or a chain completes.
 
 ---
 

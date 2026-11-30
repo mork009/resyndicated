@@ -47,11 +47,8 @@ public:
     static bool isPlaytesting();
 
     /*!
-     * Validates mission playability before launching playtest.
-     * Checks:
-     * - Player's Agents (Slots 0..3) locations and walkability
-     * - Objective combinations (e.g. Persuade, Protect, Use Vehicle must be paired with Evacuate)
-     * - Target entities existence
+     * Validates mission playability before launching playtest by delegating
+     * to MissionValidator::validate().
      */
     static MissionValidationReport validateMissionPlayability(rs_knl::Mission *pMission);
 

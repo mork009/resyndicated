@@ -62,6 +62,13 @@ bool PedInstance::initMovementToDestination(Mission *m, const TilePoint &destina
 
     TilePoint clippedDestPt(destinationPt);
     m->map()->clip(&clippedDestPt);
+    clippedDestPt.tz = m->resolveNavigableTileZ(clippedDestPt.tx, clippedDestPt.ty, clippedDestPt.tz);
+
+    int resolvedStartZ = m->resolveNavigableTileZ(pos_.tx, pos_.ty, pos_.tz);
+    if (resolvedStartZ != pos_.tz) {
+        pos_.tz = resolvedStartZ;
+        adjustPositionForSlope();
+    }
 
     // NOTE: this is a "flood" algorithm, it expands until it reaches other's
     // flood point, then it removes unrelated points
@@ -2524,6 +2531,12 @@ uint8_t PedInstance::moveToDir(Mission* m, uint32_t elapsed, DirMoveType &dir_mo
     }
     if (m == nullptr || m->mdpoints_ == nullptr) {
         return 8;
+    }
+
+    int resolvedDirZ = m->resolveNavigableTileZ(pos_.tx, pos_.ty, pos_.tz);
+    if (resolvedDirZ != pos_.tz) {
+        pos_.tz = resolvedDirZ;
+        adjustPositionForSlope();
     }
 
     // TODO: better non-posiotional random walking

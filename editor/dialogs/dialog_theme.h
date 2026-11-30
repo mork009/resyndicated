@@ -62,6 +62,9 @@ int showEditorMessageBox(HWND hWndParent, const wchar_t *lpText, const wchar_t *
 inline int showEditorMessageBox(HWND hWndParent, const std::wstring &text, const std::wstring &caption, UINT uType) {
     return showEditorMessageBox(hWndParent, text.c_str(), caption.c_str(), uType);
 }
+int showEditorChoiceBox(HWND hWndParent, const std::wstring &text, const std::wstring &caption,
+                        UINT iconFlags, const wchar_t *yesLabel, const wchar_t *noLabel,
+                        const wchar_t *cancelLabel = L"Cancel");
 
 // Dedicated dark dialogs
 void showShortcutsDialog(HWND hParent);

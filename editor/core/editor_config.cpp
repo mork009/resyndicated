@@ -44,6 +44,7 @@ std::filesystem::path EditorConfig::getConfigPath() {
 }
 
 static const char *kConfModNames[] = { "none", "v1", "v2", "v3" };
+static const char *kConfResearchLevels[] = { "none", "mid", "max" };
 
 std::vector<std::pair<std::string, std::string>> EditorConfig::loadoutDataToEntries(const PlaytestLoadoutData &data) {
     std::vector<std::pair<std::string, std::string>> entries;
@@ -52,6 +53,7 @@ std::vector<std::pair<std::string, std::string>> EditorConfig::loadoutDataToEntr
     entries.push_back({ "company_name", data.faction.companyName });
     entries.push_back({ "color", std::to_string(data.faction.color) });
     entries.push_back({ "logo", std::to_string(data.faction.logo) });
+    entries.push_back({ "research_level", kConfResearchLevels[std::clamp(data.faction.researchLevel, 0, 2)] });
 
     for (int i = 0; i < 4; ++i) {
         const auto &ag = data.agents[i];
@@ -127,6 +129,17 @@ void EditorConfig::entriesToLoadoutData(const std::vector<std::pair<std::string,
             data.faction.color = std::clamp(std::atoi(val.c_str()), 0, 7);
         } else if (key == "logo" || key == "logo_id") {
             data.faction.logo = std::clamp(std::atoi(val.c_str()), 0, 39);
+        } else if (key == "research_level") {
+            std::string rVal = toLowerStr(trimStr(val));
+            if (rVal == "mid" || rVal == "mid-level" || rVal == "uzi" || rVal == "1") {
+                data.faction.researchLevel = 1;
+            } else if (rVal == "max" || rVal == "maximum" || rVal == "minigun" || rVal == "full" || rVal == "2") {
+                data.faction.researchLevel = 2;
+            } else if (rVal == "none" || rVal == "shotgun" || rVal == "starting" || rVal == "default" || rVal == "0") {
+                data.faction.researchLevel = 0;
+            } else {
+                data.faction.researchLevel = std::clamp(std::atoi(rVal.c_str()), 0, 2);
+            }
         } else if (key.rfind("agent.", 0) == 0) {
             if (key.size() > 8 && std::isdigit(static_cast<unsigned char>(key[6]))) {
                 int aIdx = key[6] - '0';

@@ -210,6 +210,7 @@ bool MainWindow::create(HINSTANCE hInstance, int nCmdShow, int width, int height
     pTileManager_ = std::make_unique<rs_eng::TileManager>();
     pTileManager_->loadTiles();
     pMissionManager_ = std::make_unique<rs_knl::MissionManager>(pTileManager_.get());
+    pMissionManager_->mapManager().setApplyPatches(false);
 
     createToolbar();
     createStatusBar();
@@ -795,7 +796,7 @@ void MainWindow::loadMission(int missionId, const std::string &customPath) {
         pMissionManager_->destroyMission();
         pMissionManager_->mapManager().clearCache();
         auto pLevelData = std::make_unique<LevelData::LevelDataAll>();
-        bool ok = pMissionManager_->load_level_data(currentMissionId_, *pLevelData, activeGamePath_.string());
+        bool ok = pMissionManager_->load_level_data(currentMissionId_, *pLevelData, activeGamePath_.string(), false);
 
         if (ok) {
             if (rs_knl::MissionManager::missionRequiresAmericanRevolt(*pLevelData) && !rs_utl::File::hasAmericanRevoltData()) {
@@ -1053,8 +1054,11 @@ void MainWindow::saveMission() {
 
     int mapId = pMission_->map() ? pMission_->map()->id() : currentMissionId_;
     rs_utl::WRITE_LE_UINT16(pMission_->getRawLevelData().mapinfos.map, static_cast<uint16_t>(mapId));
-    pMission_->setTechLevel(currentProps_.techLevel);
-    pMission_->getRawLevelData().mapinfos.unkn1[0] = static_cast<uint8_t>(currentProps_.techLevel);
+    {
+        LevelData::LevelDataAll &rawLd = pMission_->getRawLevelData();
+        rawLd.mapinfos.unkn1[0] = 0;
+        rawLd.tactics.header.peds_per_squad = 8;
+    }
     if (pMission_->map()) {
         int maxTx = pMission_->map()->maxTx();
         int maxTy = pMission_->map()->maxTy();
@@ -1075,6 +1079,9 @@ void MainWindow::saveMission() {
     bool mOk = (pMission_->map() != nullptr) && pMission_->map()->exportBinary(activeMapPath_.string());
     bool allBriefingsOk = true;
     for (const auto &[langIdx, lPath] : savedLangs) {
+        if (!currentProps_.langs[langIdx].modified && std::filesystem::exists(lPath)) {
+            continue;
+        }
         if (!MissionPropertiesDialog::saveBriefingLangToPath(lPath.string(), currentProps_, langIdx)) {
             allBriefingsOk = false;
         } else {
@@ -1239,29 +1246,12 @@ void MainWindow::showMissionProperties() {
                               : (!activeGamePath_.empty() ? activeGamePath_.parent_path() : std::filesystem::path());
     data.sourceDir = dir;
     data.gameFilePath = activeGamePath_;
-    int oldTechLevel = data.techLevel;
 
     if (MissionPropertiesDialog::show(hWnd_, data)) {
         currentProps_ = data;
         currentProps_.sourceDir = dir;
         currentProps_.gameFilePath = activeGamePath_;
         currentProps_.initialTechLevel = data.techLevel;
-        if (pMission_) {
-            pMission_->setTechLevel(data.techLevel);
-            pMission_->getRawLevelData().mapinfos.unkn1[0] = static_cast<uint8_t>(data.techLevel);
-
-            if (data.techLevel != oldTechLevel) {
-                // Update all enemy agents that are inheriting mission cyberware
-                for (size_t i = 0; i < pMission_->numPeds(); ++i) {
-                    auto *pPed = pMission_->ped(i);
-                    if (pPed && pPed->type() == rs_knl::PedInstance::kPedTypeAgent &&
-                        !pPed->isOurAgent() && !pPed->isCyberwareOverridden()) {
-                        pPed->applyCyberwareTier(data.techLevel);
-                    }
-                }
-                artPanel_.refreshInspector();
-            }
-        }
 
         dir = !activeMissPath_.empty() ? activeMissPath_.parent_path()
             : (!activeGamePath_.empty() ? activeGamePath_.parent_path() : std::filesystem::path());
@@ -1287,7 +1277,13 @@ void MainWindow::showMissionProperties() {
 
 void MainWindow::showAiTacticsDialog() {
     if (!pMission_) return;
-    AiTacticsDialog::show(hWnd_, &mapViewport_, pMission_, &commandStack_);
+    if (AiTacticsDialog::show(hWnd_, &mapViewport_, pMission_, &commandStack_)) {
+        currentProps_.techLevel = pMission_->techLevel();
+        currentProps_.initialTechLevel = currentProps_.techLevel;
+        artPanel_.refreshInspector();
+        updateWindowTitle();
+        SendMessage(hStatusBar_, SB_SETTEXTW, 2, reinterpret_cast<LPARAM>(L"Enemy faction properties updated."));
+    }
 }
 
 void MainWindow::openMissionDialog() {
@@ -2233,6 +2229,7 @@ bool MainWindow::reloadAssets(const std::string &newResyndDir, const std::string
     pTileManager_ = std::make_unique<rs_eng::TileManager>();
     pTileManager_->loadTiles();
     pMissionManager_ = std::make_unique<rs_knl::MissionManager>(pTileManager_.get());
+    pMissionManager_->mapManager().setApplyPatches(false);
 
     artPanel_.refreshPalette();
 

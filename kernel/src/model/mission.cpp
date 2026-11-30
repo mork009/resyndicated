@@ -39,6 +39,7 @@
 #include "tracy/Tracy.hpp"
 
 #include "rs-utils/log/log.h"
+#include "rs-utils/io/file.h"
 #include "rs-engine/events/event.h"
 #include "rs-engine/gfx/tile.h"
 #include "rs-engine/gfx/animationmanager.h"
@@ -47,6 +48,7 @@
 #include "rs-kernel/model/vehicle.h"
 #include "rs-kernel/model/train.h"
 #include "rs-kernel/model/squad.h"
+#include "rs-kernel/mgr/missionmanager.h"
 #include "rs-kernel/mgr/pedmanager.h"
 #include "rs-kernel/mgr/weaponmanager.h"
 #include "rs-kernel/mgr/vehiclemanager.h"
@@ -97,6 +99,7 @@ Mission::Mission() :
     mtsurfaces_ = NULL;
     mdpoints_ = NULL;
     mdpoints_cp_ = NULL;
+    resetSquadTacticState();
 }
 
 Mission::~Mission()
@@ -149,6 +152,7 @@ bool Mission::init(Map *pMap) {
     p_minimap_ = new MiniMap();
 
     hasViewport_ = false;
+    resetSquadTacticState();
 
     return p_minimap_->init(p_map_);
 }
@@ -240,88 +244,148 @@ void Mission::objectiveMsg(std::string& msg) {
  * @return A pair of indices {bestWeaponIndex, secondBestWeaponIndex}.
  *         If no weapons are available, indices are set to -1.
  */
-std::pair<int, int> Mission::findTopTwoWeapons(const std::vector<Weapon*>& weapons) {
-    int indexBest = -1, indexSecond = -1;
-    int rankBest = -1, rankSecond = -1;
+std::vector<PedInstance*> Mission::collectHeaderControlledEnemyAgents() const {
+    const auto &hdr = rawLevelData_.tactics.header;
+    if (hdr.num_squads <= 1 || hdr.peds_per_squad == 0) {
+        return {};
+    }
 
-    for (size_t i = 0; i < weapons.size(); ++i) {
-        int weaponRank = weapons[i]->rank();
-        if (weaponRank > rankBest) {
-            rankSecond = rankBest;
-            indexSecond = indexBest;
-            rankBest = weaponRank;
-            indexBest = static_cast<int>(i);
-        } else if (weaponRank > rankSecond) {
-            rankSecond = weaponRank;
-            indexSecond = static_cast<int>(i);
+    const uint8_t maxSquad = std::min<uint8_t>(hdr.num_squads, 8);
+    std::vector<std::vector<PedInstance*>> byFaction(maxSquad);
+    for (PedInstance *p : peds_) {
+        if (!p || p->type() != PedInstance::kPedTypeAgent || p->isOurAgent()) {
+            continue;
+        }
+        uint8_t fac = p->factionId();
+        if (fac >= 1 && fac < maxSquad) {
+            byFaction[fac].push_back(p);
         }
     }
-    return {indexBest, indexSecond};
+
+    std::vector<PedInstance*> result;
+    for (uint8_t fac = 1; fac < maxSquad; ++fac) {
+        auto &bucket = byFaction[fac];
+        std::sort(bucket.begin(), bucket.end(), [](const PedInstance *a, const PedInstance *b) {
+            return a->id() < b->id();
+        });
+        size_t limit = std::min<size_t>(bucket.size(), hdr.peds_per_squad);
+        for (size_t i = 0; i < limit; ++i) {
+            result.push_back(bucket[i]);
+        }
+    }
+    return result;
+}
+
+bool Mission::isHeaderControlledEnemyAgent(const PedInstance *pPed) const {
+    if (!pPed || pPed->type() != PedInstance::kPedTypeAgent || pPed->isOurAgent()) {
+        return false;
+    }
+    auto controlled = collectHeaderControlledEnemyAgents();
+    return std::find(controlled.begin(), controlled.end(), pPed) != controlled.end();
 }
 
 /**
- * For each enemy agent without any weapon, this function assigns either the best-ranked
- * or second-best-ranked weapon (randomly with a small chance) and optionally a time bomb
- * if one is available.
+ * Equips enemy syndicate agents belonging to squads 1..num_squads-1 (up to
+ * peds_per_squad per squad) strictly according to AIMissionHeader
+ * (SYNDICAT/MAIN.EXE 0x15560 / 0x15660 / 0x24C80, DATADISK/MAIN.EXE).
  *
- * @param weapons List of available weapons.
- * @param bomb Pointer to a bomb weapon (can be nullptr if not available).
+ * Agents outside those squads keep whatever static weapons were loaded from
+ * gameXX.dat with no automatic Pistol fallback.
  */
-void Mission::assignWeaponsToEnemyAgents(const std::vector<Weapon*>& weapons, Weapon* bomb) {
-    std::uniform_int_distribution<int> distribution(0, 255);
+void Mission::assignSquadLoadoutsFromHeader(WeaponManager &weaponMgr) {
+    auto headerAgents = collectHeaderControlledEnemyAgents();
+    if (headerAgents.empty()) {
+        return;
+    }
 
-    auto [indexBest, indexSecond] = findTopTwoWeapons(weapons);
+    const auto &hdr = rawLevelData_.tactics.header;
+    bool isAR = rs_utl::File::hasAmericanRevoltData() ||
+                MissionManager::missionRequiresAmericanRevolt(rawLevelData_);
 
-    for (size_t i = squad_->size(); i < peds_.size(); ++i) {
-        auto* ped = peds_[i];
-        if (ped->objGroupDef() == PedInstance::og_dmAgent && ped->numWeapons() == 0) {
-            int indexToGive = indexBest;
-
-            if (indexSecond != -1 && distribution(rng) > 200) {
-                indexToGive = indexSecond;
-            }
-
-            if (indexToGive != -1 && static_cast<size_t>(indexToGive) < weapons.size()) {
-                auto* weaponInstance = WeaponInstance::createInstance(weapons[indexToGive]);
-                ped->addWeapon(weaponInstance);
-                weaponInstance->setOwner(ped);
-            }
-
-            if (bomb) {
-                auto* bombInstance = WeaponInstance::createInstance(bomb);
-                ped->addWeapon(bombInstance);
-                bombInstance->setOwner(ped);
+    Weapon *pFixedPrimary = nullptr;
+    const bool isRandomAR = (isAR && hdr.wpn == 7);
+    if (hdr.wpn == 0) {
+        // DOS research-scaled ladder: Pistol(1) < Long Range(2) < Shotgun(3) < Uzi(4) < Minigun(5)
+        static constexpr Weapon::WeaponType kDosResearchLadder[] = {
+            Weapon::Minigun,
+            Weapon::Uzi,
+            Weapon::Shotgun,
+            Weapon::LongRange,
+            Weapon::Pistol
+        };
+        for (Weapon::WeaponType wt : kDosResearchLadder) {
+            if (Weapon *pAvail = weaponMgr.getAvailable(wt)) {
+                pFixedPrimary = pAvail;
+                break;
             }
         }
+    } else if (!isRandomAR) {
+        Weapon::WeaponType wt = MissionManager::subTypeToWeaponType(hdr.wpn);
+        if (wt != Weapon::Unknown) {
+            pFixedPrimary = weaponMgr.getWeapon(wt);
+        }
+    }
+
+    Weapon *pTimeBombDef = (hdr.has_time_bomb != 0) ? weaponMgr.getWeapon(Weapon::TimeBomb) : nullptr;
+    Weapon *pPersuaderDef = (hdr.has_persuadertron != 0) ? weaponMgr.getWeapon(Weapon::Persuadatron) : nullptr;
+
+    std::uniform_int_distribution<int> arHeavyDist(3, 9); // Gauss..LongRange
+
+    auto giveWeapon = [](PedInstance *ped, Weapon *pDef) {
+        if (!pDef) return;
+        if (WeaponInstance *wi = WeaponInstance::createInstance(pDef)) {
+            ped->addWeapon(wi);
+            wi->setOwner(ped);
+        }
+    };
+
+    for (PedInstance *ped : headerAgents) {
+        // Clear existing inventory slots before applying AIMissionHeader gear
+        while (ped->numWeapons() > 0) {
+            WeaponInstance *oldWep = ped->removeWeaponAtIndex(0);
+            delete oldWep;
+        }
+
+        if (isRandomAR) {
+            uint8_t rndSub = static_cast<uint8_t>(arHeavyDist(rng));
+            Weapon *pRnd = weaponMgr.getWeapon(MissionManager::subTypeToWeaponType(rndSub));
+            giveWeapon(ped, pRnd);
+        } else {
+            giveWeapon(ped, pFixedPrimary);
+        }
+
+        giveWeapon(ped, pTimeBombDef);
+        giveWeapon(ped, pPersuaderDef);
     }
 }
 
 /**
- * Initializes mission statistics, prepares available weapons,
- * and assigns weapons to enemy agents.
+ * Initializes mission statistics and equips enemy syndicate squads from AIMissionHeader.
  *
  * @param weaponMgr WeaponManager instance providing access to available weapons.
  */
 void Mission::start(WeaponManager& weaponMgr) {
-    // TODO: consider weight of weapons when adding?
-    // TODO: check whether enemy agents weapons are equal to best two
-
     LOG(Log::k_FLG_GAME, "Mission", "start()", ("Start mission"));
-    // Reset mission statistics
     stats_.init(squad_->size());
+
+    // Normalize any living on-foot ped spawned at kEmpty directly above a stair tile
+    // down onto stair_z so its position matches its navigable FloodNode.
+    for (const auto &pPed : peds_) {
+        if (!pPed || pPed->isDead() || pPed->inVehicle() != nullptr) {
+            continue;
+        }
+        int resolvedZ = resolveNavigableTileZ(pPed->tileX(), pPed->tileY(), pPed->tileZ());
+        if (resolvedZ != pPed->tileZ()) {
+            pPed->setTileZ(resolvedZ);
+            pPed->adjustPositionForSlope();
+        }
+    }
 
     cur_objective_ = 0;
     escapedPeds_.clear();
+    resetSquadTacticState();
 
-    // Get available weapons
-    std::vector<Weapon*> availableWeapons;
-    weaponMgr.getAvailable(kDmgTypeBullet, availableWeapons);
-
-    // see if bomb is available
-    Weapon* bomb = weaponMgr.getAvailable(Weapon::TimeBomb);
-
-    // Assign best weapons to enemy agents
-    assignWeaponsToEnemyAgents(availableWeapons, bomb);
+    assignSquadLoadoutsFromHeader(weaponMgr);
 }
 
 
@@ -638,9 +702,11 @@ bool Mission::buildNavigationGraph() {
             continue;
         }
 
-        int pIdx = getTileIndex(pPed->position());
+        TilePoint seedPos = pPed->position();
+        seedPos.tz = resolveNavigableTileZ(seedPos.tx, seedPos.ty, seedPos.tz);
+        int pIdx = getTileIndex(seedPos);
         if (pIdx >= 0 && pIdx < gridSize && mdpoints_[pIdx].flags == kNone) {
-            floodFillFromSeed(pPed->position());
+            floodFillFromSeed(seedPos);
         }
     }
 
@@ -788,6 +854,15 @@ void Mission::floodFillFromSeed(const TilePoint &seedPt) {
             this_s = mtsurfaces_[curIdx];
             if (!SurfaceUtils::isTraversable(this_s, upper_s))
                 continue;
+            if (SurfaceUtils::isStairs(this_s)) {
+                // Stair FloodNodes always live at stair_z (not stair_z + 1).
+                // Mark the empty air tile above the stair non-walkable and redirect pNode to stair_z.
+                pNode->flags = kNonWalkable;
+                pNode = &(mdpoints_[curIdx]);
+                if (pNode->flags != kNone && pNode->flags != kPending) {
+                    continue;
+                }
+            }
         } else if (this_s == SurfaceType::kTrainPlatformNS || this_s == SurfaceType::kTrainPlatformEW) {
             int zp_tmp = z + mmax_m_xy;
             if (zp_tmp < mmax_m_all && (x + y + zp_tmp) < mmax_m_all) {
@@ -2675,10 +2750,19 @@ uint8_t Mission::getPathLengthBetween(PedInstance *pPed, ShootableMapObject* obj
 
 SurfaceType Mission::surfaceAt(int x, int y, int z) const
 {
-    if (x < 0 || y < 0 || z < 0 || x >= mmax_x_ || y >= mmax_y_ || z >= mmax_z_)
+    if (!mtsurfaces_ || x < 0 || y < 0 || z < 0 || x >= mmax_x_ || y >= mmax_y_ || z >= mmax_z_)
         return SurfaceType::kUnknown;
 
     return mtsurfaces_[x + y * mmax_x_ + z * mmax_m_xy];
+}
+
+int Mission::resolveNavigableTileZ(int x, int y, int z) const
+{
+    if (z > 0 && surfaceAt(x, y, z) == SurfaceType::kEmpty &&
+        SurfaceUtils::isStairs(surfaceAt(x, y, z - 1))) {
+        return z - 1;
+    }
+    return z;
 }
 
 
@@ -2978,8 +3062,6 @@ PedInstance* Mission::spawnPed(PedInstance::PedType type, const TilePoint &pos, 
     p->setObjGroupDef(mt);
     if (mt == PedInstance::og_dmAgent) {
         PedManager::initEnemyAgent(p, 0, hp);
-        p->setCyberwareOverridden(false);
-        p->applyCyberwareTier(techLevel_);
         if (factionId >= 1 && factionId <= 7) {
             p->setFactionId(factionId);
         }
@@ -2994,6 +3076,9 @@ PedInstance* Mission::spawnPed(PedInstance::PedType type, const TilePoint &pos, 
     }
 
     addPed(p);
+    if (mt == PedInstance::og_dmAgent && isHeaderControlledEnemyAgent(p)) {
+        p->applyCyberwareTier(techLevel_);
+    }
     return p;
 }
 
@@ -3514,6 +3599,11 @@ int Mission::getRootTacticIndex(uint8_t factionId) const {
         return -1;
     };
 
+    auto isSelfTargetedEliminate = [](const LevelData::AITactic &e, uint8_t fId) -> bool {
+        return e.mode == LevelData::kAITacticModeEliminateFaction &&
+               rs_utl::READ_LE_UINT16(e.param1) == fId;
+    };
+
     if (factionId == LevelData::kAIFactionWildcard) {
         for (int i = 1; i < 128; ++i) {
             if (t.entries[i].mode > 0 && t.entries[i].faction_id == LevelData::kAIFactionWildcard) {
@@ -3548,7 +3638,7 @@ int Mission::getRootTacticIndex(uint8_t factionId) const {
                     uint16_t prev = rs_utl::READ_LE_UINT16(t.entries[i].prev_tactic);
                     if (prev == 0) {
                         int eff = resolveEffective(i);
-                        if (eff >= 0) {
+                        if (eff >= 0 && !isSelfTargetedEliminate(t.entries[eff], s)) {
                             if (requireUnclaimed) claimed[i] = true;
                             return eff;
                         }
@@ -3677,7 +3767,7 @@ void Mission::initDefaultTactics() {
     memset(&t, 0, sizeof(t));
     t.header.num_squads = 5;
     t.header.peds_per_squad = 8;
-    t.header.max_rush_factions = 0;
+    t.header.enemy_target_mask = LevelData::kAITargetPlayer;
 
     for (int i = 0; i < 128; ++i) {
         t.entries[i].sub_filter = LevelData::kAITacticFlagDisabled;
@@ -3700,6 +3790,132 @@ void Mission::updateSquadTactic(uint8_t factionId, int nextTacticIdx) {
             }
         }
     }
+}
+
+void Mission::resetSquadTacticState() {
+    squadGrouped_.fill(true);
+    squadSharedRoot_.fill(-1);
+    claimedTacticRoots_.fill(false);
+    completedTacticRoots_.fill(false);
+}
+
+void Mission::setSquadGrouped(uint8_t factionId, bool grouped) {
+    if (factionId < squadGrouped_.size()) {
+        squadGrouped_[factionId] = grouped;
+        if (!grouped) {
+            squadSharedRoot_[factionId] = -1;
+        }
+    }
+}
+
+bool Mission::isSquadGrouped(uint8_t factionId) const {
+    return (factionId < squadGrouped_.size()) ? squadGrouped_[factionId] : true;
+}
+
+void Mission::markRootTacticClaimed(int rootSlot) {
+    if (rootSlot > 0 && rootSlot < 128) {
+        claimedTacticRoots_[rootSlot] = true;
+    }
+}
+
+int Mission::claimNextRootTactic(uint8_t factionId, int completedRootSlot) {
+    const auto &t = rawLevelData_.tactics;
+    if (completedRootSlot > 0 && completedRootSlot < 128) {
+        claimedTacticRoots_[completedRootSlot] = true;
+        completedTacticRoots_[completedRootSlot] = true;
+        if (factionId < squadSharedRoot_.size() && squadSharedRoot_[factionId] == completedRootSlot) {
+            squadSharedRoot_[factionId] = -1;
+        }
+    }
+
+    const bool grouped = isSquadGrouped(factionId);
+    if (grouped && factionId < squadSharedRoot_.size() && squadSharedRoot_[factionId] > 0) {
+        return squadSharedRoot_[factionId];
+    }
+
+    auto resolveEffective = [&](int rootIdx) -> int {
+        if (rootIdx == 0) {
+            if (t.entries[0].mode > 0 && !(t.entries[0].sub_filter & LevelData::kAITacticFlagDisabled)) {
+                return 0;
+            }
+            return -1;
+        }
+        int cur = rootIdx;
+        bool visited[128] = {};
+        while (cur > 0 && cur < 128 && !visited[cur]) {
+            visited[cur] = true;
+            if (t.entries[cur].mode > 0 && !(t.entries[cur].sub_filter & LevelData::kAITacticFlagDisabled)) {
+                return cur;
+            }
+            cur = rs_utl::READ_LE_UINT16(t.entries[cur].next_tactic);
+        }
+        return -1;
+    };
+
+    auto isSelfTargetedEliminate = [&](int idx) -> bool {
+        return idx > 0 && idx < 128 &&
+               t.entries[idx].mode == LevelData::kAITacticModeEliminateFaction &&
+               rs_utl::READ_LE_UINT16(t.entries[idx].param1) == factionId;
+    };
+
+    auto findRoot = [&](uint8_t matchFaction, bool requireUnclaimed, bool excludeCompleted) -> int {
+        for (int i = 1; i < 128; ++i) {
+            if (excludeCompleted && (i == completedRootSlot || completedTacticRoots_[i])) continue;
+            if (requireUnclaimed && claimedTacticRoots_[i]) continue;
+            if (t.entries[i].mode > 0 && t.entries[i].faction_id == matchFaction &&
+                rs_utl::READ_LE_UINT16(t.entries[i].prev_tactic) == 0) {
+                int eff = resolveEffective(i);
+                if (eff >= 0 && !isSelfTargetedEliminate(eff)) {
+                    claimedTacticRoots_[i] = true;
+                    return eff;
+                }
+            }
+        }
+        return -1;
+    };
+
+    int nextRoot = findRoot(factionId, true, true);
+    if (nextRoot < 0) nextRoot = findRoot(LevelData::kAIFactionWildcard, true, true);
+    if (nextRoot < 0) nextRoot = findRoot(factionId, false, true);
+    if (nextRoot < 0) nextRoot = findRoot(LevelData::kAIFactionWildcard, false, true);
+    if (nextRoot < 0 &&
+        (t.entries[0].faction_id == factionId || t.entries[0].faction_id == LevelData::kAIFactionWildcard)) {
+        nextRoot = resolveEffective(0);
+    }
+
+    if (grouped && factionId < squadSharedRoot_.size() && nextRoot > 0) {
+        squadSharedRoot_[factionId] = nextRoot;
+    }
+    return nextRoot;
+}
+
+PedInstance *Mission::resolveTacticPed(uint16_t rawParam) const {
+    if (rawParam >= 2 && rawParam < 2 + 256 * 92 && ((rawParam - 2) % 92) == 0) {
+        uint16_t slot = static_cast<uint16_t>((rawParam - 2) / 92);
+        for (size_t i = 0; i < peds_.size(); ++i) {
+            PedInstance *p = peds_[i];
+            if (p && p->id() == slot) {
+                return p;
+            }
+        }
+    }
+    return nullptr;
+}
+
+Vehicle *Mission::resolveTacticVehicle(uint16_t rawParam) const {
+    uint16_t targetSlot = rawParam;
+    if (rawParam >= 0x5C02 && rawParam < 0x5C02 + 64 * 42 && ((rawParam - 0x5C02) % 42) == 0) {
+        targetSlot = static_cast<uint16_t>((rawParam - 0x5C02) / 42);
+    } else if (rawParam >= 64) {
+        return nullptr;
+    }
+    for (size_t i = 0; i < vehicles_.size(); ++i) {
+        Vehicle *v = vehicles_[i];
+        if (v && v->id() == targetSlot) {
+            return v;
+        }
+    }
+    return nullptr;
 }
 
 }

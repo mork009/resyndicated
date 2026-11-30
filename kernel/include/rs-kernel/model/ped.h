@@ -104,10 +104,10 @@ struct PedAnimations {
  * Scripted action step or scenario waypoint.
  */
 struct ScriptStep {
-    uint8_t type = 1;        //!< Scenario action type (1=Move, 2=UseVehicle, 5=Wait, 7=Escape, 8=Trigger, 9=Loop, 10=TrainWait)
-    TilePoint targetPos;     //!< Target coordinate for Move or Trigger
-    int targetEntityId = -1; //!< Associated vehicle or ped index/id
-    uint32_t param = 0;      //!< Dwell duration in ms, or trigger radius
+    uint8_t type = 1;        //!< Scenario action type (1=Move, 2=UseVehicle, 3=UseObject, 4=FollowPed, 5=Wait, 6=LeaveVehicle, 7=Escape, 8=Trigger, 9=Loop, 10=TrainWait, 11=Hold, 12=Explosion)
+    TilePoint targetPos;     //!< Target coordinate for Move, Trigger, or Explosion
+    int targetEntityId = -1; //!< Associated vehicle, weapon, or ped index/id
+    uint32_t param = 0;      //!< Dwell duration in ms, trigger radius, or raw object offset
 };
 
 /*!
@@ -155,7 +155,7 @@ public:
     //! Returns true if the agent is one of us.
     bool isOurAgent() const { return is_our_; }
     //! Return the type of Ped
-    PedType type() { return type_; }
+    PedType type() const { return type_; }
     void setType(PedType type) { type_ = type; }
     //! Return the Adrenaline
     IPAStim & adrenaline() { return adrenaline_; }
@@ -167,9 +167,7 @@ public:
     void setTrainBoardingCooldown(int32_t cd) { trainBoardingCooldown_ = cd; }
     bool isEvadingVehicle() const { return isEvadingVehicle_; }
 
-    //! Cyberware modification tier and override status
-    bool isCyberwareOverridden() const { return cyberwareOverridden_; }
-    void setCyberwareOverridden(bool over) { cyberwareOverridden_ = over; }
+    //! Cyberware modification tier (0=None, 1=V1, 2=V2, 3=V3)
     int cyberwareTier() const { return cyberwareTier_; }
     void setCyberwareTier(int tier) { cyberwareTier_ = tier; }
     void applyCyberwareTier(int tier);
@@ -285,12 +283,16 @@ public:
     ///@{
     const std::vector<ScriptStep>& scriptSteps() const { return scriptSteps_; }
     std::vector<ScriptStep>& scriptSteps() { return scriptSteps_; }
-    void setScriptSteps(const std::vector<ScriptStep>& steps) { scriptSteps_ = steps; }
+    void setScriptSteps(const std::vector<ScriptStep>& steps) { scriptSteps_ = steps; scriptReleasedToWander_ = false; }
     void addScriptStep(const ScriptStep& step) { scriptSteps_.push_back(step); }
-    void clearScriptSteps() { scriptSteps_.clear(); }
+    void clearScriptSteps() { scriptSteps_.clear(); scriptReleasedToWander_ = false; }
     bool hasScript() const { return !scriptSteps_.empty(); }
     bool isScriptLooping() const;
     void setScriptLooping(bool loop);
+    bool isScriptReleaseToWander() const;
+    void setScriptReleaseToWander(bool releaseToWander);
+    void releaseScriptToWander();
+    bool isScriptReleasedToWander() const { return scriptReleasedToWander_; }
     ///@}
     //! Returns true if ped's current action is from given source
     bool isCurrentActionFromSource(Action::ActionSource source) {
@@ -807,11 +809,11 @@ protected:
     bool isEvadingVehicle_{false};
     bool wasEvadingVehicle_{false};
     uint16_t baseAnim_{1};
-    bool cyberwareOverridden_{false};
     int cyberwareTier_{0};
     uint8_t initialLevelState_{0};
     int factionOverride_{-1};
     bool isHunter_{false};
+    bool scriptReleasedToWander_{false};
 };
 
 /** \brief Event sent when our agent has died

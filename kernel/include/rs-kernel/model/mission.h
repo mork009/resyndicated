@@ -28,6 +28,7 @@
 #ifndef MISSION_H
 #define MISSION_H
 
+#include <array>
 #include <string>
 #include <vector>
 #include <set>
@@ -247,15 +248,24 @@ public:
     //! Raw level data access
     const LevelData::LevelDataAll & getRawLevelData() const { return rawLevelData_; }
     LevelData::LevelDataAll & getRawLevelData() { return rawLevelData_; }
-    void setRawLevelData(const LevelData::LevelDataAll &data) { rawLevelData_ = data; }
+    void setRawLevelData(const LevelData::LevelDataAll &data) {
+        rawLevelData_ = data;
+        techLevel_ = std::clamp<int>(data.tactics.header.cyber_tier, 0, 3);
+    }
     bool isCombatSweep() const;
 
-    //! Mission cyberware tech level (0..3) for hostile syndicate agents
+    //! Collects enemy agents controlled by AIMissionHeader (squads 1..num_squads-1, up to peds_per_squad per squad)
+    std::vector<PedInstance*> collectHeaderControlledEnemyAgents() const;
+    //! Returns true if this enemy agent is equipped/upgraded by AIMissionHeader
+    bool isHeaderControlledEnemyAgent(const PedInstance *pPed) const;
+
+    //! Mission cyberware tech level (0..3) in AIMissionHeader.cyber_tier for hostile syndicate agents
     int techLevel() const { return techLevel_; }
     void setTechLevel(int level) {
         if (level < 0) level = 0;
         if (level > 3) level = 3;
         techLevel_ = level;
+        rawLevelData_.tactics.header.cyber_tier = static_cast<uint8_t>(level);
     }
 
     //! AI Tactics Accessors & Helpers
@@ -270,6 +280,13 @@ public:
     void clearTactics(int factionId = -1);
     void initDefaultTactics();
     void updateSquadTactic(uint8_t factionId, int nextTacticIdx);
+    void resetSquadTacticState();
+    void setSquadGrouped(uint8_t factionId, bool grouped);
+    bool isSquadGrouped(uint8_t factionId) const;
+    void markRootTacticClaimed(int rootSlot);
+    int claimNextRootTactic(uint8_t factionId, int completedRootSlot = -1);
+    PedInstance *resolveTacticPed(uint16_t rawParam) const;
+    Vehicle *resolveTacticVehicle(uint16_t rawParam) const;
 
     /**
      * @name Viewport & audio culling
@@ -392,6 +409,7 @@ public:
     bool findShootableTileFromBase(TilePoint &basePt);
 
     SurfaceType surfaceAt(int x, int y, int z) const;
+    int resolveNavigableTileZ(int x, int y, int z) const;
     bool isTileReachable(int tileIndex) const;
     bool isTileWalkable(int x, int y, int z) const {
         if (x < 0 || y < 0 || z < 0 || x >= mmax_x_ || y >= mmax_y_ || z >= mmax_z_) return false;
@@ -429,10 +447,8 @@ protected:
                       SurfaceType this_s, int mmax_m_all,
                       FloodNode* cfp, std::vector<WorldPoint>& vtodefine);
 
-    //! Selects the two best-ranked weapons from a list.
-    std::pair<int, int> findTopTwoWeapons(const std::vector<Weapon*>& weapons);
-    //! Assigns the best available weapons (and optionally a bomb) to enemy agents without weapons.
-    void assignWeaponsToEnemyAgents(const std::vector<Weapon*>& weapons, Weapon* bomb);
+    //! Equips header-controlled enemy syndicate squads per DOS AIMissionHeader rules
+    void assignSquadLoadoutsFromHeader(WeaponManager &weaponMgr);
 
     bool tryShiftX(int &bx, int by, int bzm, int &box, int &boy, int shift, int newBox, int newBoy, SurfaceType expected);
     bool tryShiftY(int bx, int &by, int bzm, int &box, int &boy, int shift, int newBox, int newBoy, SurfaceType expected);
@@ -537,10 +553,16 @@ protected:
     int viewportMarginY_{384};
     bool hasViewport_{false};
 
-    //! Ambient wind (DOS speed=16 units/substep, rotating angle 0..255)
+    //! Ambient wind (speed=16 units/substep, rotating angle 0..255)
     uint8_t windAngle_{16};
     uint8_t windSpeed_{16};
     uint32_t windTickAccumMs_{0};
+
+    //! Per-faction squad grouping state and root tactic claims (for Split/Regroup Mode 5)
+    std::array<bool, 8> squadGrouped_{};
+    std::array<int, 8> squadSharedRoot_{};
+    std::array<bool, 128> claimedTacticRoots_{};
+    std::array<bool, 128> completedTacticRoots_{};
 };
 
 /** \brief Event sent when a mission has ended.

@@ -141,6 +141,11 @@ jobs:
       contents: write
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Download release artifacts
         uses: actions/download-artifact@v4
         with:
@@ -160,8 +165,56 @@ jobs:
             exit 1
           fi
           ls -lh "${FILES[@]}"
+
+          PREV_TAG="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
+          if [ -z "${PREV_TAG}" ]; then
+            PREV_TAG="$(git tag --list 'v*' --sort=-v:refname | awk -v cur="${TAG}" 'found { print; exit } $0 == cur { found=1 }')"
+          fi
+
+          TAG="${TAG}" PREV_TAG="${PREV_TAG}" GH_REPO="${GH_REPO}" python3 - <<'PY'
+          import os
+          import re
+
+          tag = os.environ["TAG"]
+          prev_tag = os.environ.get("PREV_TAG", "").strip()
+          repo = os.environ.get("GH_REPO", "").strip()
+          ver = tag[1:] if tag.startswith("v") else tag
+
+          lines = []
+          if os.path.isfile("changelog.txt"):
+              with open("changelog.txt", "r", encoding="utf-8", errors="replace") as f:
+                  capture = False
+                  header_re = re.compile(r"^\[([^\]]+)\]")
+                  for raw in f:
+                      line = raw.rstrip("\r\n")
+                      m = header_re.match(line)
+                      if m:
+                          if capture:
+                              break
+                          if m.group(1).strip() == ver:
+                              capture = True
+                          continue
+                      if capture:
+                          lines.append(line)
+
+          while lines and not lines[0].strip():
+              lines.pop(0)
+          while lines and not lines[-1].strip():
+              lines.pop()
+
+          with open("release_notes.md", "w", encoding="utf-8") as out:
+              if lines:
+                  out.write("## What's Changed\n\n")
+                  out.write("\n".join(lines) + "\n")
+                  if prev_tag and repo:
+                      out.write(f"\n**Full Changelog**: https://github.com/{repo}/compare/{prev_tag}...{tag}\n")
+          PY
+
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${FILES[@]}" --clobber
+          elif [ -s release_notes.md ]; then
+            cat release_notes.md
+            gh release create "${TAG}" "${FILES[@]}" --title "ReSyndicated ${TAG}" --notes-file release_notes.md
           else
             gh release create "${TAG}" "${FILES[@]}" --title "ReSyndicated ${TAG}" --generate-notes
           fi

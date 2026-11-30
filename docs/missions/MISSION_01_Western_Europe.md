@@ -70,19 +70,33 @@ A SINGLE AGENT COULD INFILTRATE THE CAMP AND ASSASSINATE THE TARGET QUITE EASILY
 
 ---
 
-## 5. Enemy Faction AI Tactics
+## 5. Enemy Faction Properties
 
-**AI Header Config**: `num_squads = 1`, `peds_per_squad = 8`, `max_rush_factions = 0`
+### 5.1 Global Faction Properties
 
-No hostile syndicate factions are deployed in this mission.
+| Property | Value | Raw Field |
+| :--- | :--- | :--- |
+| **Active Corporate Squads** | 1 total (Player only) | `num_squads = 1` |
+| **Agents per Squad** | 8 | `peds_per_squad = 8` |
+| **Enemy Cyberware** | Tier 0: Unaugmented (No Cyberware) | `cyber_tier = 0` |
+| **Enemy Weapon** | Research-Scaled (Pistol < Long Range < Shotgun < Uzi < Minigun) | `wpn = 0` |
+| **Equip Time Bomb** | No | `has_time_bomb = 0` |
+| **Equip Persuadertron** | No | `has_persuadertron = 0` |
+| **AI Eval Cadence** | 0 ticks (every tick) | `ai_tick_interval = 0` |
+| **Enemy Targets** | None (`0x00`) | `enemy_target_mask = 0x00` |
+| **Default Fallback (`Tactic #0`)** | Eliminate Faction (Target: Player Squad) | `mode = 3, faction_id = 255, param1 = 0` |
 
-### 5.2 Mission AI Tactics Pool
+### 5.2 Faction-Specific Properties (Execution Chains)
 
-| Tactic # | Chain Role | Faction Owner | Mode | Target / Trigger Details | Next Tactic | Flags |
+No hostile syndicate factions or faction-specific tactic chains are configured in this mission.
+
+### 5.3 Raw AI Tactics Pool (Slots 0–127)
+
+| Slot | Chain Role | Faction Owner | Tactic Type | Parameters & Target Details | Next | Flags |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
-| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Objective Sweep | Target: Player Squad | Terminal | Active |
+| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Terminal | Active |
 
-* **Fallback Resolution Note**: Any active hostile faction without a matching faction-specific root (`1..7`) in slots `1..127` falls back to `Tactic #0` (when enabled).
+* **Resolution Note**: Squads `1..7` sequentially claim unclaimed explicit (`1..7`) then Wildcard (`255`) chain roots in slots `1..127` (skipping self-targeted Eliminate Faction roots), advance through incomplete root chains while grouped, and fall back to `Tactic #0` when no slot `1..127` chain applies or a chain completes.
 
 ---
 

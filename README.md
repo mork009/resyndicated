@@ -8,25 +8,25 @@
 
 # ReSyndicated
 
-ReSyndicated is a modern, open-source reimplementation of Bullfrog's classic cyberpunk strategy game *[Syndicate](https://en.wikipedia.org/wiki/Syndicate_\(1993_video_game\))* (and its expansion *[American Revolt](https://en.wikipedia.org/wiki/Syndicate:_American_Revolt)*). Built in C++20, it features hardware-accelerated SDL3 rendering, native audio stream mixing, and a full mission and map editor.
+ReSyndicated is a modern, open-source reimplementation of Bullfrog's classic cyberpunk strategy game *[Syndicate](https://en.wikipedia.org/wiki/Syndicate_\(1993_video_game\))* (and its expansion *[American Revolt](https://en.wikipedia.org/wiki/Syndicate:_American_Revolt)*). Built in C++20, it features hardware-accelerated SDL3 rendering, native audio stream mixing, and a full mission and map editor. ReSyndicated is goaled to eventually supercede the original game with a high resolution, modern, fully open source, multiplayer-enabled, custom mission sharing-enabled, and community owned reimplementation of the game.
 
-The game + editor run on Windows and macOS. On Windows and macOS the game runs natively. The mission editor runs natively on Windows and runs through Wine on macOS.
+The game and editor are currently only implemented for Windows and macOS. On Windows and macOS the game runs natively. The editor runs natively on Windows and runs through Wine on macOS.
 
-**Note:** ReSyndicated **requires the original game data files** (art, audio, map, mission assets). However, the long term goal of this project is to fully rebuild the original assets to make ReSyndicated no longer reliant on copyrighted files and to "remaster" the game with modern, high resolution graphics while retaining the original game's aesthetics, gameplay, storyline, and missions.
+**Note:** ReSyndicated currently **requires the original game data files** (art, audio, map, mission assets). However, the long term goal of this project is to fully rebuild the original assets to make ReSyndicated no longer reliant on copyrighted files and to "remaster" the game with modern, high resolution graphics while retaining the original game's aesthetics, gameplay, storyline, and missions.
 
 **Project**: [https://github.com/mork009/resyndicated/](https://github.com/mork009/resyndicated/)
 
-ReSyndicated is forked off the [FreeSynd](https://freesynd.sourceforge.io/) open source project with heavy non-backwards compatible modifications and new capabilities.
+ReSyndicated is forked off the [FreeSynd](https://freesynd.sourceforge.io/) open source project with heavy modifications and new capabilities. ReSyndicated is
 
 ## Why not just play FreeSynd?
 
-FreeSynd is great and you should 100% support it. This project started as a fork from FreeSynd v0.9 and owes a lot to the authors of FreeSynd. That said, FreeSynd has different objectives and is moving at a slower pace than ReSyndicated. FreeSynd is largely a rendering engine but is missing significant parts of the in-game gameplay mechanics, particularly around AI behaviors. ReSyndicated was goaled on achieving 100% replicating original gameplay and full editing/creation, and has added 100+ commits while more than doubling the size of the codebase.
+FreeSynd is great and you should 100% support it. This project started as a fork from FreeSynd v0.9 and owes a lot to the authors of FreeSynd. That said, FreeSynd seems to be only getting sporadic updates and is missing substantial parts of gameplay mechanics (particularly NPC / enemy faction behaviors), which makes it fundamentally broken. ReSyndicated is goaled on and very close to 100% replicating original gameplay, with the addition of full map and mission editing and creation. The project has added 100+ commits while more than doubling the size of the codebase.
 
-Main capabilities & features added in ReSyndicated:
+**Main capabilities & features added in ReSyndicated:**
 
-- Full support for all versions of the original Syndicate, including the American Revolt expansion, and Syndicate Plus (a later release that bundled original Syndicate with American Revolt). FreeSynd expects a specific version of the original Syndicate and won't start without a CRC match on specific data files.
+- Full support for all versions of the original *Syndicate*, including the *American Revolt* expansion, and *Syndicate Plus* (a later release that bundled original *Syndicate* with *American Revolt*). FreeSynd expects a specific version of the original Syndicate and won't start unless you have an exact CRC match on the data files.
 
-- A full editor with ability to create new maps/missions, edit existing ones, including setting mission objectives and properties, and all aspects of NPC behaviors. FreeSynd bundles an editor but it isn't an actual editor and only allows basic viewing of sprites, animations, and maps.
+- A full editor with ability to create new maps/missions, edit existing ones, including setting mission objectives and properties, and all aspects of NPC behaviors. FreeSynd bundles an "editor" but it isn't an actual editor and only allows basic viewing of sprites, animations, and maps.
 
 - A huge amount of AI logic implemented for NPCs, including routing for individual NPCs, vehicles, and enemy faction AI tactics, replicating complex NPC behaviors in the original game. Without these, missions are fundamentally broken.
 
@@ -98,15 +98,19 @@ See [`LICENSE.md`](LICENSE.md) for full license text and terms.
 
 1. Download and extract the latest `ReSyndicated-<version>-macos-arm64.zip` [release](https://github.com/mork009/resyndicated/releases/) archive (Apple Silicon `arm64`; Intel Mac users should follow **Building from Source (macOS)** below). Move `ReSyndicated.app` to your desired folder (such as `/Applications`). All required runtime libraries and third-party licenses are bundled inside the release archive — no Homebrew installation is required.
 
-   **Note**: The macOS release archive contains the native `ReSyndicated.app` game only. Because the Mission Editor is a Win32 application run through Wine (packaging Wine would add ~233 MB, requires Rosetta 2 on Apple Silicon, and carries separate LGPL-2.1+ runtime licensing), it is intentionally excluded from the macOS archive. You can run it on macOS in either of two ways:
+   **Note**: The macOS release archive contains the native `ReSyndicated.app` game only. Because the editor is a Win32 application run through Wine (packaging Wine would add ~233 MB, requires Rosetta 2 on Apple Silicon, and carries separate LGPL-2.1+ runtime licensing), it is intentionally excluded from the macOS archive. You can run it on macOS in either of two ways:
+
    * **Bring your own Wine (no build required)**: Download `ReSyndicated-<version>-x64.zip` from the same [release](https://github.com/mork009/resyndicated/releases/), extract it, and run `wine resynd_editor.exe` using your own Wine installation (e.g., Homebrew Wine or CrossOver; Rosetta 2 required on Apple Silicon).
    * **Self-contained app bundle (from source)**: Build the optional `resynd_editor` target to package Wine 11.21 and the Windows editor into `ReSyndicated Editor.app` (see **Running the editor on macOS** below).
 
 2. From your legal copy of the original *Syndicate*, *American Revolt*, or *Syndicate Plus*, copy the `DATA` folder to a destination of your choice. (*Syndicate Plus* includes both `SYNDICAT/DATA` for original *Syndicate* and `DATADISK/DATA` for *American Revolt*.)
 
 3. Open `ReSyndicated.app`. At this time, the macOS app bundle is ad-hoc signed rather than notarized with an Apple Developer ID, so macOS Gatekeeper will block it on first launch (`"ReSyndicated.app" Not Opened` / `"Apple could not verify..."`). The code is open source and available for anyone to verify. To allow macOS to run it, use either option:
+
    * **Via System Settings**: Attempt to open `ReSyndicated.app` and click **Done** on the warning dialog. Open **System Settings -> Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to `ReSyndicated.app` (on older macOS releases, you can also Control-click `ReSyndicated.app` and choose **Open**).
+
    * **Via Terminal**: Remove the download quarantine attribute from the extracted app bundle before opening it:
+
      ```sh
      xattr -cr /path/to/ReSyndicated.app
      ```
@@ -178,7 +182,7 @@ The app uses the Homebrew runtime libraries installed on the build machine. For 
 
 ### Running the editor on macOS
 
-Because the Mission Editor is a Win32 application, you can run it on macOS in either of two ways (Apple Silicon requires Rosetta 2: `softwareupdate --install-rosetta` if not already installed):
+Because the editor is a Win32 application, you can run it on macOS in either of two ways (Apple Silicon requires Rosetta 2: `softwareupdate --install-rosetta` if not already installed):
 
 1. **Prebuilt Windows archive with your own Wine (no build required)**: Download `ReSyndicated-<version>-x64.zip` from [Releases](https://github.com/mork009/resyndicated/releases/), extract it, and run `wine resynd_editor.exe` from the extracted folder (the archive includes `resynd_game.exe` for `F5` playtesting and all required DLLs).
 2. **Self-contained `ReSyndicated Editor.app` bundle (from source)**: After configuring the macOS build above, build and open the editor target separately:
@@ -230,9 +234,9 @@ Saved games are stored in `%USERPROFILE%\.resynd\save\` on Windows or `~/.resynd
 
 ---
 
-## Command Line Options
+## Game - Quick Guide
 
-### Game (`resynd_game.exe` / `ReSyndicated.app/Contents/MacOS/ReSyndicated`)
+### Command-Line Options
 
 | Option | Alternative      | Argument   | Description                                                                                   |
 |:------ |:---------------- |:----------:|:--------------------------------------------------------------------------------------------- |
@@ -253,19 +257,7 @@ Saved games are stored in `%USERPROFILE%\.resynd\save\` on Windows or `~/.resynd
 | —      | `--show-stats`   | None       | Render floating health and loadout badges for all peds and vehicles.                          |
 | `-D`   | `--mission-dir`  | `<path>`   | Specify custom directory containing mission triads (`gameXX.dat`, `mapXX.dat`, `missXX.dat`). |
 
-### Editor (`resynd_editor.exe`)
-
-| Option | Alternative    | Argument | Description                                            |
-|:------ |:-------------- |:--------:|:------------------------------------------------------ |
-| `-h`   | `--help`, `/?` | None     | Display editor usage and command line options.         |
-| `-m`   | `--mission`    | `<id>`   | Open specified mission ID directly (1–50).             |
-| —      | `--settings`   | None     | Open data setup dialog directly before loading editor. |
-
----
-
-## Game (`resynd_game.exe`)
-
-### Main Menu Shortcuts
+### Main Menu
 
 * `F1` : **Configure Company** (Squad management, weapon armory, research, cybernetic mods)
 * `F2` : **Begin Mission** (World map territory selector and tax rate manager)
@@ -313,9 +305,17 @@ Setting Company Name in the game enables the follow cheats (per the original Syn
 
 ---
 
-## Editor (`resynd_editor.exe`)
+## Editor - Quick Guide
 
-ReSyndicated includes a full-featured, native Windows mission and map editor (also runnable on macOS via Wine; see **Running the editor on macOS** above).
+For detailed usage information, see the full editor guide: [EDITOR.md](EDITOR.md)
+
+### Command-Line Options
+
+| Option | Alternative    | Argument |
+|:------ |:-------------- |:--------:|
+| `-h`   | `--help`, `/?` | None     |
+| `-m`   | `--mission`    | `<id>`   |
+| —      | `--settings`   | None     |
 
 ### Key Features
 
@@ -327,16 +327,16 @@ ReSyndicated includes a full-featured, native Windows mission and map editor (al
 * **Entity Management & Tactical Scripting**:
   - **Full Entity Suite**: Pencil tool (`P`), Select Entity (`V`), and Search (`S`) tools to place, select, edit, and search for characters, vehicles, and static objects.
   - **Character Route Tool (`R`)**: Place and manage waypoint routes with sub-tile positioning, walking, vehicle boarding, road driving, automated train station dwelling, unboarding, and looping patrol routes. Automatically tracks vehicle dependencies and prunes orphan passenger routes upon vehicle deletion.
-  - **AI Tactics Editor**: Graphical management of 128 tactical faction-specific or global state chains (Seek & Destroy, Rival Sweep, Objective Sweep, Sentry Guard, Ambush, Patrol, Proximity Tripwire, Vehicle Boarding, Evacuation, and Delay Timers) with attributes defining targets, radii, timers, etc. that enables sophisticated AI behaviors.
+  - **Enemy Faction Properties**: Graphical management of **Global Faction Properties** (enemy cyberware tier `0`–`3`, primary weapon / research scaling, Time Bomb, Persuadertron, AI evaluation cadence, and enemy target filtering) and up to 128 multi-chain **Faction-Specific Tactics** covering every tactic mode (Move/Drive, Follow/Escort, Board/Exit Vehicle, Eliminate Faction, Split/Regroup Squad, Plant Time Bomb, Self-Destruct, Wait / Proximity Trigger, Assassinate/Persuade Target, Destroy Vehicle) with automatic chain validation and save-time prerequisite auto-equipping.
 * **Objective Scripting & Mission Properties**:
   - Add, edit, reorder, and configure all objective types: Assassinate, Persuade, Protect, Evacuate, Combat Sweep, Destroy/Use Vehicle.
-  - Configure mission briefings, enhancement and info costs, mission cybernetics tech levels (Tier 0 Dynamic/Unaugmented, Tier 1 V1, Tier 2 V2, Tier 3 V3), custom per-agent cyberware overrides, and multi-language translations.
+  - Configure multi-language briefings (`English`, `French`, `Italian`, `German`), intel and enhancement costs, and environment palettes.
 * **View Filters & Entity Overlays**:
   - **Entity Filters**: Toggle visibility under `View -> Filters` for Buildings/Structures, Vehicles, Civilians, Police, Guards, Criminals, Agents, and Weapon Drops.
   - **Live Entity Stats Overlay**: Toggle `View -> Show Stats` to display floating badges over entities with entity IDs, health meters, and weapon loadouts.
 * **One-Click Playtesting**:
   - Press `F5` to validate mission playability and instantly launch the mission in `resynd_game.exe` using an isolated export directory without modifying base game files.
-  - Customize squad loadouts and cybernetic modifications for playtesting via the Playtest Configuration dialog.
+  - Customize squad loadouts, cybernetic modifications, syndicate identity, and Research Level (for research-scaled enemy weapons) via the Playtest Configuration dialog.
 
 ---
 

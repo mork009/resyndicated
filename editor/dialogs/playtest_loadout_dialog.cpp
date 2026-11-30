@@ -89,6 +89,12 @@ static const wchar_t *kModLevels[] = {
     L"Version 3 (V3)"
 };
 
+static const wchar_t *kResearchLevels[] = {
+    L"None (Shotgun)",
+    L"Mid-Level (Uzi)",
+    L"Maximum (Minigun)"
+};
+
 PlaytestLoadoutData PlaytestLoadoutDialog::getDefaultLoadout() {
     return EditorConfig::getDefaultLoadout();
 }
@@ -250,6 +256,7 @@ struct LoadoutDlgState {
     HWND hBtnLogoPrev = nullptr;
     HWND hBtnLogoNext = nullptr;
     HWND hLabelLogoIndex = nullptr;
+    HWND hComboResearchLevel = nullptr;
     HBITMAP hCurrentLogoBmp = nullptr;
     int currentFactionColor = 0;
     int currentFactionLogo = 0;
@@ -301,6 +308,7 @@ static const int IDC_STATIC_LOGO_PREV   = 2048;
 static const int IDC_BTN_LOGO_PREV      = 2049;
 static const int IDC_BTN_LOGO_NEXT      = 2050;
 static const int IDC_STATIC_LOGO_LABEL  = 2051;
+static const int IDC_COMBO_RESEARCH_LEVEL = 2052;
 
 static void syncFromUIToCurrentAgent(LoadoutDlgState *pState) {
     if (!pState || !pState->pData) return;
@@ -491,6 +499,10 @@ static void syncFactionToUI(LoadoutDlgState *pState) {
         SetWindowTextW(pState->hEditFunds, wFunds.c_str());
     }
 
+    if (pState->hComboResearchLevel) {
+        ComboBox_SetCurSel(pState->hComboResearchLevel, std::clamp(fac.researchLevel, 0, 2));
+    }
+
     updateLogoPreviewUI(pState);
 }
 
@@ -500,6 +512,11 @@ static void syncFromUIToFaction(LoadoutDlgState *pState) {
 
     fac.color = std::clamp(pState->currentFactionColor, 0, 7);
     fac.logo = std::clamp(pState->currentFactionLogo, 0, 39);
+
+    if (pState->hComboResearchLevel) {
+        int rSel = ComboBox_GetCurSel(pState->hComboResearchLevel);
+        fac.researchLevel = (rSel >= 0 && rSel <= 2) ? rSel : 0;
+    }
 
     if (pState->hEditCompanyName) {
         wchar_t buf[64] = {};
@@ -737,7 +754,7 @@ static LRESULT CALLBACK DlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
             CreateWindowExW(0, WC_STATICW, L"Available Items:", WS_CHILD | WS_VISIBLE, 50, 258, 140, 18, hWnd, nullptr, hInst, nullptr);
             pState->hListAvail = CreateWindowExW(0, WC_LISTBOXW, L"",
                 WS_CHILD | WS_VISIBLE | LBS_NOTIFY | WS_VSCROLL,
-                50, 278, 160, 160, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LIST_AVAIL)), hInst, nullptr);
+                50, 278, 160, 144, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LIST_AVAIL)), hInst, nullptr);
 
             bool hasAR = rs_utl::File::hasAmericanRevoltData();
             for (int i = 0; i < kNumWeapons; ++i) {
@@ -751,40 +768,44 @@ static LRESULT CALLBACK DlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
 
             pState->hBtnAddWpn = CreateWindowExW(0, WC_BUTTONW, L"Add ->",
                 WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                222, 320, 66, 26, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_ADD_WPN)), hInst, nullptr);
+                222, 314, 66, 26, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_ADD_WPN)), hInst, nullptr);
 
             pState->hBtnRemoveWpn = CreateWindowExW(0, WC_BUTTONW, L"<- Del",
                 WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                222, 355, 66, 26, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_REM_WPN)), hInst, nullptr);
+                222, 349, 66, 26, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_REM_WPN)), hInst, nullptr);
 
             pState->hLabelEquippedCount = CreateWindowExW(0, WC_STATICW, L"Equipped (0/8):",
                 WS_CHILD | WS_VISIBLE, 300, 258, 120, 18, hWnd, nullptr, hInst, nullptr);
 
             pState->hListEquipped = CreateWindowExW(0, WC_LISTBOXW, L"",
                 WS_CHILD | WS_VISIBLE | LBS_NOTIFY | WS_VSCROLL,
-                300, 278, 150, 160, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LIST_EQUIPPED)), hInst, nullptr);
+                300, 278, 150, 144, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LIST_EQUIPPED)), hInst, nullptr);
 
             pState->hBtnClearWpns = CreateWindowExW(0, WC_BUTTONW, L"Clear",
                 WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                458, 320, 48, 26, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_CLEAR_WPN)), hInst, nullptr);
+                458, 314, 48, 26, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_CLEAR_WPN)), hInst, nullptr);
 
             // Presets
             pState->hBtnPresetDefault = CreateWindowExW(0, WC_BUTTONW, L"Pistol Only",
                 WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                50, 450, 85, 24, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_PRE_DEFAULT)), hInst, nullptr);
+                50, 432, 85, 24, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_PRE_DEFAULT)), hInst, nullptr);
 
             pState->hBtnPresetAssault = CreateWindowExW(0, WC_BUTTONW, L"Heavy Assault",
                 WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                145, 450, 100, 24, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_PRE_ASSAULT)), hInst, nullptr);
+                145, 432, 100, 24, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_PRE_ASSAULT)), hInst, nullptr);
 
             pState->hBtnPresetStealth = CreateWindowExW(0, WC_BUTTONW, L"Stealth && Persuade",
                 WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                255, 450, 135, 24, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_PRE_STEALTH)), hInst, nullptr);
+                255, 432, 135, 24, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_PRE_STEALTH)), hInst, nullptr);
+
+            CreateWindowExW(0, WC_STATICW, L"* Air Raid Com requires $50,000 funds.",
+                WS_CHILD | WS_VISIBLE,
+                50, 463, 450, 18, hWnd, nullptr, hInst, nullptr);
 
             // 3. Right Side Section: Syndicate Faction & Economy
             pState->hGroupFaction = CreateWindowExW(0, WC_BUTTONW, L"Syndicate Faction && Economy",
                 WS_CHILD | WS_VISIBLE | BS_GROUPBOX | WS_CLIPSIBLINGS,
-                545, 46, 315, 208, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_GROUP_FACTION)), hInst, nullptr);
+                545, 46, 315, 244, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_GROUP_FACTION)), hInst, nullptr);
 
             CreateWindowExW(0, WC_STATICW, L"Name:", WS_CHILD | WS_VISIBLE, 560, 69, 50, 18, hWnd, nullptr, hInst, nullptr);
             pState->hEditCompanyName = CreateWindowExW(WS_EX_CLIENTEDGE, WC_EDITW, L"EUROCORP",
@@ -822,28 +843,36 @@ static LRESULT CALLBACK DlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
                 WS_CHILD | WS_VISIBLE,
                 740, 174, 105, 20, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_STATIC_LOGO_LABEL)), hInst, nullptr);
 
-            CreateWindowExW(0, WC_STATICW, L"* Air Raid Com requires $50,000 funds.",
+            CreateWindowExW(0, WC_STATICW, L"Research Level:", WS_CHILD | WS_VISIBLE, 560, 227, 90, 18, hWnd, nullptr, hInst, nullptr);
+            pState->hComboResearchLevel = CreateWindowExW(0, WC_COMBOBOXW, L"",
+                WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
+                655, 224, 190, 120, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_COMBO_RESEARCH_LEVEL)), hInst, nullptr);
+            for (int r = 0; r < 3; ++r) {
+                ComboBox_AddString(pState->hComboResearchLevel, kResearchLevels[r]);
+            }
+
+            CreateWindowExW(0, WC_STATICW, L"* Used exclusively when enemy squads use Research-Scaled weapons in Mission Properties.",
                 WS_CHILD | WS_VISIBLE,
-                560, 226, 285, 18, hWnd, nullptr, hInst, nullptr);
+                560, 251, 285, 32, hWnd, nullptr, hInst, nullptr);
 
             // 4. Right Side Section: Launch & Debug Options
             CreateWindowExW(0, WC_BUTTONW, L"Launch && Debug Options",
                 WS_CHILD | WS_VISIBLE | BS_GROUPBOX | WS_CLIPSIBLINGS,
-                545, 260, 315, 238, hWnd, nullptr, hInst, nullptr);
+                545, 296, 315, 202, hWnd, nullptr, hInst, nullptr);
 
-            CreateWindowExW(0, WC_STATICW, L"Scale:", WS_CHILD | WS_VISIBLE, 560, 282, 42, 18, hWnd, nullptr, hInst, nullptr);
+            CreateWindowExW(0, WC_STATICW, L"Scale:", WS_CHILD | WS_VISIBLE, 560, 320, 42, 18, hWnd, nullptr, hInst, nullptr);
             pState->hComboWindowScale = CreateWindowExW(0, WC_COMBOBOXW, L"",
                 WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
-                605, 279, 90, 120, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_COMBO_WIN_SCALE)), hInst, nullptr);
+                605, 317, 90, 120, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_COMBO_WIN_SCALE)), hInst, nullptr);
             ComboBox_AddString(pState->hComboWindowScale, L"1x (640)");
             ComboBox_AddString(pState->hComboWindowScale, L"2x (1280)");
             ComboBox_AddString(pState->hComboWindowScale, L"3x (1920)");
             ComboBox_AddString(pState->hComboWindowScale, L"4x (2560)");
 
-            CreateWindowExW(0, WC_STATICW, L"Zoom:", WS_CHILD | WS_VISIBLE, 705, 282, 42, 18, hWnd, nullptr, hInst, nullptr);
+            CreateWindowExW(0, WC_STATICW, L"Zoom:", WS_CHILD | WS_VISIBLE, 705, 320, 42, 18, hWnd, nullptr, hInst, nullptr);
             pState->hComboMapZoom = CreateWindowExW(0, WC_COMBOBOXW, L"",
                 WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
-                750, 279, 95, 120, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_COMBO_MAP_ZOOM)), hInst, nullptr);
+                750, 317, 95, 120, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_COMBO_MAP_ZOOM)), hInst, nullptr);
             ComboBox_AddString(pState->hComboMapZoom, L"1.0x (Def)");
             ComboBox_AddString(pState->hComboMapZoom, L"1.5x");
             ComboBox_AddString(pState->hComboMapZoom, L"2.0x");
@@ -852,16 +881,16 @@ static LRESULT CALLBACK DlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
 
             pState->hCheckFullscreen = CreateWindowExW(0, WC_BUTTONW, L"Fullscreen",
                 WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-                560, 309, 135, 22, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHECK_FULLSCREEN)), hInst, nullptr);
+                560, 347, 135, 22, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHECK_FULLSCREEN)), hInst, nullptr);
 
             pState->hCheckNoSound = CreateWindowExW(0, WC_BUTTONW, L"Disable Sound",
                 WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-                705, 309, 140, 22, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHECK_NO_SOUND)), hInst, nullptr);
+                705, 347, 140, 22, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHECK_NO_SOUND)), hInst, nullptr);
 
-            CreateWindowExW(0, WC_STATICW, L"Log (-l):", WS_CHILD | WS_VISIBLE, 560, 338, 55, 18, hWnd, nullptr, hInst, nullptr);
+            CreateWindowExW(0, WC_STATICW, L"Log (-l):", WS_CHILD | WS_VISIBLE, 560, 376, 55, 18, hWnd, nullptr, hInst, nullptr);
             pState->hComboLogOption = CreateWindowExW(0, WC_COMBOBOXW, L"",
                 WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
-                620, 335, 95, 120, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_COMBO_LOG_OPTION)), hInst, nullptr);
+                620, 373, 95, 120, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_COMBO_LOG_OPTION)), hInst, nullptr);
             ComboBox_AddString(pState->hComboLogOption, L"None");
             ComboBox_AddString(pState->hComboLogOption, L"ALL");
             ComboBox_AddString(pState->hComboLogOption, L"GAME");
@@ -870,19 +899,19 @@ static LRESULT CALLBACK DlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
 
             pState->hEditCustomLogFlags = CreateWindowExW(WS_EX_CLIENTEDGE, WC_EDITW, L"",
                 WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
-                725, 335, 120, 22, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_EDIT_LOG_FLAGS)), hInst, nullptr);
+                725, 373, 120, 22, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_EDIT_LOG_FLAGS)), hInst, nullptr);
 
             pState->hCheckShowCoords = CreateWindowExW(0, WC_BUTTONW, L"Show Tile Coordinates",
                 WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-                560, 368, 275, 20, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHECK_SHOW_COORDS)), hInst, nullptr);
+                560, 406, 275, 20, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHECK_SHOW_COORDS)), hInst, nullptr);
 
             pState->hCheckShowPaths = CreateWindowExW(0, WC_BUTTONW, L"Show Agent Paths",
                 WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-                560, 394, 275, 20, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHECK_SHOW_PATHS)), hInst, nullptr);
+                560, 432, 275, 20, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHECK_SHOW_PATHS)), hInst, nullptr);
 
             pState->hCheckShowStats = CreateWindowExW(0, WC_BUTTONW, L"Show Stats Overlay",
                 WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-                560, 420, 275, 20, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHECK_SHOW_STATS)), hInst, nullptr);
+                560, 458, 275, 20, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHECK_SHOW_STATS)), hInst, nullptr);
 
             // 5. Bottom Row: Save, Cancel
             CreateWindowExW(0, WC_BUTTONW, L"Save",

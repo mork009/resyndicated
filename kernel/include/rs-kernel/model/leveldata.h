@@ -148,6 +148,7 @@ namespace LevelData {
         uint8_t percep_dependency;
         uint8_t percep_effect;
         uint8_t unkn13;
+        //! Byte offsets within struct: [2] (+85) = current max speed (32 on foot, car.speed in vehicle), [3] (+86) = base on-foot speed (32).
         uint8_t unkn14[9];
     };
 
@@ -177,7 +178,9 @@ namespace LevelData {
         uint8_t orientation;
         uint8_t unkn4;
         uint8_t offset_of_driver[2]; //driver
+        //! Train linkage: bytes [2..3] LE uint16 parent car offset relative to 0x5C02; bytes [4..5] int16 dx, [6..7] int16 dy from parent
         uint8_t unkn5[10];
+        //! DOS max speed byte (e.g. 0x0D=100, 0x24=120, 0x01=58, 0x1C=48, 0x28=115, 0x11=110, 0x05=160, 0x09=0)
         uint8_t speed;
         uint8_t unkn6;
     };
@@ -203,6 +206,7 @@ namespace LevelData {
         uint8_t index_base_anim[2];
         uint8_t index_current_frame[2];
         uint8_t index_current_anim[2];
+        //! DOS initial HP / animation interval (e.g. 50 signs/lamps, 40 trees, 100 bins, 65534 anims)
         uint8_t unkn20[4];
         uint8_t type;
         // more info mapobject.cpp
@@ -350,13 +354,27 @@ namespace LevelData {
 
     /*!
      * AI Mission Header (8 bytes) at offset 114082 (data[114058 + 24]).
+     * Controls initial cyberware and equipment across rival squads 1..num_squads-1.
      */
     struct AIMissionHeader {
-        uint8_t num_squads;        //!< Total squads in mission (e.g. 5)
-        uint8_t peds_per_squad;    //!< Agents per squad (usually 8)
-        uint8_t unkn1[5];          //!< Reserved
-        uint8_t max_rush_factions; //!< Max factions rushed by AI header loop at start (syndicat_main 0x12D89)
+        uint8_t num_squads;        //!< Total squads including Player Squad 0 (1 = no enemy squads, max 8)
+        uint8_t peds_per_squad;    //!< Max enemy agents equipped per squad (up to 8)
+        uint8_t ai_tick_interval;  //!< Original byte +2: AI Tactics evaluation cadence in ticks (~50ms/tick)
+        uint8_t cyber_tier;        //!< Enemy squad cyberware tier (0=None, 1=V1, 2=V2, 3=V3)
+        uint8_t has_time_bomb;     //!< Non-zero equips Time Bomb (0x0C) on header-controlled enemy agents
+        uint8_t has_persuadertron; //!< Non-zero equips Persuadertron (0x01) on header-controlled enemy agents
+        uint8_t enemy_target_mask; //!< Original byte +6: Target filter bitmask (kAITarget* flags)
+        uint8_t wpn;               //!< Primary weapon (0=research-scaled, 1..9=Bullfrog sub_type; in AR, 7=random heavy 3..9)
     };
+    static_assert(sizeof(AIMissionHeader) == 8, "AIMissionHeader must be 8 bytes");
+
+    //! Enemy target filter bits for AIMissionHeader::enemy_target_mask (SYNDICAT/MAIN.EXE 0x139A8..0x13A96)
+    constexpr uint8_t kAITargetPolice    = 0x01;
+    constexpr uint8_t kAITargetPlayer    = 0x02;
+    constexpr uint8_t kAITargetRivals    = 0x04;
+    constexpr uint8_t kAITargetCivilians = 0x10;
+    constexpr uint8_t kAITargetGuards    = 0x20;
+    constexpr uint8_t kAITargetCriminals = 0x40;
     static_assert(sizeof(AIMissionHeader) == 8, "AIMissionHeader must be 8 bytes");
 
     /*!
@@ -427,13 +445,17 @@ namespace LevelData {
 
     /*! Constant for field Scenario::type : Walk or drive to location.*/
     constexpr int kScenarioTypeGoto = 0x01;
-    /*! Constant for field Scenario::type :  Use vehicle to go somewhere.*/
+    /*! Constant for field Scenario::type : Use vehicle to go somewhere.*/
     constexpr int kScenarioTypeUseVehicle = 0x02;
+    /*! Constant for field Scenario::type : DOS state 7 (pick up weapon or vehicle/cycle wait).*/
+    constexpr int kScenarioTypeUseObject = 0x03;
+    /*! Constant for field Scenario::type : DOS state 0x0C (rendezvous / wait at target ped).*/
+    constexpr int kScenarioTypeFollowPed = 0x04;
     /*! Constant for field Scenario::type : Dwell or wait duration.*/
     constexpr int kScenarioTypeWait = 0x05;
     /*! Constant for field Scenario::type : Unboard / leave vehicle.*/
     constexpr int kScenarioTypeLeaveVehicle = 0x06;
-    /*! Constant for field Scenario::type :  Target has escape the map.*/
+    /*! Constant for field Scenario::type : Target has escape the map.*/
     constexpr int kScenarioTypeEscape = 0x07;
     /*! Constant for field Scenario::type : this is a trigger.
      * Agents will trigger it when they enter the circle defined by the center and a fixed radius.*/
@@ -442,6 +464,10 @@ namespace LevelData {
     constexpr int kScenarioTypeReset = 0x09;
     /*! Constant for field Scenario::type : Train station platform dwell (10s).*/
     constexpr int kScenarioTypeTrainWait = 0x0A;
+    /*! Constant for field Scenario::type : DOS state 0x2A (hold in place for 1 anim cycle).*/
+    constexpr int kScenarioTypeHold = 0x0B;
+    /*! Constant for field Scenario::type : DOS AR explosion trigger at tile or entity.*/
+    constexpr int kScenarioTypeExplosion = 0x0C;
 
     /*! Constant for field Objectives::type : action for non-agent ped(?).*/
     constexpr int kObjectiveTypeNonAgentAction = 0x00;
@@ -466,17 +492,28 @@ namespace LevelData {
 
     // AI Tactic Mode Constants
     constexpr int kAITacticModeNone = 0;
-    constexpr int kAITacticModeSeekDestroy = 1;
-    constexpr int kAITacticModeRivalSweep = 2;
-    constexpr int kAITacticModeObjectiveSweep = 3;
-    constexpr int kAITacticModeStationaryGuard = 4;
-    constexpr int kAITacticModeWeaponAmbush = 5;
-    constexpr int kAITacticModePatrolSearch = 6;
-    constexpr int kAITacticModeProximityAlert = 7;
-    constexpr int kAITacticModeProximityTripwire = 7;
-    constexpr int kAITacticModeBoardVehicle = 8;
-    constexpr int kAITacticModeEvacuate = 9;
-    constexpr int kAITacticModeDelayTimer = 10;
+    constexpr int kAITacticModeAgentCommand = 1;       //!< Direct agent command (sub_mode selects command)
+    constexpr int kAITacticModePlantTimeBomb = 2;     //!< Drop & arm Time Bomb (0x0C) from inventory
+    constexpr int kAITacticModeEliminateFaction = 3;   //!< Hunt all members of target faction (param1: 0=Player, 1..7=Rival)
+    constexpr int kAITacticModeObjectiveSweep = 3;     //!< Compatibility alias for Mode 3
+    constexpr int kAITacticModeSquadSplitRegroup = 5;  //!< Param1: 0=Split (individual chains), 1=Regroup (shared chain)
+    constexpr int kAITacticModeSelfDestruct = 6;       //!< Chest cyberware self-destruct detonation
+    constexpr int kAITacticModeWaitProximity = 7;      //!< Wait until proximity (<=15 tiles) or timer expires (param1 1..100; >100 = proximity only)
+    constexpr int kAITacticModeProximityTripwire = 7; //!< Compatibility alias for Mode 7
+    constexpr int kAITacticModeAssassinatePed = 8;     //!< Hunt & kill target ped (param1: ped offset 2 + id*92)
+    constexpr int kAITacticModePersuadePed = 9;        //!< Approach & persuade target ped (param1: ped offset 2 + id*92)
+    constexpr int kAITacticModeDestroyVehicle = 10;    //!< Shoot & destroy target vehicle (param1: vehicle offset 0x5C02 + slot*42)
+
+    // AI Tactic Mode 1 Command Sub-Modes (AITactic::sub_mode)
+    constexpr uint8_t kAITacticCmdGoto = 3;
+    constexpr uint8_t kAITacticCmdFollowEntity = 4;
+    constexpr uint8_t kAITacticCmdBoardVehicle = 9;
+    constexpr uint8_t kAITacticCmdHolsterWeapon = 11;
+    constexpr uint8_t kAITacticCmdSetAdrenaline = 12;
+    constexpr uint8_t kAITacticCmdSetIntelligence = 13;
+    constexpr uint8_t kAITacticCmdSetPerception = 14;
+    constexpr uint8_t kAITacticCmdSetAllIPA = 20;
+    constexpr uint8_t kAITacticCmdExitVehicle = 25;
 
     // AI Tactic Filter & Flag Constants
     constexpr uint8_t kAITacticFlagArmedRequired = 0x08;

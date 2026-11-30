@@ -47,6 +47,46 @@
 
 namespace rs_knl {
 
+static uint8_t dosDefaultCarSpeed(uint8_t subType) {
+    switch (subType) {
+        case 0x01: return 58;  // Large Armored
+        case 0x05: return 160; // Train Head
+        case 0x09: return 0;   // Train Body
+        case 0x0D: return 100; // Regular Car
+        case 0x11: return 110; // Firefighter
+        case 0x1C: return 48;  // Small Armored
+        case 0x24: return 120; // Police
+        case 0x28: return 115; // Medics / Ambulance
+        default:   return 100;
+    }
+}
+
+static uint32_t dosDefaultStaticUnkn20(uint8_t subType) {
+    switch (subType) {
+        case 0x05:
+        case 0x06:
+        case 0x07:
+        case 0x08:
+            return 100;
+        case 0x0C:
+        case 0x0D:
+        case 0x0E:
+        case 0x0F:
+            return 40;
+        case 0x20:
+        case 0x21:
+        case 0x24:
+        case 0x25:
+            return 65534;
+        case 0x23:
+            return 10;
+        case 0x0B:
+            return 0;
+        default:
+            return 50;
+    }
+}
+
 /*!
  * Offset in the game data from the start to find the scenario section.
  */
@@ -308,7 +348,7 @@ void MissionManager::destroyMission() {
  * Creates a Mission object from the LevelDataAll structure and fills the overlay for the
  * briefing minimap.
  */
-bool MissionManager::load_level_data(int n, LevelData::LevelDataAll &level_data, const std::string &customPath) {
+bool MissionManager::load_level_data(int n, LevelData::LevelDataAll &level_data, const std::string &customPath, bool applyHacks) {
     size_t size = 0;
     uint8_t *data = nullptr;
 
@@ -349,7 +389,7 @@ bool MissionManager::load_level_data(int n, LevelData::LevelDataAll &level_data,
         if (!mapManager_.customDataDir().empty()) {
             std::filesystem::path customGame = std::filesystem::path(mapManager_.customDataDir()) / filename;
             if (std::filesystem::exists(customGame)) {
-                return load_level_data(n, level_data, customGame.string());
+                return load_level_data(n, level_data, customGame.string(), applyHacks);
             }
         }
         LOG(Log::k_FLG_IO, "MissionManager", "load_level_data()", ("Loading file %s", filename.c_str()));
@@ -361,7 +401,9 @@ bool MissionManager::load_level_data(int n, LevelData::LevelDataAll &level_data,
     }
 
 #if 1
-    hackMissions(n, data);
+    if (applyHacks) {
+        hackMissions(n, data);
+    }
 #endif
 
     // Initialize LevelData structure from data read in file
@@ -495,28 +537,6 @@ void MissionManager::hackScenarioLocation(uint8_t *data, int offset, ScenarioAtt
 }
 
 namespace {
-uint8_t weaponTypeToSubType(Weapon::WeaponType wType) {
-    switch (wType) {
-        case Weapon::Persuadatron: return 0x01;
-        case Weapon::Pistol:       return 0x02;
-        case Weapon::GaussGun:     return 0x03;
-        case Weapon::Shotgun:      return 0x04;
-        case Weapon::Uzi:          return 0x05;
-        case Weapon::Minigun:      return 0x06;
-        case Weapon::Laser:        return 0x07;
-        case Weapon::Flamer:       return 0x08;
-        case Weapon::LongRange:    return 0x09;
-        case Weapon::Scanner:      return 0x0A;
-        case Weapon::MediKit:      return 0x0B;
-        case Weapon::TimeBomb:     return 0x0C;
-        case Weapon::AccessCard:   return 0x0D;
-        case Weapon::AirStrike:    return 0x0E;
-        case Weapon::CloneShield:  return 0x0F;
-        case Weapon::EnergyShield: return 0x11;
-        default:                   return 0x02;
-    }
-}
-
 uint8_t *spatialPrevPtrForOffset(LevelData::LevelDataAll &levelData, uint16_t off) {
     if (off >= 0x0002 && off < 0x0002 + 256 * 92 && ((off - 0x0002) % 92) == 0) {
         return levelData.people[(off - 0x0002) / 92].offset_prev;
@@ -629,6 +649,283 @@ uint16_t lookupHstaStartFrame(const std::vector<uint16_t> &hstaTable, uint16_t a
     }
     return 0;
 }
+
+std::vector<ScriptStep> extractOrigScenarioSteps(const LevelData::LevelDataAll &origLd,
+                                                 uint16_t startOffset) {
+    std::vector<ScriptStep> steps;
+    uint16_t cur = startOffset;
+    size_t safety = 0;
+    while (cur != 0 && safety < 2048) {
+        ++safety;
+        const size_t idx = cur / 8;
+        if (idx >= 2048) break;
+        const LevelData::Scenarios &sc = origLd.scenarios[idx];
+        uint16_t nxt = rs_utl::READ_LE_UINT16(sc.next);
+        if (nxt == startOffset) break;
+
+        ScriptStep step;
+        step.type = sc.type;
+        if (sc.type == LevelData::kScenarioTypeUseVehicle || sc.type == 2) {
+            uint16_t bindx = rs_utl::READ_LE_UINT16(sc.offset_object);
+            if (bindx >= 0x5C02 && bindx < 0x6682) {
+                step.targetEntityId = (bindx - 0x5C02) / 42;
+            }
+        } else if (sc.type == LevelData::kScenarioTypeUseObject || sc.type == 3) {
+            uint16_t objOff = rs_utl::READ_LE_UINT16(sc.offset_object);
+            step.param = objOff;
+            if (objOff >= 0x9562 && objOff < 0xDD62 && ((objOff - 0x9562) % 36) == 0) {
+                step.targetEntityId = (objOff - 0x9562) / 36;
+            }
+        } else if (sc.type == LevelData::kScenarioTypeFollowPed || sc.type == 4) {
+            uint16_t objOff = rs_utl::READ_LE_UINT16(sc.offset_object);
+            if (objOff >= 2 && objOff < 0x5C02 && ((objOff - 2) % 92) == 0) {
+                step.targetEntityId = (objOff - 2) / 92;
+            }
+        } else if (sc.type == LevelData::kScenarioTypeWait || sc.type == 5) {
+            step.param = static_cast<uint32_t>(rs_utl::READ_LE_UINT16(sc.offset_object)) * 100u;
+        } else if (sc.type == LevelData::kScenarioTypeTrainWait || sc.type == 10) {
+            step.param = 10000;
+        } else if (sc.type == LevelData::kScenarioTypeHold || sc.type == 11) {
+            step.param = 400;
+        } else if (sc.type == LevelData::kScenarioTypeTrigger || sc.type == 8) {
+            step.targetPos = TilePoint(sc.tilex >> 1, sc.tiley >> 1, sc.tilez,
+                                       (sc.tilex & 0x01) << 7, (sc.tiley & 0x01) << 7);
+            uint16_t objOff = rs_utl::READ_LE_UINT16(sc.offset_object);
+            step.param = (objOff > 0) ? objOff : (6 * 256);
+        } else if (sc.type == LevelData::kScenarioTypeExplosion || sc.type == 12) {
+            step.param = rs_utl::READ_LE_UINT16(sc.offset_object);
+            if (sc.tilex != 0 || sc.tiley != 0) {
+                step.targetPos = TilePoint(sc.tilex >> 1, sc.tiley >> 1, sc.tilez,
+                                           (sc.tilex & 0x01) << 7, (sc.tiley & 0x01) << 7);
+            }
+        } else if (sc.tilex != 0 && sc.tiley != 0) {
+            step.targetPos = TilePoint(sc.tilex >> 1, sc.tiley >> 1, sc.tilez,
+                                       (sc.tilex & 0x01) << 7, (sc.tiley & 0x01) << 7);
+        }
+        steps.push_back(step);
+        cur = nxt;
+    }
+    return steps;
+}
+
+bool routesMatchOriginal(const LevelData::LevelDataAll &origLd,
+                         Mission *pMission,
+                         const PedInstance *const slotToPed[256],
+                         const std::unordered_map<PedInstance*, uint16_t> &pedToSlot,
+                         const std::unordered_map<Vehicle*, size_t> &vehToSlot) {
+    for (uint16_t pid = 8; pid < 256; ++pid) {
+        const PedInstance *p = slotToPed[pid];
+        const uint16_t origStart = rs_utl::READ_LE_UINT16(origLd.people[pid].offset_scenario_start);
+        if (!p) {
+            if (origLd.people[pid].location != LevelData::kPeopleLocNotVisible && origStart != 0) {
+                return false;
+            }
+            continue;
+        }
+        if (origStart == 0) {
+            if (!p->scriptSteps().empty()) return false;
+            continue;
+        }
+        std::vector<ScriptStep> origSteps = extractOrigScenarioSteps(origLd, origStart);
+        const auto &curSteps = p->scriptSteps();
+        if (origSteps.size() != curSteps.size()) return false;
+        for (size_t i = 0; i < curSteps.size(); ++i) {
+            const auto &a = curSteps[i];
+            const auto &b = origSteps[i];
+            if (a.type != b.type) return false;
+            if (a.type == LevelData::kScenarioTypeUseVehicle || a.type == 2) {
+                int slotA = a.targetEntityId;
+                if (pMission && a.targetEntityId >= 0 && static_cast<size_t>(a.targetEntityId) < pMission->numVehicles()) {
+                    Vehicle *v = pMission->vehicle(static_cast<size_t>(a.targetEntityId));
+                    auto it = vehToSlot.find(v);
+                    if (it != vehToSlot.end()) slotA = static_cast<int>(it->second);
+                }
+                if (slotA != b.targetEntityId) return false;
+            } else if (a.type == LevelData::kScenarioTypeUseObject || a.type == 3) {
+                if (a.targetEntityId >= 0) {
+                    WeaponInstance *w = (pMission && static_cast<size_t>(a.targetEntityId) < pMission->numWeaponsOnGround())
+                        ? pMission->weaponOnGround(static_cast<size_t>(a.targetEntityId)) : nullptr;
+                    int slotA = w ? w->rawSlot() : -1;
+                    if (slotA != b.targetEntityId) return false;
+                } else if (a.param != b.param) {
+                    return false;
+                }
+            } else if (a.type == LevelData::kScenarioTypeFollowPed || a.type == 4) {
+                int slotA = -1;
+                if (pMission && a.targetEntityId >= 0 && static_cast<size_t>(a.targetEntityId) < pMission->numPeds()) {
+                    PedInstance *tp = pMission->ped(static_cast<size_t>(a.targetEntityId));
+                    auto it = pedToSlot.find(tp);
+                    slotA = (it != pedToSlot.end()) ? it->second : (tp ? tp->id() : -1);
+                }
+                if (slotA != b.targetEntityId) return false;
+            } else if (a.type == LevelData::kScenarioTypeWait || a.type == 5) {
+                if ((a.param / 100) != (b.param / 100)) return false;
+            } else if (a.type == LevelData::kScenarioTypeTrigger || a.type == 8 ||
+                       a.type == LevelData::kScenarioTypeExplosion || a.type == 12) {
+                if (a.param != b.param) return false;
+                uint8_t ax = static_cast<uint8_t>((a.targetPos.tx << 1) | ((a.targetPos.ox >= 64) ? 1 : 0));
+                uint8_t ay = static_cast<uint8_t>((a.targetPos.ty << 1) | ((a.targetPos.oy >= 64) ? 1 : 0));
+                uint8_t bx = static_cast<uint8_t>((b.targetPos.tx << 1) | ((b.targetPos.ox >= 64) ? 1 : 0));
+                uint8_t by = static_cast<uint8_t>((b.targetPos.ty << 1) | ((b.targetPos.oy >= 64) ? 1 : 0));
+                if (ax != bx || ay != by || a.targetPos.tz != b.targetPos.tz) return false;
+            } else if (a.type == LevelData::kScenarioTypeGoto || a.type == 1) {
+                uint8_t ax = static_cast<uint8_t>((a.targetPos.tx << 1) | ((a.targetPos.ox >= 64) ? 1 : 0));
+                uint8_t ay = static_cast<uint8_t>((a.targetPos.ty << 1) | ((a.targetPos.oy >= 64) ? 1 : 0));
+                uint8_t bx = static_cast<uint8_t>((b.targetPos.tx << 1) | ((b.targetPos.ox >= 64) ? 1 : 0));
+                uint8_t by = static_cast<uint8_t>((b.targetPos.ty << 1) | ((b.targetPos.oy >= 64) ? 1 : 0));
+                if (ax != bx || ay != by || a.targetPos.tz != b.targetPos.tz) return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool weaponsMatchOriginal(const LevelData::LevelDataAll &origLd,
+                          Mission *pMission,
+                          const PedInstance *const slotToPed[256],
+                          const std::unordered_map<PedInstance*, uint16_t> &pedToSlot) {
+    auto isLoadedInOrig = [&](uint16_t slot) -> bool {
+        const LevelData::Weapons &w = origLd.weapons[slot];
+        if (w.desc == 0 || MissionManager::subTypeToWeaponType(w.sub_type) == Weapon::Unknown) {
+            return false;
+        }
+        if (w.desc == 0x05) {
+            uint16_t rawOwner = rs_utl::READ_LE_UINT16(w.offset_owner);
+            if (rawOwner < 2) return false;
+            uint16_t ownerSlot = (rawOwner - 2) / 92;
+            return ownerSlot > 7 && ownerSlot < 256 && slotToPed[ownerSlot] != nullptr;
+        }
+        return true;
+    };
+
+    size_t origLoadedCount = 0;
+    for (uint16_t s = 0; s < 512; ++s) {
+        if (isLoadedInOrig(s)) ++origLoadedCount;
+    }
+
+    size_t curCount = 0;
+    auto matchesSlot = [&](WeaponInstance *w, uint8_t expectedDesc, const TilePoint &pos, uint16_t expectedOwnerOff) -> bool {
+        if (!w) return false;
+        int slot = w->rawSlot();
+        if (slot < 0 || slot >= 512 || !isLoadedInOrig(static_cast<uint16_t>(slot))) return false;
+        const LevelData::Weapons &ow = origLd.weapons[slot];
+        if (ow.desc != expectedDesc) return false;
+        if (ow.sub_type != MissionManager::weaponTypeToSubType(w->type())) return false;
+        if (expectedDesc == 0x05) {
+            if (rs_utl::READ_LE_UINT16(ow.offset_owner) != expectedOwnerOff) return false;
+        } else {
+            uint16_t oz = static_cast<uint16_t>((pos.tz << 7) | (pos.oz & 0x7F));
+            if (ow.mapposx[0] != static_cast<uint8_t>(pos.ox) ||
+                ow.mapposx[1] != static_cast<uint8_t>(pos.tx) ||
+                ow.mapposy[0] != static_cast<uint8_t>(pos.oy) ||
+                ow.mapposy[1] != static_cast<uint8_t>(pos.ty) ||
+                rs_utl::READ_LE_UINT16(ow.mapposz) != oz) {
+                return false;
+            }
+        }
+        int origAmmo = rs_utl::READ_LE_INT16(ow.unkn5);
+        if (w->ammoRemaining() != w->ammoCapacity() && w->ammoRemaining() != origAmmo) {
+            return false;
+        }
+        ++curCount;
+        return true;
+    };
+
+    for (size_t i = 0; i < pMission->numWeaponsOnGround(); ++i) {
+        WeaponInstance *w = pMission->weaponOnGround(i);
+        if (!w) continue;
+        if (!matchesSlot(w, 0x04, w->position(), 0)) return false;
+    }
+    for (size_t i = 0; i < pMission->numPeds(); ++i) {
+        PedInstance *p = pMission->ped(i);
+        if (!p || p->isOurAgent()) continue;
+        auto it = pedToSlot.find(p);
+        if (it == pedToSlot.end()) continue;
+        uint16_t pedOff = static_cast<uint16_t>(it->second * 92 + 2);
+        for (size_t wi = 0; wi < p->numWeapons(); ++wi) {
+            WeaponInstance *w = p->weapon(wi);
+            if (!w) continue;
+            if (!matchesSlot(w, 0x05, p->position(), pedOff)) return false;
+        }
+    }
+    return curCount == origLoadedCount;
+}
+
+bool spatialPresenceAndTilesMatch(const LevelData::LevelDataAll &a, const LevelData::LevelDataAll &b) {
+    for (size_t i = 0; i < 256; ++i) {
+        bool aActive = (a.people[i].type == 0x01);
+        bool bActive = (b.people[i].type == 0x01);
+        if (aActive != bActive) return false;
+        if (aActive && (a.people[i].mapposx[1] != b.people[i].mapposx[1] ||
+                        a.people[i].mapposy[1] != b.people[i].mapposy[1])) return false;
+    }
+    for (size_t i = 0; i < 64; ++i) {
+        bool aActive = (a.cars[i].type == 0x02);
+        bool bActive = (b.cars[i].type == 0x02);
+        if (aActive != bActive) return false;
+        if (aActive && (a.cars[i].mapposx[1] != b.cars[i].mapposx[1] ||
+                        a.cars[i].mapposy[1] != b.cars[i].mapposy[1])) return false;
+    }
+    for (size_t i = 0; i < 400; ++i) {
+        bool aActive = (a.statics[i].type != 0 && a.statics[i].desc != 0);
+        bool bActive = (b.statics[i].type != 0 && b.statics[i].desc != 0);
+        if (aActive != bActive) return false;
+        if (aActive && (a.statics[i].mapposx[1] != b.statics[i].mapposx[1] ||
+                        a.statics[i].mapposy[1] != b.statics[i].mapposy[1])) return false;
+    }
+    for (size_t i = 0; i < 512; ++i) {
+        bool aActive = (a.weapons[i].type == 0x04 && a.weapons[i].desc != 0);
+        bool bActive = (b.weapons[i].type == 0x04 && b.weapons[i].desc != 0);
+        if (aActive != bActive) return false;
+        if (aActive && (a.weapons[i].mapposx[1] != b.weapons[i].mapposx[1] ||
+                        a.weapons[i].mapposy[1] != b.weapons[i].mapposy[1])) return false;
+    }
+    return true;
+}
+}
+
+Weapon::WeaponType MissionManager::subTypeToWeaponType(uint8_t subType) {
+    switch (subType) {
+        case 0x01: return Weapon::Persuadatron;
+        case 0x02: return Weapon::Pistol;
+        case 0x03: return Weapon::GaussGun;
+        case 0x04: return Weapon::Shotgun;
+        case 0x05: return Weapon::Uzi;
+        case 0x06: return Weapon::Minigun;
+        case 0x07: return Weapon::Laser;
+        case 0x08: return Weapon::Flamer;
+        case 0x09: return Weapon::LongRange;
+        case 0x0A: return Weapon::Scanner;
+        case 0x0B: return Weapon::MediKit;
+        case 0x0C: return Weapon::TimeBomb;
+        case 0x0D: return Weapon::AccessCard;
+        case 0x0E: return Weapon::AirStrike;
+        case 0x0F: return Weapon::CloneShield;
+        case 0x11: return Weapon::EnergyShield;
+        default:   return Weapon::Unknown;
+    }
+}
+
+uint8_t MissionManager::weaponTypeToSubType(Weapon::WeaponType wType) {
+    switch (wType) {
+        case Weapon::Persuadatron: return 0x01;
+        case Weapon::Pistol:       return 0x02;
+        case Weapon::GaussGun:     return 0x03;
+        case Weapon::Shotgun:      return 0x04;
+        case Weapon::Uzi:          return 0x05;
+        case Weapon::Minigun:      return 0x06;
+        case Weapon::Laser:        return 0x07;
+        case Weapon::Flamer:       return 0x08;
+        case Weapon::LongRange:    return 0x09;
+        case Weapon::Scanner:      return 0x0A;
+        case Weapon::MediKit:      return 0x0B;
+        case Weapon::TimeBomb:     return 0x0C;
+        case Weapon::AccessCard:   return 0x0D;
+        case Weapon::AirStrike:    return 0x0E;
+        case Weapon::CloneShield:  return 0x0F;
+        case Weapon::EnergyShield: return 0x11;
+        default:                   return 0x02;
+    }
 }
 
 bool MissionManager::missionRequiresAmericanRevolt(const LevelData::LevelDataAll &levelData) {
@@ -668,6 +965,105 @@ bool MissionManager::save_level_data(int n, const LevelData::LevelDataAll &level
     return true;
 }
 
+static bool objectivesMatchOriginal(
+    const LevelData::LevelDataAll &origLd,
+    Mission *pMission,
+    const PedInstance * const *slotToPed,
+    const std::unordered_map<PedInstance*, uint16_t> &pedToSlot,
+    const std::unordered_map<Vehicle*, size_t> &vehToSlot,
+    const std::vector<Vehicle*> &slotToVeh)
+{
+    auto resolvePedSlotOffset = [&](PedInstance *p) -> uint16_t {
+        if (!p) return 0;
+        auto it = pedToSlot.find(p);
+        uint16_t slot = (it != pedToSlot.end()) ? it->second : p->id();
+        return static_cast<uint16_t>(slot * 92 + 2);
+    };
+
+    size_t origValidCount = 0;
+    for (size_t i = 0; i < 6; ++i) {
+        const LevelData::Objectives &o = origLd.objectives[i];
+        uint16_t oType = rs_utl::READ_LE_UINT16(o.type);
+        uint16_t oOff = rs_utl::READ_LE_UINT16(o.offset);
+        bool valid = false;
+        if (oType == LevelData::kObjectiveTypePersuade ||
+            oType == LevelData::kObjectiveTypeAssassinate ||
+            oType == LevelData::kObjectiveTypeProtect) {
+            if (oOff > 0 && oOff < 0x5C02 && ((oOff - 2) % 92) == 0) {
+                uint16_t pSlot = (oOff - 2) / 92;
+                if (pSlot < 256 && slotToPed[pSlot] != nullptr) valid = true;
+            }
+        } else if (oType == LevelData::kObjectiveTypeEquipmentAcquisition) {
+            if (oOff >= 0x9562 && oOff < 0xDD62 && ((oOff - 0x9562) % 36) == 0) {
+                uint16_t wSlot = (oOff - 0x9562) / 36;
+                if (wSlot < 512 && origLd.weapons[wSlot].desc != 0) valid = true;
+            }
+        } else if (oType == LevelData::kObjectiveTypeCombatSweepPolice ||
+                   oType == LevelData::kObjectiveTypeCombatSweep ||
+                   oType == LevelData::kObjectiveTypeEvacuate) {
+            valid = true;
+        } else if (oType == LevelData::kObjectiveTypeDestroyVehicle ||
+                   oType == LevelData::kObjectiveTypeUseVehicle) {
+            if (oOff >= 0x5C02 && oOff < 0x6682 && ((oOff - 0x5C02) % 42) == 0) {
+                uint16_t vSlot = (oOff - 0x5C02) / 42;
+                if (vSlot < 64 && slotToVeh[vSlot] != nullptr) valid = true;
+            }
+        }
+        if (!valid) break;
+        origValidCount++;
+    }
+
+    if (origValidCount != pMission->numObjectives()) {
+        return false;
+    }
+
+    for (size_t i = 0; i < origValidCount; ++i) {
+        ObjectiveDesc *obj = pMission->objective(i);
+        if (!obj) return false;
+        const LevelData::Objectives &o = origLd.objectives[i];
+        uint16_t oType = rs_utl::READ_LE_UINT16(o.type);
+        uint16_t oOff = rs_utl::READ_LE_UINT16(o.offset);
+
+        if (auto *op = dynamic_cast<ObjPersuade*>(obj)) {
+            auto *p = dynamic_cast<PedInstance*>(op->target());
+            if (oType != LevelData::kObjectiveTypePersuade || oOff != resolvePedSlotOffset(p)) return false;
+        } else if (auto *oa = dynamic_cast<ObjAssassinate*>(obj)) {
+            auto *p = dynamic_cast<PedInstance*>(oa->target());
+            if (oType != LevelData::kObjectiveTypeAssassinate || oOff != resolvePedSlotOffset(p)) return false;
+        } else if (auto *opr = dynamic_cast<ObjProtect*>(obj)) {
+            auto *p = dynamic_cast<PedInstance*>(opr->target());
+            if (oType != LevelData::kObjectiveTypeProtect || oOff != resolvePedSlotOffset(p)) return false;
+        } else if (auto *odv = dynamic_cast<ObjDestroyVehicle*>(obj)) {
+            auto *tv = dynamic_cast<Vehicle*>(odv->target());
+            auto it = vehToSlot.find(tv);
+            if (oType != LevelData::kObjectiveTypeDestroyVehicle || it == vehToSlot.end() ||
+                oOff != static_cast<uint16_t>(0x5C02 + it->second * 42)) return false;
+        } else if (auto *ouv = dynamic_cast<ObjUseVehicle*>(obj)) {
+            auto *tv = dynamic_cast<Vehicle*>(ouv->target());
+            auto it = vehToSlot.find(tv);
+            if (oType != LevelData::kObjectiveTypeUseVehicle || it == vehToSlot.end() ||
+                oOff != static_cast<uint16_t>(0x5C02 + it->second * 42)) return false;
+        } else if (auto *otw = dynamic_cast<ObjTakeWeapon*>(obj)) {
+            auto *tw = dynamic_cast<WeaponInstance*>(otw->target());
+            if (oType != LevelData::kObjectiveTypeEquipmentAcquisition || !tw || tw->rawSlot() < 0 ||
+                oOff != static_cast<uint16_t>(0x9562 + tw->rawSlot() * 36)) return false;
+        } else if (auto *oe = dynamic_cast<ObjEliminate*>(obj)) {
+            uint16_t expectedType = (oe->groupDefMask() == PedInstance::og_dmPolice)
+                ? LevelData::kObjectiveTypeCombatSweepPolice
+                : LevelData::kObjectiveTypeCombatSweep;
+            if (oType != expectedType) return false;
+        } else if (auto *oev = dynamic_cast<ObjEvacuate*>(obj)) {
+            if (oType != LevelData::kObjectiveTypeEvacuate ||
+                rs_utl::READ_LE_INT16(o.mapposx) != oev->location().x ||
+                rs_utl::READ_LE_INT16(o.mapposy) != oev->location().y ||
+                rs_utl::READ_LE_INT16(o.mapposz) != oev->location().z) return false;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, const std::string &customPath) {
     if (!pMission) return false;
 
@@ -692,9 +1088,18 @@ bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, con
         return false;
     }
 
-    auto pLd = std::make_unique<LevelData::LevelDataAll>(pMission->getRawLevelData());
+    auto pOrigLd = std::make_unique<LevelData::LevelDataAll>(pMission->getRawLevelData());
+    const LevelData::LevelDataAll &origLd = *pOrigLd;
+    auto pLd = std::make_unique<LevelData::LevelDataAll>(origLd);
     LevelData::LevelDataAll &levelData = *pLd;
-    levelData.mapinfos.unkn1[0] = static_cast<uint8_t>(pMission->techLevel());
+    if (origLd.mapinfos.unkn1[0] != 0) {
+        levelData.mapinfos.unkn1[0] = 0;
+    }
+    int origTechLevel = std::clamp<int>(origLd.tactics.header.cyber_tier, 0, 3);
+    int curTechLevel = std::clamp(pMission->techLevel(), 0, 3);
+    if (curTechLevel != origTechLevel) {
+        levelData.tactics.header.cyber_tier = static_cast<uint8_t>(curTechLevel);
+    }
     const std::vector<uint16_t> hstaTable = loadHstaStartFrames();
 
     // Ensure mapinfos has valid scroll limits if not set or invalid
@@ -712,15 +1117,36 @@ bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, con
             rs_utl::WRITE_LE_UINT16(levelData.mapinfos.max_y, static_cast<uint16_t>((maxTy - 1) * 2));
         }
         uint16_t mapId = pMission->map()->id();
-        if (mapId > 0) {
+        if (mapId > 0 && rs_utl::READ_LE_UINT16(levelData.mapinfos.map) != mapId) {
             rs_utl::WRITE_LE_UINT16(levelData.mapinfos.map, mapId);
         }
     }
 
-    // 1. Squad spawn points
+    // 1. Squad spawn points (preserve untouched original records verbatim)
+    static const int kSubTileSpread[4][2] = {
+        { 64, 64 },
+        { 192, 192 },
+        { 192, 64 },
+        { 64, 192 }
+    };
+    bool anySquadChanged = false;
     for (size_t i = 0; i < 4; ++i) {
         TilePoint pt = pMission->getSquadSpawnPoint(i);
         uint8_t ori = pMission->getSquadSpawnOrientation(i);
+        const LevelData::People &origP = origLd.people[i];
+        uint16_t origZRaw = rs_utl::READ_LE_UINT16(origP.mapposz);
+        uint16_t newZRaw = static_cast<uint16_t>((pt.tz << 7) | (pt.oz & 0x7F));
+        bool squadMatches = (origP.type == 0x01 && origP.type_ped == PedInstance::kPedTypeAgent &&
+                             origP.mapposx[0] == static_cast<uint8_t>(pt.ox) &&
+                             origP.mapposx[1] == static_cast<uint8_t>(pt.tx) &&
+                             origP.mapposy[0] == static_cast<uint8_t>(pt.oy) &&
+                             origP.mapposy[1] == static_cast<uint8_t>(pt.ty) &&
+                             origZRaw == newZRaw &&
+                             origP.orientation == ori);
+        if (squadMatches) {
+            continue;
+        }
+        anySquadChanged = true;
         levelData.people[i].type = 0x01;
         levelData.people[i].type_ped = PedInstance::kPedTypeAgent;
         levelData.people[i].location = LevelData::kPeopleLocOnMap;
@@ -730,7 +1156,7 @@ bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, con
         levelData.people[i].mapposx[1] = static_cast<uint8_t>(pt.tx);
         levelData.people[i].mapposy[0] = static_cast<uint8_t>(pt.oy);
         levelData.people[i].mapposy[1] = static_cast<uint8_t>(pt.ty);
-        rs_utl::WRITE_LE_UINT16(levelData.people[i].mapposz, static_cast<uint16_t>((pt.tz << 7) | (pt.oz & 0x7F)));
+        rs_utl::WRITE_LE_UINT16(levelData.people[i].mapposz, newZRaw);
         levelData.people[i].orientation = ori;
         rs_utl::WRITE_LE_UINT16(levelData.people[i].index_base_anim, 1);
         uint16_t curAnim = rs_utl::READ_LE_UINT16(levelData.people[i].index_current_anim);
@@ -744,6 +1170,8 @@ bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, con
                                     lookupHstaStartFrame(hstaTable, curAnim));
         }
         rs_utl::WRITE_LE_UINT16(levelData.people[i].health, 16);
+        levelData.people[i].unkn14[2] = 32;
+        levelData.people[i].unkn14[3] = 32;
         if (levelData.people[i].adrena_amount == 0 &&
             levelData.people[i].inteli_amount == 0 &&
             levelData.people[i].percep_amount == 0) {
@@ -753,46 +1181,40 @@ bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, con
         }
     }
 
-    // Collision avoidance for squad spawn points on the same tile:
-    // If multiple agents share the exact same tile and have overlapping sub-tile positions (dx < 48 && dy < 48),
-    // spread them across distinct quadrants so they don't spawn inside one another.
-    static const int kSubTileSpread[4][2] = {
-        { 64, 64 },
-        { 192, 192 },
-        { 192, 64 },
-        { 64, 192 }
-    };
-    for (size_t i = 0; i < 4; ++i) {
-        if (levelData.people[i].location == LevelData::kPeopleLocNotVisible) continue;
-        int tx_i = levelData.people[i].mapposx[1];
-        int ty_i = levelData.people[i].mapposy[1];
-        int ox_i = levelData.people[i].mapposx[0];
-        int oy_i = levelData.people[i].mapposy[0];
+    if (anySquadChanged) {
+        for (size_t i = 0; i < 4; ++i) {
+            if (levelData.people[i].location == LevelData::kPeopleLocNotVisible) continue;
+            int tx_i = levelData.people[i].mapposx[1];
+            int ty_i = levelData.people[i].mapposy[1];
+            int ox_i = levelData.people[i].mapposx[0];
+            int oy_i = levelData.people[i].mapposy[0];
 
-        bool collision = false;
-        int sameTileCount = 0;
-        for (size_t j = 0; j < i; ++j) {
-            if (levelData.people[j].location == LevelData::kPeopleLocNotVisible) continue;
-            int tx_j = levelData.people[j].mapposx[1];
-            int ty_j = levelData.people[j].mapposy[1];
-            if (tx_i == tx_j && ty_i == ty_j) {
-                sameTileCount++;
-                int ox_j = levelData.people[j].mapposx[0];
-                int oy_j = levelData.people[j].mapposy[0];
-                if (std::abs(ox_i - ox_j) < 48 && std::abs(oy_i - oy_j) < 48) {
-                    collision = true;
+            bool collision = false;
+            int sameTileCount = 0;
+            for (size_t j = 0; j < i; ++j) {
+                if (levelData.people[j].location == LevelData::kPeopleLocNotVisible) continue;
+                int tx_j = levelData.people[j].mapposx[1];
+                int ty_j = levelData.people[j].mapposy[1];
+                if (tx_i == tx_j && ty_i == ty_j) {
+                    sameTileCount++;
+                    int ox_j = levelData.people[j].mapposx[0];
+                    int oy_j = levelData.people[j].mapposy[0];
+                    if (std::abs(ox_i - ox_j) < 48 && std::abs(oy_i - oy_j) < 48) {
+                        collision = true;
+                    }
                 }
             }
-        }
-        if (collision) {
-            int spreadIdx = (sameTileCount < 4) ? sameTileCount : 3;
-            levelData.people[i].mapposx[0] = static_cast<uint8_t>(kSubTileSpread[spreadIdx][0]);
-            levelData.people[i].mapposy[0] = static_cast<uint8_t>(kSubTileSpread[spreadIdx][1]);
+            if (collision) {
+                int spreadIdx = (sameTileCount < 4) ? sameTileCount : 3;
+                levelData.people[i].mapposx[0] = static_cast<uint8_t>(kSubTileSpread[spreadIdx][0]);
+                levelData.people[i].mapposy[0] = static_cast<uint8_t>(kSubTileSpread[spreadIdx][1]);
+            }
         }
     }
 
     // 2. Active non-squad peds
     std::unordered_map<PedInstance*, uint16_t> pedToSlot;
+    const PedInstance *slotToPed[256]{};
     std::vector<bool> slotUsed(256, false);
     for (size_t s = 0; s < 8; ++s) {
         slotUsed[s] = true;
@@ -804,11 +1226,11 @@ bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, con
         if (!p || p->isOurAgent()) continue;
         uint16_t pid = p->id();
         if (p->factionOverride() >= 0 && (pid / 8) != p->factionOverride()) {
-            // Faction override changed slot range, re-slot in second pass
             continue;
         }
         if (pid >= 8 && pid < 256 && !slotUsed[pid]) {
             pedToSlot[p] = pid;
+            slotToPed[pid] = p;
             slotUsed[pid] = true;
         }
     }
@@ -826,6 +1248,7 @@ bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, con
                 for (size_t s = startSlot; s < endSlot; ++s) {
                     if (!slotUsed[s]) {
                         pedToSlot[p] = static_cast<uint16_t>(s);
+                        slotToPed[s] = p;
                         slotUsed[s] = true;
                         p->setId(static_cast<uint16_t>(s));
                         assigned = true;
@@ -837,6 +1260,7 @@ bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, con
                 for (size_t s = 8; s < 256; ++s) {
                     if (!slotUsed[s]) {
                         pedToSlot[p] = static_cast<uint16_t>(s);
+                        slotToPed[s] = p;
                         slotUsed[s] = true;
                         p->setId(static_cast<uint16_t>(s));
                         break;
@@ -846,75 +1270,345 @@ bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, con
         }
     }
 
-    // Clear only genuinely unused non-squad slots
+    // Clear only genuinely deleted/unused non-squad slots (preserve original hidden kPeopleLocNotVisible records)
     for (size_t s = 8; s < 256; ++s) {
         if (!slotUsed[s]) {
+            if (origLd.people[s].type == 0x01 && origLd.people[s].location == LevelData::kPeopleLocNotVisible) {
+                continue;
+            }
             memset(&levelData.people[s], 0, sizeof(LevelData::People));
         }
     }
 
-    // Re-serialize scenarios table for all active peds
-    for (size_t i = 0; i < 2048; ++i) {
-        memset(&levelData.scenarios[i], 0, sizeof(LevelData::Scenarios));
-    }
-    size_t scenIdx = 1; // Index 0 (byte offset 0) is reserved as null/none
-    for (auto &[p, pid] : pedToSlot) {
+    // Populate non-squad Ped fields (sorted by ascending pid for determinism)
+    for (uint16_t pid = 8; pid < 256; ++pid) {
+        PedInstance *p = const_cast<PedInstance *>(slotToPed[pid]);
+        if (!p) continue;
+        const LevelData::People &origP = origLd.people[pid];
+        bool sameOrig = (origP.type == 0x01 && origP.type_ped == static_cast<uint8_t>(p->type()) &&
+                         origP.location != LevelData::kPeopleLocNotVisible);
         LevelData::People &pedref = levelData.people[pid];
+        if (!sameOrig) {
+            std::memset(&pedref, 0, sizeof(pedref));
+        }
+
         pedref.type = 0x01;
         pedref.type_ped = static_cast<uint8_t>(p->type());
-        if (pedref.location != LevelData::kPeopleLocInVehicle) {
+        if (sameOrig && origP.location != LevelData::kPeopleLocInVehicle) {
+            pedref.location = origP.location;
+        } else if (pedref.location != LevelData::kPeopleLocInVehicle) {
             pedref.location = LevelData::kPeopleLocOnMap;
         }
-        pedref.state = p->isDead() ? LevelData::kPeopleStateDead : p->initialLevelState();
-        pedref.mapposx[0] = static_cast<uint8_t>(p->position().ox);
-        pedref.mapposx[1] = static_cast<uint8_t>(p->position().tx);
-        pedref.mapposy[0] = static_cast<uint8_t>(p->position().oy);
-        pedref.mapposy[1] = static_cast<uint8_t>(p->position().ty);
-        rs_utl::WRITE_LE_UINT16(pedref.mapposz, static_cast<uint16_t>((p->position().tz << 7) | (p->position().oz & 0x7F)));
+
+        int origHp = rs_utl::READ_LE_INT16(origP.health);
+        bool origDead = sameOrig && (origP.state == LevelData::kPeopleStateDead || origP.state == 0x13 ||
+                                     (origHp <= 0 && origP.location == LevelData::kPeopleLocAboveWalkSurf));
+        if (p->isDead()) {
+            pedref.state = origDead ? origP.state : LevelData::kPeopleStateDead;
+            rs_utl::WRITE_LE_INT16(pedref.health, origDead ? static_cast<int16_t>(origHp) : static_cast<int16_t>(p->health()));
+        } else {
+            pedref.state = p->initialLevelState();
+            if (p->type() == PedInstance::kPedTypeAgent) {
+                pedref.state &= static_cast<uint8_t>(~LevelData::kPeopleStateWalking);
+            } else if (p->scriptSteps().empty() && !p->inVehicle()) {
+                bool walkNow = (pedref.state & LevelData::kPeopleStateWalking) != 0;
+                bool walkOrig = sameOrig && ((origP.state & LevelData::kPeopleStateWalking) != 0);
+                if (!sameOrig || walkNow != walkOrig) {
+                    if (walkNow) {
+                        pedref.status = 0x1D;
+                        pedref.unkn14[5] = 0x1D;
+                    } else if (!sameOrig || pedref.status == 0x1D || pedref.unkn14[5] == 0x1D) {
+                        pedref.status = 0x00;
+                        pedref.unkn14[5] = 0x00;
+                    }
+                }
+            }
+            int defaultHp = PedManager::getStats(p->type()).health;
+            if (sameOrig && !origDead && origHp <= 0 && p->health() == defaultHp) {
+                rs_utl::WRITE_LE_INT16(pedref.health, static_cast<int16_t>(origHp));
+            } else if (sameOrig && !origDead && origHp > 255 && p->health() == 255) {
+                rs_utl::WRITE_LE_INT16(pedref.health, static_cast<int16_t>(origHp));
+            } else {
+                rs_utl::WRITE_LE_INT16(pedref.health, static_cast<int16_t>(p->health()));
+            }
+        }
+
+        bool preserveOrigDriverPos = false;
+        if (sameOrig && origP.location == LevelData::kPeopleLocInVehicle && p->inVehicle()) {
+            uint16_t origVehOff = rs_utl::READ_LE_UINT16(origP.offset_of_vehicle);
+            if (origVehOff >= 0x5C02 && origVehOff < 0x6682 && ((origVehOff - 0x5C02) % 42) == 0) {
+                size_t vSlot = (origVehOff - 0x5C02) / 42;
+                const LevelData::Cars &origC = origLd.cars[vSlot];
+                Vehicle *pv = p->inVehicle();
+                uint16_t origCarZ = rs_utl::READ_LE_UINT16(origC.mapposz);
+                TilePoint origCarPos(origC.mapposx[1], origC.mapposy[1], origCarZ >> 7,
+                                     origC.mapposx[0], origC.mapposy[0], origCarZ & 0x7F);
+                auto tileEq = [](const TilePoint &a, const TilePoint &b) {
+                    return a.tx == b.tx && a.ty == b.ty && a.tz == b.tz &&
+                           a.ox == b.ox && a.oy == b.oy && a.oz == b.oz;
+                };
+                if (origC.type == 0x02 && pv->id() == vSlot &&
+                    tileEq(pv->position(), origCarPos) && tileEq(p->position(), pv->position())) {
+                    preserveOrigDriverPos = true;
+                }
+            }
+        }
+        if (!preserveOrigDriverPos) {
+            pedref.mapposx[0] = static_cast<uint8_t>(p->position().ox);
+            pedref.mapposx[1] = static_cast<uint8_t>(p->position().tx);
+            pedref.mapposy[0] = static_cast<uint8_t>(p->position().oy);
+            pedref.mapposy[1] = static_cast<uint8_t>(p->position().ty);
+            rs_utl::WRITE_LE_UINT16(pedref.mapposz, static_cast<uint16_t>((p->position().tz << 7) | (p->position().oz & 0x7F)));
+        }
         pedref.orientation = static_cast<uint8_t>(p->direction());
-        rs_utl::WRITE_LE_INT16(pedref.health, static_cast<int16_t>(p->health()));
+
         uint16_t bAnim = p->baseAnim();
         if (bAnim == 0) {
             bAnim = PedManager::getDefaultBaseAnim(p->type());
         }
-        rs_utl::WRITE_LE_UINT16(pedref.index_base_anim, bAnim);
-        uint16_t curAnim = rs_utl::READ_LE_UINT16(pedref.index_current_anim);
-        if (curAnim == 0) {
+        bool preserveOrigAnim = sameOrig && rs_utl::READ_LE_UINT16(origP.index_base_anim) == bAnim &&
+                                origP.orientation == pedref.orientation;
+        if (!preserveOrigAnim) {
+            rs_utl::WRITE_LE_UINT16(pedref.index_base_anim, bAnim);
             uint16_t dirIdx = static_cast<uint16_t>(((p->direction() + 0x10) & 0xE0) >> 5);
-            curAnim = static_cast<uint16_t>(bAnim + dirIdx);
+            uint16_t curAnim = static_cast<uint16_t>(bAnim + dirIdx);
             rs_utl::WRITE_LE_UINT16(pedref.index_current_anim, curAnim);
+            rs_utl::WRITE_LE_UINT16(pedref.index_current_frame, lookupHstaStartFrame(hstaTable, curAnim));
         }
-        if (rs_utl::READ_LE_UINT16(pedref.index_current_frame) == 0) {
-            rs_utl::WRITE_LE_UINT16(pedref.index_current_frame,
-                                    lookupHstaStartFrame(hstaTable, curAnim));
-        }
-        rs_utl::WRITE_LE_UINT16(pedref.offset_equipment, 0);
-        if (pedref.adrena_amount == 0 && pedref.inteli_amount == 0 && pedref.percep_amount == 0) {
+
+        if (!sameOrig) {
+            pedref.unkn14[2] = 32;
+            pedref.unkn14[3] = 32;
             pedref.adrena_amount = pedref.adrena_dependency = pedref.adrena_effect = 0x80;
             pedref.inteli_amount = pedref.inteli_dependency = pedref.inteli_effect = 0x80;
             pedref.percep_amount = pedref.percep_dependency = pedref.percep_effect = 0x80;
+        } else {
+            if (pedref.unkn14[2] == 0) pedref.unkn14[2] = 32;
+            if (pedref.unkn14[3] == 0) pedref.unkn14[3] = 32;
+            if (pedref.adrena_amount == 0 && pedref.inteli_amount == 0 && pedref.percep_amount == 0) {
+                pedref.adrena_amount = pedref.adrena_dependency = pedref.adrena_effect = 0x80;
+                pedref.inteli_amount = pedref.inteli_dependency = pedref.inteli_effect = 0x80;
+                pedref.percep_amount = pedref.percep_dependency = pedref.percep_effect = 0x80;
+            }
         }
 
-        // Cyberware modifications for enemy agents
-        if (p->type() == PedInstance::kPedTypeAgent && !p->isOurAgent()) {
-            uint16_t mask = p->getModsInfoBitmask();
-            if (p->isCyberwareOverridden()) {
-                mask |= 0x8000;
-            }
-            rs_utl::WRITE_LE_UINT16(pedref.mods_info, mask);
+        if (sameOrig && pMission->isHeaderControlledEnemyAgent(p)) {
+            std::memcpy(pedref.mods_info, origP.mods_info, 2);
+        } else if (p->type() == PedInstance::kPedTypeAgent && !p->isOurAgent() && !pMission->isHeaderControlledEnemyAgent(p)) {
+            rs_utl::WRITE_LE_UINT16(pedref.mods_info, p->getModsInfoBitmask() & 0x1FFE);
         } else {
             rs_utl::WRITE_LE_UINT16(pedref.mods_info, 0);
         }
+    }
 
-        if (p->scriptSteps().empty()) {
-            rs_utl::WRITE_LE_UINT16(pedref.offset_scenario_start, 0);
+    // 3. Vehicles (preserve original slots where matching)
+    std::unordered_map<Vehicle*, size_t> vehToSlot;
+    std::vector<Vehicle*> slotToVeh(64, nullptr);
+    std::vector<bool> vehSlotUsed(64, false);
+    for (size_t i = 0; i < pMission->numVehicles() && i < 64; ++i) {
+        Vehicle *v = pMission->vehicle(i);
+        if (!v) continue;
+        uint16_t vid = v->id();
+        if (vid < 64 && !vehSlotUsed[vid]) {
+            vehToSlot[v] = vid;
+            slotToVeh[vid] = v;
+            vehSlotUsed[vid] = true;
+        }
+    }
+    for (size_t i = 0; i < pMission->numVehicles() && i < 64; ++i) {
+        Vehicle *v = pMission->vehicle(i);
+        if (!v || vehToSlot.find(v) != vehToSlot.end()) continue;
+        for (size_t s = 0; s < 64; ++s) {
+            if (!vehSlotUsed[s]) {
+                vehToSlot[v] = s;
+                slotToVeh[s] = v;
+                vehSlotUsed[s] = true;
+                v->setId(static_cast<uint16_t>(s));
+                break;
+            }
+        }
+    }
+    for (size_t i = 0; i < 64; ++i) {
+        if (!vehSlotUsed[i]) {
+            std::memset(&levelData.cars[i], 0, sizeof(LevelData::Cars));
+            continue;
+        }
+        Vehicle *v = slotToVeh[i];
+        const LevelData::Cars &origC = origLd.cars[i];
+        bool sameOrigVeh = (origC.type == 0x02 && origC.sub_type == v->getType());
+        LevelData::Cars &car = levelData.cars[i];
+        if (!sameOrigVeh) {
+            std::memset(&car, 0, sizeof(car));
+            car.type = 0x02;
+            car.desc = 0x04;
+            car.sub_type = v->getType();
+            car.speed = dosDefaultCarSpeed(v->getType());
+        }
+        car.mapposx[0] = static_cast<uint8_t>(v->position().ox);
+        car.mapposx[1] = static_cast<uint8_t>(v->position().tx);
+        car.mapposy[0] = static_cast<uint8_t>(v->position().oy);
+        car.mapposy[1] = static_cast<uint8_t>(v->position().ty);
+        rs_utl::WRITE_LE_UINT16(car.mapposz, static_cast<uint16_t>((v->position().tz << 7) | (v->position().oz & 0x7F)));
+        car.orientation = static_cast<uint8_t>(v->direction());
+
+        int origHp = rs_utl::READ_LE_INT16(origC.health);
+        bool origDead = sameOrigVeh && ((origHp <= 0 && origHp != 0) || origC.sub_type == 0x04);
+        int defaultHp = VehicleManager::getStats(v->getType()).health;
+        if (sameOrigVeh && !origDead && origHp == 0 && !v->isDead() && v->health() == defaultHp) {
+            rs_utl::WRITE_LE_INT16(car.health, 0);
+        } else if (sameOrigVeh && origDead && v->isDead() && v->health() == -1) {
+            rs_utl::WRITE_LE_INT16(car.health, static_cast<int16_t>(origHp));
+        } else if (sameOrigVeh && !origDead && origHp > 255 && !v->isDead() && v->health() == 255) {
+            rs_utl::WRITE_LE_INT16(car.health, static_cast<int16_t>(origHp));
         } else {
+            rs_utl::WRITE_LE_INT16(car.health, static_cast<int16_t>(v->health()));
+        }
+
+        if (!sameOrigVeh || origC.orientation != car.orientation || origDead != v->isDead()) {
+            uint16_t baseAnim = 446;
+            switch (v->getType()) {
+                case 0x01: baseAnim = 400; break;
+                case 0x05: baseAnim = 416; break;
+                case 0x09: baseAnim = (v->baseSpriteAnim() != 0) ? v->baseSpriteAnim() : 428; break;
+                case 0x0D: baseAnim = 446; break;
+                case 0x11: baseAnim = 518; break;
+                case 0x1C: baseAnim = 534; break;
+                case 0x24: baseAnim = 470; break;
+                case 0x28: baseAnim = 494; break;
+                default:   baseAnim = 446; break;
+            }
+            int dir = (v->direction() >> 5);
+            uint16_t curAnim = static_cast<uint16_t>(baseAnim + dir);
+            if (v->getType() == Vehicle::kVehicleTypeTrainBody) {
+                uint16_t variant = (baseAnim >= 440) ? 2 : ((baseAnim >= 434) ? 1 : 0);
+                rs_utl::WRITE_LE_UINT16(car.index_base_anim, variant);
+            } else {
+                rs_utl::WRITE_LE_UINT16(car.index_base_anim, baseAnim);
+            }
+            rs_utl::WRITE_LE_UINT16(car.index_current_anim, curAnim);
+            rs_utl::WRITE_LE_UINT16(car.index_current_frame, lookupHstaStartFrame(hstaTable, curAnim));
+        }
+
+        rs_utl::WRITE_LE_UINT16(car.offset_of_driver, 0);
+        if (PedInstance *driver = v->getDriver()) {
+            auto it = pedToSlot.find(driver);
+            if (it != pedToSlot.end()) {
+                uint16_t pid = it->second;
+                rs_utl::WRITE_LE_UINT16(car.offset_of_driver, static_cast<uint16_t>(pid * 92 + 2));
+                levelData.people[pid].location = LevelData::kPeopleLocInVehicle;
+                rs_utl::WRITE_LE_UINT16(levelData.people[pid].offset_of_vehicle, static_cast<uint16_t>(0x5C02 + i * 42));
+                if (rs_utl::READ_LE_UINT16(origLd.people[pid].offset_of_vehicle) != static_cast<uint16_t>(0x5C02 + i * 42) ||
+                    levelData.people[pid].unkn14[2] == 0) {
+                    levelData.people[pid].unkn14[2] = car.speed;
+                }
+            }
+        }
+    }
+    // Sync passenger slots in vehicles
+    for (uint16_t pid = 8; pid < 256; ++pid) {
+        PedInstance *p = const_cast<PedInstance *>(slotToPed[pid]);
+        if (!p) continue;
+        if (Vehicle *pv = p->inVehicle()) {
+            auto vIt = vehToSlot.find(pv);
+            if (vIt != vehToSlot.end()) {
+                levelData.people[pid].location = LevelData::kPeopleLocInVehicle;
+                uint16_t vOff = static_cast<uint16_t>(0x5C02 + vIt->second * 42);
+                rs_utl::WRITE_LE_UINT16(levelData.people[pid].offset_of_vehicle, vOff);
+                if (rs_utl::READ_LE_UINT16(origLd.people[pid].offset_of_vehicle) != vOff ||
+                    levelData.people[pid].unkn14[2] == 0) {
+                    levelData.people[pid].unkn14[2] = levelData.cars[vIt->second].speed;
+                }
+            }
+        } else if (origLd.people[pid].location == LevelData::kPeopleLocInVehicle) {
+            levelData.people[pid].location = LevelData::kPeopleLocOnMap;
+            rs_utl::WRITE_LE_UINT16(levelData.people[pid].offset_of_vehicle, 0);
+        }
+    }
+    for (size_t i = 0; i < 64; ++i) {
+        TrainHead *pHead = dynamic_cast<TrainHead *>(slotToVeh[i]);
+        if (!pHead || pHead->getNext() == nullptr) continue;
+        bool isChild = false;
+        for (size_t j = 0; j < 64; ++j) {
+            TrainHead *pOther = dynamic_cast<TrainHead *>(slotToVeh[j]);
+            if (!pOther || pOther == pHead) continue;
+            TrainBody *curr = pOther->getNext();
+            while (curr) {
+                if (curr == pHead) { isChild = true; break; }
+                curr = curr->getNext();
+            }
+            if (isChild) break;
+        }
+        if (isChild) continue;
+
+        TrainBody *pPrev = pHead;
+        TrainBody *pCurr = pHead->getNext();
+        while (pCurr) {
+            auto prevIt = vehToSlot.find(pPrev);
+            auto currIt = vehToSlot.find(pCurr);
+            if (prevIt != vehToSlot.end() && currIt != vehToSlot.end()) {
+                LevelData::Cars &childCar = levelData.cars[currIt->second];
+                const LevelData::Cars &origChild = origLd.cars[currIt->second];
+                uint16_t prevOff = static_cast<uint16_t>(0x5C02 + prevIt->second * 42);
+                WorldPoint prevW(pPrev->position());
+                WorldPoint currW(pCurr->position());
+                int16_t dx = static_cast<int16_t>(currW.x - prevW.x);
+                int16_t dy = static_cast<int16_t>(currW.y - prevW.y);
+                bool origMatchesTrain = (origChild.type == 0x02 &&
+                                         rs_utl::READ_LE_UINT16(origChild.unkn5 + 2) == prevOff &&
+                                         rs_utl::READ_LE_INT16(origChild.unkn5 + 4) == dx &&
+                                         rs_utl::READ_LE_INT16(origChild.unkn5 + 6) == dy);
+                if (!origMatchesTrain) {
+                    rs_utl::WRITE_LE_UINT16(childCar.unkn5 + 2, prevOff);
+                    rs_utl::WRITE_LE_INT16(childCar.unkn5 + 4, dx);
+                    rs_utl::WRITE_LE_INT16(childCar.unkn5 + 6, dy);
+                }
+            }
+            pPrev = pCurr;
+            pCurr = pCurr->getNext();
+        }
+    }
+
+    // 4. Scenarios (preserve verbatim when routes unchanged; deterministic ascending pid order otherwise)
+    if (!routesMatchOriginal(origLd, pMission, slotToPed, pedToSlot, vehToSlot)) {
+        for (size_t i = 0; i < 2048; ++i) {
+            std::memset(&levelData.scenarios[i], 0, sizeof(LevelData::Scenarios));
+        }
+        size_t scenIdx = 1; // Index 0 (byte offset 0) is reserved as null/none
+        for (uint16_t pid = 8; pid < 256; ++pid) {
+            PedInstance *p = const_cast<PedInstance *>(slotToPed[pid]);
+            if (!p) continue;
+            LevelData::People &pedref = levelData.people[pid];
+            if (p->scriptSteps().empty()) {
+                rs_utl::WRITE_LE_UINT16(pedref.offset_scenario_start, 0);
+                rs_utl::WRITE_LE_UINT16(pedref.offset_scenario_curr, 0);
+                if (origLd.people[pid].type == 0x01 &&
+                    rs_utl::READ_LE_UINT16(origLd.people[pid].offset_scenario_start) != 0) {
+                    if (!p->isDead() && p->type() != PedInstance::kPedTypeAgent &&
+                        !p->inVehicle() && (pedref.state & LevelData::kPeopleStateWalking)) {
+                        pedref.status = 0x1D;
+                        pedref.unkn14[5] = 0x1D;
+                    } else {
+                        pedref.status = 0;
+                        pedref.unkn14[5] = 0;
+                    }
+                }
+                continue;
+            }
             if (scenIdx >= 2048) {
                 rs_utl::WRITE_LE_UINT16(pedref.offset_scenario_start, 0);
+                rs_utl::WRITE_LE_UINT16(pedref.offset_scenario_curr, 0);
                 continue;
             }
             uint16_t startByteOffset = static_cast<uint16_t>(scenIdx * 8);
             rs_utl::WRITE_LE_UINT16(pedref.offset_scenario_start, startByteOffset);
+            rs_utl::WRITE_LE_UINT16(pedref.offset_scenario_curr, startByteOffset);
+            // Active original Scenario Dispatcher state (0x2F708): status = 0x01, state_base = 0x01,
+            // and clear kPeopleStateWalking (0x10) so recovery (0x2D998) does not bypass script for State 0x1D.
+            if (!p->isDead()) {
+                if (pedref.status == 0 || pedref.status == 0x1D) pedref.status = 0x01;
+                if (pedref.unkn14[5] == 0 || pedref.unkn14[5] == 0x1D) pedref.unkn14[5] = 0x01;
+                pedref.state &= static_cast<uint8_t>(~LevelData::kPeopleStateWalking);
+            }
 
             const auto &steps = p->scriptSteps();
             for (size_t s = 0; s < steps.size() && scenIdx < 2048; ++s) {
@@ -929,10 +1623,45 @@ bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, con
                     sc.tilex = 0;
                     sc.tiley = 0;
                     sc.tilez = 0;
-                    if (step.targetEntityId >= 0) {
-                        uint16_t vOff = static_cast<uint16_t>(0x5C02 + step.targetEntityId * 42);
+                    int slot = step.targetEntityId;
+                    if (step.targetEntityId >= 0 && static_cast<size_t>(step.targetEntityId) < pMission->numVehicles()) {
+                        auto vIt = vehToSlot.find(pMission->vehicle(static_cast<size_t>(step.targetEntityId)));
+                        if (vIt != vehToSlot.end()) slot = static_cast<int>(vIt->second);
+                    }
+                    if (slot >= 0) {
+                        uint16_t vOff = static_cast<uint16_t>(0x5C02 + slot * 42);
                         rs_utl::WRITE_LE_UINT16(sc.offset_object, vOff);
                     }
+                } else if (step.type == LevelData::kScenarioTypeUseObject || step.type == 3) {
+                    sc.tilex = 0;
+                    sc.tiley = 0;
+                    sc.tilez = 0;
+                    if (step.targetEntityId >= 0 && static_cast<size_t>(step.targetEntityId) < pMission->numWeaponsOnGround()) {
+                        WeaponInstance *wg = pMission->weaponOnGround(static_cast<size_t>(step.targetEntityId));
+                        int wSlot = (wg && wg->rawSlot() >= 0) ? wg->rawSlot() : step.targetEntityId;
+                        uint16_t wOff = static_cast<uint16_t>(0x9562 + wSlot * 36);
+                        rs_utl::WRITE_LE_UINT16(sc.offset_object, wOff);
+                    } else if (step.targetEntityId >= 0) {
+                        uint16_t wOff = static_cast<uint16_t>(0x9562 + step.targetEntityId * 36);
+                        rs_utl::WRITE_LE_UINT16(sc.offset_object, wOff);
+                    } else {
+                        rs_utl::WRITE_LE_UINT16(sc.offset_object, static_cast<uint16_t>(step.param));
+                    }
+                } else if (step.type == LevelData::kScenarioTypeFollowPed || step.type == 4) {
+                    sc.tilex = 0;
+                    sc.tiley = 0;
+                    sc.tilez = 0;
+                    uint16_t targetOff = 0;
+                    if (step.targetEntityId >= 0 && static_cast<size_t>(step.targetEntityId) < pMission->numPeds()) {
+                        PedInstance *pTargetPed = pMission->ped(static_cast<size_t>(step.targetEntityId));
+                        auto targetIt = pedToSlot.find(pTargetPed);
+                        if (targetIt != pedToSlot.end()) {
+                            targetOff = static_cast<uint16_t>(targetIt->second * 92 + 2);
+                        } else if (pTargetPed) {
+                            targetOff = static_cast<uint16_t>(pTargetPed->id() * 92 + 2);
+                        }
+                    }
+                    rs_utl::WRITE_LE_UINT16(sc.offset_object, targetOff);
                 } else if (step.type == LevelData::kScenarioTypeLeaveVehicle || step.type == 6) {
                     sc.tilex = 0;
                     sc.tiley = 0;
@@ -954,8 +1683,15 @@ bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, con
                     sc.tiley = 0;
                     sc.tilez = 0;
                     rs_utl::WRITE_LE_UINT16(sc.offset_object, 100);
+                } else if (step.type == LevelData::kScenarioTypeHold || step.type == 11) {
+                    sc.tilex = 0;
+                    sc.tiley = 0;
+                    sc.tilez = 0;
+                    rs_utl::WRITE_LE_UINT16(sc.offset_object, 0);
                 } else if (step.type == LevelData::kScenarioTypeTrigger || step.type == 8) {
                     rs_utl::WRITE_LE_UINT16(sc.offset_object, static_cast<uint16_t>(step.param > 0 ? step.param : 6 * 256));
+                } else if (step.type == LevelData::kScenarioTypeExplosion || step.type == 12) {
+                    rs_utl::WRITE_LE_UINT16(sc.offset_object, static_cast<uint16_t>(step.param));
                 }
 
                 if (s + 1 < steps.size() && (scenIdx + 1) < 2048) {
@@ -969,277 +1705,277 @@ bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, con
         }
     }
 
-    // 3. Vehicles
-    for (size_t i = 0; i < 64; ++i) {
-        std::memset(&levelData.cars[i], 0, sizeof(LevelData::Cars));
-    }
-    for (size_t i = 0; i < pMission->numVehicles() && i < 64; ++i) {
-        Vehicle *v = pMission->vehicle(i);
-        if (!v) continue;
-        LevelData::Cars &car = levelData.cars[i];
-        car.type = 0x02;
-        car.desc = 0x04;
-        car.sub_type = v->getType();
-        car.mapposx[0] = static_cast<uint8_t>(v->position().ox);
-        car.mapposx[1] = static_cast<uint8_t>(v->position().tx);
-        car.mapposy[0] = static_cast<uint8_t>(v->position().oy);
-        car.mapposy[1] = static_cast<uint8_t>(v->position().ty);
-        rs_utl::WRITE_LE_UINT16(car.mapposz, static_cast<uint16_t>((v->position().tz << 7) | (v->position().oz & 0x7F)));
-        car.orientation = static_cast<uint8_t>(v->direction());
-        rs_utl::WRITE_LE_INT16(car.health, static_cast<int16_t>(v->health()));
-        rs_utl::WRITE_LE_UINT16(car.offset_of_driver, 0);
-
-        uint16_t baseAnim = 446;
-        switch (v->getType()) {
-            case 0x01: baseAnim = 400; break; // Large Armored
-            case 0x05: baseAnim = 416; break; // Train Head
-            case 0x09: baseAnim = (v->baseSpriteAnim() != 0) ? v->baseSpriteAnim() : 428; break; // Train Body (428 or 434)
-            case 0x0D: baseAnim = 446; break; // Regular Car
-            case 0x11: baseAnim = 518; break; // Firefighter
-            case 0x1C: baseAnim = 534; break; // Small Armored
-            case 0x24: baseAnim = 470; break; // Police
-            case 0x28: baseAnim = 494; break; // Medics / Ambulance
-            default:   baseAnim = 446; break;
+    // 5. Statics (preserve original slots & un-instantiated original prop types like 0x0B/0x11/0x1C)
+    std::vector<Static*> slotToStatic(400, nullptr);
+    std::vector<bool> staticSlotUsed(400, false);
+    for (size_t i = 0; i < pMission->numStatics() && i < 400; ++i) {
+        Static *s = pMission->statics(i);
+        if (!s) continue;
+        uint16_t sid = s->id();
+        if (sid < 400 && !staticSlotUsed[sid]) {
+            slotToStatic[sid] = s;
+            staticSlotUsed[sid] = true;
         }
-        int dir = (v->direction() >> 5);
-        uint16_t curAnim = static_cast<uint16_t>(baseAnim + dir);
-        if (v->getType() == Vehicle::kVehicleTypeTrainBody) {
-            uint16_t variant = (baseAnim >= 440) ? 2 : ((baseAnim >= 434) ? 1 : 0);
-            rs_utl::WRITE_LE_UINT16(car.index_base_anim, variant);
-        } else {
-            rs_utl::WRITE_LE_UINT16(car.index_base_anim, baseAnim);
-        }
-        rs_utl::WRITE_LE_UINT16(car.index_current_anim, curAnim);
-        rs_utl::WRITE_LE_UINT16(car.index_current_frame, lookupHstaStartFrame(hstaTable, curAnim));
-
-        if (PedInstance *driver = v->getDriver()) {
-            auto it = pedToSlot.find(driver);
-            if (it != pedToSlot.end()) {
-                uint16_t pid = it->second;
-                rs_utl::WRITE_LE_UINT16(car.offset_of_driver, static_cast<uint16_t>(pid * 92 + 2));
-                levelData.people[pid].location = LevelData::kPeopleLocInVehicle;
-                rs_utl::WRITE_LE_UINT16(levelData.people[pid].offset_of_vehicle, static_cast<uint16_t>(0x5C02 + i * 42));
-            }
-        }
-    }
-
-    // 4. Statics
-    for (size_t i = 0; i < 400; ++i) {
-        std::memset(&levelData.statics[i], 0, sizeof(LevelData::Statics));
     }
     for (size_t i = 0; i < pMission->numStatics() && i < 400; ++i) {
         Static *s = pMission->statics(i);
         if (!s) continue;
+        uint16_t sid = s->id();
+        if (sid < 400 && slotToStatic[sid] == s) continue;
+        for (size_t slot = 0; slot < 400; ++slot) {
+            if (!staticSlotUsed[slot]) {
+                slotToStatic[slot] = s;
+                staticSlotUsed[slot] = true;
+                s->setId(static_cast<uint16_t>(slot));
+                break;
+            }
+        }
+    }
+    for (size_t i = 0; i < 400; ++i) {
+        if (!staticSlotUsed[i]) {
+            uint8_t oSt = origLd.statics[i].sub_type;
+            if (origLd.statics[i].desc != 0 && (oSt == 0x0B || oSt == 0x11 || oSt == 0x1C)) {
+                continue;
+            }
+            std::memset(&levelData.statics[i], 0, sizeof(LevelData::Statics));
+            continue;
+        }
+        Static *s = slotToStatic[i];
+        const LevelData::Statics &origS = origLd.statics[i];
+        bool sameOrigStatic = (origS.desc != 0 && origS.sub_type == s->subType());
         LevelData::Statics &st = levelData.statics[i];
-        st.desc = 0x04;
-        st.type = 0x05;
-        st.sub_type = s->subType();
+        if (!sameOrigStatic) {
+            std::memset(&st, 0, sizeof(st));
+            st.desc = 0x04;
+            st.type = 0x05;
+            st.sub_type = s->subType();
+            rs_utl::WRITE_LE_UINT32(st.unkn20, dosDefaultStaticUnkn20(st.sub_type));
+        }
         st.mapposx[0] = static_cast<uint8_t>(s->position().ox);
         st.mapposx[1] = static_cast<uint8_t>(s->position().tx);
         st.mapposy[0] = static_cast<uint8_t>(s->position().oy);
         st.mapposy[1] = static_cast<uint8_t>(s->position().ty);
         rs_utl::WRITE_LE_UINT16(st.mapposz, static_cast<uint16_t>((s->position().tz << 7) | (s->position().oz & 0x7F)));
-        st.orientation = (s->orientation() == Static::kStaticOrientationEW) ? 0x40 : 0x00;
+        bool hasOrientationField = (st.sub_type == 0x0C || st.sub_type == 0x0D ||
+                                    st.sub_type == 0x0E || st.sub_type == 0x0F ||
+                                    st.sub_type == 0x12 || st.sub_type == 0x13 ||
+                                    st.sub_type == 0x15 || st.sub_type == 0x26);
+        uint8_t angle = origS.orientation & 0xC0;
+        bool origNS = (angle == 0x00 || angle == 0x80 || origS.orientation == 0x7E || origS.orientation == 0xFE);
+        bool curNS = (s->orientation() == Static::kStaticOrientationNS);
+        if (!sameOrigStatic || (hasOrientationField && origNS != curNS)) {
+            st.orientation = curNS ? 0x00 : 0x40;
+        }
         uint16_t banim = s->baseAnim();
         if (banim == 0) banim = s->getDrawAnimation();
-        if (st.sub_type == 0x16) {
-            uint16_t variant = 1;
-            if (banim >= 227 && banim < 236) {
-                variant = (banim - 227) / 3 + 1;
-            } else if (banim >= 1 && banim <= 3) {
-                variant = banim;
-                banim = 227 + (variant - 1) * 3;
+        if (!sameOrigStatic) {
+            if (st.sub_type == 0x16) {
+                uint16_t variant = 1;
+                if (banim >= 227 && banim < 236) {
+                    variant = (banim - 227) / 3 + 1;
+                } else if (banim >= 1 && banim <= 3) {
+                    variant = banim;
+                    banim = 227 + (variant - 1) * 3;
+                }
+                rs_utl::WRITE_LE_UINT16(st.index_base_anim, variant);
+                rs_utl::WRITE_LE_UINT16(st.index_current_anim, banim);
+            } else {
+                rs_utl::WRITE_LE_UINT16(st.index_base_anim, banim);
+                rs_utl::WRITE_LE_UINT16(st.index_current_anim, banim);
             }
-            rs_utl::WRITE_LE_UINT16(st.index_base_anim, variant);
-            rs_utl::WRITE_LE_UINT16(st.index_current_anim, banim);
-        } else {
-            rs_utl::WRITE_LE_UINT16(st.index_base_anim, banim);
-            rs_utl::WRITE_LE_UINT16(st.index_current_anim, banim);
+            rs_utl::WRITE_LE_UINT16(st.index_current_frame, lookupHstaStartFrame(hstaTable, banim));
         }
-        rs_utl::WRITE_LE_UINT16(st.index_current_frame, lookupHstaStartFrame(hstaTable, banim));
     }
 
-    // 5. Weapons
-    for (size_t i = 0; i < 512; ++i) {
-        std::memset(&levelData.weapons[i], 0, sizeof(LevelData::Weapons));
-    }
-    size_t wIdx = 0;
-    for (size_t i = 0; i < pMission->numWeaponsOnGround() && wIdx < 512; ++i, ++wIdx) {
-        WeaponInstance *w = pMission->weaponOnGround(i);
-        if (!w) continue;
-        LevelData::Weapons &wref = levelData.weapons[wIdx];
-        wref.desc = 0x04;
-        wref.type = 0x04;
-        wref.sub_type = weaponTypeToSubType(w->type());
-        wref.mapposx[0] = static_cast<uint8_t>(w->position().ox);
-        wref.mapposx[1] = static_cast<uint8_t>(w->position().tx);
-        wref.mapposy[0] = static_cast<uint8_t>(w->position().oy);
-        wref.mapposy[1] = static_cast<uint8_t>(w->position().ty);
-        rs_utl::WRITE_LE_UINT16(wref.mapposz, static_cast<uint16_t>((w->position().tz << 7) | (w->position().oz & 0x7F)));
-        uint16_t anim = w->getDrawAnimation();
-        rs_utl::WRITE_LE_UINT16(wref.index_current_anim, anim);
-        rs_utl::WRITE_LE_UINT16(wref.index_current_frame, lookupHstaStartFrame(hstaTable, anim));
-        rs_utl::WRITE_LE_INT16(wref.unkn5, static_cast<int16_t>(w->ammoRemaining()));
-    }
-    for (size_t i = 0; i < pMission->numPeds(); ++i) {
-        PedInstance *p = pMission->ped(i);
-        if (!p || p->isOurAgent()) continue;
-        auto slotIt = pedToSlot.find(p);
-        if (slotIt == pedToSlot.end()) continue;
-        uint16_t pid = slotIt->second;
-        uint16_t pedOff = static_cast<uint16_t>(pid * 92 + 2);
-        uint16_t prevInvOff = pedOff;
-        size_t firstPedWIdx = wIdx;
-        size_t emittedCount = 0;
-
-        for (size_t w = 0; w < p->numWeapons() && wIdx < 512; ++w) {
-            WeaponInstance *pw = p->weapon(w);
-            if (!pw) continue;
+    // 6. Weapons (preserve original slots & inventory chains when unchanged)
+    if (!weaponsMatchOriginal(origLd, pMission, slotToPed, pedToSlot)) {
+        for (size_t i = 0; i < 512; ++i) {
+            std::memset(&levelData.weapons[i], 0, sizeof(LevelData::Weapons));
+        }
+        for (uint16_t pid = 8; pid < 256; ++pid) {
+            rs_utl::WRITE_LE_UINT16(levelData.people[pid].offset_equipment, 0);
+        }
+        size_t wIdx = 0;
+        for (size_t i = 0; i < pMission->numWeaponsOnGround() && wIdx < 512; ++i, ++wIdx) {
+            WeaponInstance *w = pMission->weaponOnGround(i);
+            if (!w) continue;
             LevelData::Weapons &wref = levelData.weapons[wIdx];
-            wref.desc = 0x05;
+            wref.desc = 0x04;
             wref.type = 0x04;
-            wref.sub_type = weaponTypeToSubType(pw->type());
-            rs_utl::WRITE_LE_UINT16(wref.offset_prev_inventory, prevInvOff);
-            rs_utl::WRITE_LE_UINT16(wref.offset_owner, pedOff);
-            if (emittedCount > 0) {
-                uint16_t curWepOff = static_cast<uint16_t>(0x9562 + wIdx * 36);
-                rs_utl::WRITE_LE_UINT16(levelData.weapons[wIdx - 1].offset_next_inventory, curWepOff);
-            }
-            wref.mapposx[0] = static_cast<uint8_t>(p->position().ox);
-            wref.mapposx[1] = static_cast<uint8_t>(p->position().tx);
-            wref.mapposy[0] = static_cast<uint8_t>(p->position().oy);
-            wref.mapposy[1] = static_cast<uint8_t>(p->position().ty);
-            rs_utl::WRITE_LE_UINT16(wref.mapposz, static_cast<uint16_t>((p->position().tz << 7) | (p->position().oz & 0x7F)));
-            uint16_t anim = pw->getDrawAnimation();
+            wref.sub_type = weaponTypeToSubType(w->type());
+            wref.mapposx[0] = static_cast<uint8_t>(w->position().ox);
+            wref.mapposx[1] = static_cast<uint8_t>(w->position().tx);
+            wref.mapposy[0] = static_cast<uint8_t>(w->position().oy);
+            wref.mapposy[1] = static_cast<uint8_t>(w->position().ty);
+            rs_utl::WRITE_LE_UINT16(wref.mapposz, static_cast<uint16_t>((w->position().tz << 7) | (w->position().oz & 0x7F)));
+            uint16_t anim = w->getDrawAnimation();
             rs_utl::WRITE_LE_UINT16(wref.index_current_anim, anim);
             rs_utl::WRITE_LE_UINT16(wref.index_current_frame, lookupHstaStartFrame(hstaTable, anim));
-            rs_utl::WRITE_LE_INT16(wref.unkn5, static_cast<int16_t>(pw->ammoRemaining()));
-
-            prevInvOff = static_cast<uint16_t>(0x9562 + wIdx * 36);
-            ++emittedCount;
-            ++wIdx;
+            rs_utl::WRITE_LE_INT16(wref.unkn5, static_cast<int16_t>(w->ammoRemaining()));
+            w->setRawSlot(static_cast<int>(wIdx));
         }
+        for (uint16_t pid = 8; pid < 256; ++pid) {
+            PedInstance *p = const_cast<PedInstance *>(slotToPed[pid]);
+            if (!p || pMission->isHeaderControlledEnemyAgent(p)) continue;
+            uint16_t pedOff = static_cast<uint16_t>(pid * 92 + 2);
+            uint16_t prevInvOff = pedOff;
+            size_t firstPedWIdx = wIdx;
+            size_t emittedCount = 0;
 
-        if (emittedCount > 0) {
-            rs_utl::WRITE_LE_UINT16(levelData.people[pid].offset_equipment,
-                                    static_cast<uint16_t>(0x9562 + firstPedWIdx * 36));
+            for (size_t w = 0; w < p->numWeapons() && wIdx < 512; ++w) {
+                WeaponInstance *pw = p->weapon(w);
+                if (!pw) continue;
+                LevelData::Weapons &wref = levelData.weapons[wIdx];
+                wref.desc = 0x05;
+                wref.type = 0x04;
+                wref.sub_type = weaponTypeToSubType(pw->type());
+                rs_utl::WRITE_LE_UINT16(wref.offset_prev_inventory, prevInvOff);
+                rs_utl::WRITE_LE_UINT16(wref.offset_owner, pedOff);
+                if (emittedCount > 0) {
+                    uint16_t curWepOff = static_cast<uint16_t>(0x9562 + wIdx * 36);
+                    rs_utl::WRITE_LE_UINT16(levelData.weapons[wIdx - 1].offset_next_inventory, curWepOff);
+                }
+                wref.mapposx[0] = static_cast<uint8_t>(p->position().ox);
+                wref.mapposx[1] = static_cast<uint8_t>(p->position().tx);
+                wref.mapposy[0] = static_cast<uint8_t>(p->position().oy);
+                wref.mapposy[1] = static_cast<uint8_t>(p->position().ty);
+                rs_utl::WRITE_LE_UINT16(wref.mapposz, static_cast<uint16_t>((p->position().tz << 7) | (p->position().oz & 0x7F)));
+                uint16_t anim = pw->getDrawAnimation();
+                rs_utl::WRITE_LE_UINT16(wref.index_current_anim, anim);
+                rs_utl::WRITE_LE_UINT16(wref.index_current_frame, lookupHstaStartFrame(hstaTable, anim));
+                rs_utl::WRITE_LE_INT16(wref.unkn5, static_cast<int16_t>(pw->ammoRemaining()));
+
+                pw->setRawSlot(static_cast<int>(wIdx));
+                prevInvOff = static_cast<uint16_t>(0x9562 + wIdx * 36);
+                ++emittedCount;
+                ++wIdx;
+            }
+
+            if (emittedCount > 0) {
+                rs_utl::WRITE_LE_UINT16(levelData.people[pid].offset_equipment,
+                                        static_cast<uint16_t>(0x9562 + firstPedWIdx * 36));
+            }
         }
     }
 
-    // 6. Objectives
-    for (size_t i = 0; i < 6; ++i) {
-        memset(&levelData.objectives[i], 0, sizeof(LevelData::Objectives));
-    }
-    auto resolvePedSlotOffset = [&](PedInstance *p) -> uint16_t {
-        if (!p) return 0;
-        auto it = pedToSlot.find(p);
-        uint16_t slot = (it != pedToSlot.end()) ? it->second : p->id();
-        return static_cast<uint16_t>(slot * 92 + 2);
-    };
-    for (size_t i = 0; i < pMission->numObjectives() && i < 6; ++i) {
-        ObjectiveDesc *obj = pMission->objective(i);
-        if (!obj) continue;
-        LevelData::Objectives &o = levelData.objectives[i];
-        o.status = 1;
-        if (ObjPersuade *op = dynamic_cast<ObjPersuade*>(obj)) {
-            rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypePersuade);
-            if (PedInstance *p = dynamic_cast<PedInstance*>(op->target())) {
-                rs_utl::WRITE_LE_UINT16(o.offset, resolvePedSlotOffset(p));
-            }
-        } else if (ObjAssassinate *oa = dynamic_cast<ObjAssassinate*>(obj)) {
-            rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeAssassinate);
-            if (PedInstance *p = dynamic_cast<PedInstance*>(oa->target())) {
-                rs_utl::WRITE_LE_UINT16(o.offset, resolvePedSlotOffset(p));
-            }
-        } else if (ObjProtect *opr = dynamic_cast<ObjProtect*>(obj)) {
-            rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeProtect);
-            if (PedInstance *p = dynamic_cast<PedInstance*>(opr->target())) {
-                rs_utl::WRITE_LE_UINT16(o.offset, resolvePedSlotOffset(p));
-            }
-        } else if (ObjDestroyVehicle *odv = dynamic_cast<ObjDestroyVehicle*>(obj)) {
-            rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeDestroyVehicle);
-            for (size_t vIdx = 0; vIdx < pMission->numVehicles(); ++vIdx) {
-                if (pMission->vehicle(vIdx) == odv->target()) {
-                    rs_utl::WRITE_LE_UINT16(o.offset, static_cast<uint16_t>(0x5C02 + vIdx * 42));
-                    break;
+    // 7. Objectives (status == 0 matches 110/110 original campaign objectives; preserve verbatim when unchanged)
+    if (!objectivesMatchOriginal(origLd, pMission, slotToPed, pedToSlot, vehToSlot, slotToVeh)) {
+        for (size_t i = 0; i < 6; ++i) {
+            std::memset(&levelData.objectives[i], 0, sizeof(LevelData::Objectives));
+        }
+        auto resolvePedSlotOffset = [&](PedInstance *p) -> uint16_t {
+            if (!p) return 0;
+            auto it = pedToSlot.find(p);
+            uint16_t slot = (it != pedToSlot.end()) ? it->second : p->id();
+            return static_cast<uint16_t>(slot * 92 + 2);
+        };
+        for (size_t i = 0; i < pMission->numObjectives() && i < 6; ++i) {
+            ObjectiveDesc *obj = pMission->objective(i);
+            if (!obj) continue;
+            LevelData::Objectives &o = levelData.objectives[i];
+            o.status = 0;
+            if (ObjPersuade *op = dynamic_cast<ObjPersuade*>(obj)) {
+                rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypePersuade);
+                if (PedInstance *p = dynamic_cast<PedInstance*>(op->target())) {
+                    rs_utl::WRITE_LE_UINT16(o.offset, resolvePedSlotOffset(p));
                 }
-            }
-        } else if (ObjUseVehicle *ouv = dynamic_cast<ObjUseVehicle*>(obj)) {
-            rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeUseVehicle);
-            for (size_t vIdx = 0; vIdx < pMission->numVehicles(); ++vIdx) {
-                if (pMission->vehicle(vIdx) == ouv->target()) {
-                    rs_utl::WRITE_LE_UINT16(o.offset, static_cast<uint16_t>(0x5C02 + vIdx * 42));
-                    break;
+            } else if (ObjAssassinate *oa = dynamic_cast<ObjAssassinate*>(obj)) {
+                rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeAssassinate);
+                if (PedInstance *p = dynamic_cast<PedInstance*>(oa->target())) {
+                    rs_utl::WRITE_LE_UINT16(o.offset, resolvePedSlotOffset(p));
                 }
-            }
-        } else if (ObjTakeWeapon *otw = dynamic_cast<ObjTakeWeapon*>(obj)) {
-            rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeEquipmentAcquisition);
-            uint16_t targetWIdx = 0;
-            bool found = false;
-            for (size_t wi = 0; wi < pMission->numWeaponsOnGround() && targetWIdx < 512; ++wi, ++targetWIdx) {
-                if (pMission->weaponOnGround(wi) == otw->target()) {
-                    found = true;
-                    break;
+            } else if (ObjProtect *opr = dynamic_cast<ObjProtect*>(obj)) {
+                rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeProtect);
+                if (PedInstance *p = dynamic_cast<PedInstance*>(opr->target())) {
+                    rs_utl::WRITE_LE_UINT16(o.offset, resolvePedSlotOffset(p));
                 }
-            }
-            if (!found) {
-                for (size_t pi = 0; pi < pMission->numPeds() && !found; ++pi) {
-                    PedInstance *p = pMission->ped(pi);
-                    if (!p || p->isOurAgent()) continue;
-                    for (size_t wi = 0; wi < p->numWeapons() && targetWIdx < 512; ++wi, ++targetWIdx) {
-                        if (p->weapon(wi) == otw->target()) {
-                            found = true;
-                            break;
-                        }
+            } else if (ObjDestroyVehicle *odv = dynamic_cast<ObjDestroyVehicle*>(obj)) {
+                rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeDestroyVehicle);
+                if (Vehicle *tv = dynamic_cast<Vehicle*>(odv->target())) {
+                    auto it = vehToSlot.find(tv);
+                    if (it != vehToSlot.end()) {
+                        rs_utl::WRITE_LE_UINT16(o.offset, static_cast<uint16_t>(0x5C02 + it->second * 42));
                     }
                 }
+            } else if (ObjUseVehicle *ouv = dynamic_cast<ObjUseVehicle*>(obj)) {
+                rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeUseVehicle);
+                if (Vehicle *tv = dynamic_cast<Vehicle*>(ouv->target())) {
+                    auto it = vehToSlot.find(tv);
+                    if (it != vehToSlot.end()) {
+                        rs_utl::WRITE_LE_UINT16(o.offset, static_cast<uint16_t>(0x5C02 + it->second * 42));
+                    }
+                }
+            } else if (ObjTakeWeapon *otw = dynamic_cast<ObjTakeWeapon*>(obj)) {
+                rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeEquipmentAcquisition);
+                if (WeaponInstance *tw = dynamic_cast<WeaponInstance*>(otw->target())) {
+                    if (tw->rawSlot() >= 0) {
+                        rs_utl::WRITE_LE_UINT16(o.offset, static_cast<uint16_t>(0x9562 + tw->rawSlot() * 36));
+                    }
+                }
+            } else if (ObjEliminate *oe = dynamic_cast<ObjEliminate*>(obj)) {
+                if (oe->groupDefMask() == PedInstance::og_dmPolice) {
+                    rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeCombatSweepPolice);
+                } else {
+                    rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeCombatSweep);
+                }
+            } else if (ObjEvacuate *oev = dynamic_cast<ObjEvacuate*>(obj)) {
+                rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeEvacuate);
+                rs_utl::WRITE_LE_INT16(o.mapposx, oev->location().x);
+                rs_utl::WRITE_LE_INT16(o.mapposy, oev->location().y);
+                rs_utl::WRITE_LE_INT16(o.mapposz, oev->location().z);
             }
-            rs_utl::WRITE_LE_UINT16(o.offset, static_cast<uint16_t>(0x9562 + targetWIdx * 36));
-        } else if (ObjEliminate *oe = dynamic_cast<ObjEliminate*>(obj)) {
-            if (oe->groupDefMask() == PedInstance::og_dmPolice) {
-                rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeCombatSweepPolice);
-            } else {
-                rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeCombatSweep);
-            }
-        } else if (ObjEvacuate *oev = dynamic_cast<ObjEvacuate*>(obj)) {
-            rs_utl::WRITE_LE_UINT16(o.type, LevelData::kObjectiveTypeEvacuate);
-            rs_utl::WRITE_LE_INT16(o.mapposx, oev->location().x);
-            rs_utl::WRITE_LE_INT16(o.mapposy, oev->location().y);
-            rs_utl::WRITE_LE_INT16(o.mapposz, oev->location().z);
         }
     }
 
-    // 7. AI Tactics & Squad Header Normalization (DOS compatibility)
-    uint8_t maxActiveFaction = 0;
-    for (size_t i = 8; i < 64; ++i) {
-        const auto &p = levelData.people[i];
-        if (p.type == 0x01 && (p.type_ped & PedInstance::kPedTypeAgent) != 0 &&
-            p.location != LevelData::kPeopleLocNotVisible) {
-            uint8_t fac = static_cast<uint8_t>(i / 8);
-            if (fac > maxActiveFaction) {
-                maxActiveFaction = fac;
+    // 8. AI Tactics & Squad Header Normalization (preserve untouched header when agents/tactics unchanged)
+    bool agentsOrTacticsChanged =
+        (std::memcmp(levelData.tactics.entries, origLd.tactics.entries, sizeof(levelData.tactics.entries)) != 0);
+    if (!agentsOrTacticsChanged) {
+        for (size_t i = 8; i < 64; ++i) {
+            bool curAg = (levelData.people[i].type == 0x01 && (levelData.people[i].type_ped & PedInstance::kPedTypeAgent) != 0 &&
+                          levelData.people[i].location != LevelData::kPeopleLocNotVisible);
+            bool origAg = (origLd.people[i].type == 0x01 && (origLd.people[i].type_ped & PedInstance::kPedTypeAgent) != 0 &&
+                           origLd.people[i].location != LevelData::kPeopleLocNotVisible);
+            if (curAg != origAg) {
+                agentsOrTacticsChanged = true;
+                break;
             }
         }
     }
-    for (size_t i = 1; i < 128; ++i) {
-        auto &e = levelData.tactics.entries[i];
-        if (e.mode == LevelData::kAITacticModeNone) {
-            continue;
+    if (agentsOrTacticsChanged) {
+        uint8_t maxActiveFaction = 0;
+        for (size_t i = 8; i < 64; ++i) {
+            const auto &p = levelData.people[i];
+            if (p.type == 0x01 && (p.type_ped & PedInstance::kPedTypeAgent) != 0 &&
+                p.location != LevelData::kPeopleLocNotVisible) {
+                uint8_t fac = static_cast<uint8_t>(i / 8);
+                if (fac > maxActiveFaction) {
+                    maxActiveFaction = fac;
+                }
+            }
         }
-        if ((e.sub_filter & LevelData::kAITacticFlagDisabled) == 0 &&
-            e.faction_id >= 1 && e.faction_id <= 7 && e.faction_id > maxActiveFaction) {
-            maxActiveFaction = e.faction_id;
+        for (size_t i = 1; i < 128; ++i) {
+            auto &e = levelData.tactics.entries[i];
+            if (e.mode == LevelData::kAITacticModeNone) {
+                continue;
+            }
+            if ((e.sub_filter & LevelData::kAITacticFlagDisabled) == 0 &&
+                e.faction_id >= 1 && e.faction_id <= 7 && e.faction_id > maxActiveFaction) {
+                maxActiveFaction = e.faction_id;
+            }
         }
-    }
-    uint8_t minSquads = static_cast<uint8_t>(maxActiveFaction + 1);
-    if (levelData.tactics.header.num_squads < minSquads) {
-        levelData.tactics.header.num_squads = minSquads;
-    }
-    if (levelData.tactics.header.peds_per_squad == 0) {
-        levelData.tactics.header.peds_per_squad = 8;
+        uint8_t minSquads = static_cast<uint8_t>(maxActiveFaction + 1);
+        if (levelData.tactics.header.num_squads < minSquads) {
+            levelData.tactics.header.num_squads = minSquads;
+        }
+        if (levelData.tactics.header.peds_per_squad == 0 && minSquads > 1) {
+            levelData.tactics.header.peds_per_squad = 8;
+        }
     }
 
-    rebuildSpatialMapLinks(levelData);
+    if (!spatialPresenceAndTilesMatch(levelData, origLd)) {
+        rebuildSpatialMapLinks(levelData);
+    }
 
     return save_level_data(missionId, levelData, customPath);
 }
@@ -1277,7 +2013,7 @@ Mission * MissionManager::create_mission(LevelData::LevelDataAll &level_data, co
             return nullptr;
         }
         p_mission->setRawLevelData(level_data);
-        p_mission->setTechLevel(level_data.mapinfos.unkn1[0]);
+        p_mission->setTechLevel(std::clamp<int>(level_data.tactics.header.cyber_tier, 0, 3));
         for (size_t i = 0; i < 4; ++i) {
             int z = rs_utl::READ_LE_UINT16(level_data.people[i].mapposz) >> 7;
             int oz = level_data.people[i].mapposz[0] & 0x7F;
@@ -1306,18 +2042,12 @@ Mission * MissionManager::create_mission(LevelData::LevelDataAll &level_data, co
         LOG(Log::k_FLG_GAME, "MissionManager", "create_mission", ("Weapons creation"));
         createWeapons(level_data, di, p_mission);
 
-        // Ensure all enemy agents have at least a basic weapon (Pistol) if none was assigned in gameXX.dat
-        for (size_t i = 0; i < p_mission->numPeds(); ++i) {
-            PedInstance *p = p_mission->ped(i);
-            if (p && p->type() == PedInstance::kPedTypeAgent && !p->isOurAgent()) {
-                if (p->numWeapons() == 0) {
-                    Weapon *wDef = g_weaponMgr.getWeapon(Weapon::Pistol);
-                    if (wDef) {
-                        WeaponInstance *wi = WeaponInstance::createInstance(wDef);
-                        p->addWeapon(wi);
-                        wi->setOwner(p);
-                    }
-                }
+        // Build scripted actions after vehicles, peds, and weapons are all created so
+        // scenario types 0x03 (UseObject) and 0x04 (FollowPed) resolve every target.
+        for (size_t pi = 0; pi < p_mission->numPeds(); ++pi) {
+            PedInstance *p = p_mission->ped(pi);
+            if (p && !p->isOurAgent()) {
+                createScriptedActionsForPed(p_mission, di, level_data, p);
             }
         }
 
@@ -1354,6 +2084,7 @@ void MissionManager::createWeapons(const LevelData::LevelDataAll &level_data, Da
             continue;
         WeaponInstance *w = create_weapon_instance(wref, pMission->map());
         if (w) {
+            w->setRawSlot(i);
             if (wref.desc == 0x05) {
                 uint16_t raw_offset_owner = rs_utl::READ_LE_UINT16(wref.offset_owner);
                 if (raw_offset_owner >= 2) {
@@ -1383,61 +2114,12 @@ void MissionManager::createWeapons(const LevelData::LevelDataAll &level_data, Da
 }
 
 WeaponInstance * MissionManager::create_weapon_instance(const LevelData::Weapons &gamdata, Map *pMap) {
-    Weapon::WeaponType wType = Weapon::Unknown;
+    Weapon::WeaponType wType = subTypeToWeaponType(gamdata.sub_type);
     WeaponInstance *pNewWeapon = NULL;
 
-    switch (gamdata.sub_type) {
-        case 0x01:
-            wType = Weapon::Persuadatron;
-            break;
-        case 0x02:
-            wType = Weapon::Pistol;
-            break;
-        case 0x03:
-            wType = Weapon::GaussGun;
-            break;
-        case 0x04:
-            wType = Weapon::Shotgun;
-            break;
-        case 0x05:
-            wType = Weapon::Uzi;
-            break;
-        case 0x06:
-            wType = Weapon::Minigun;
-            break;
-        case 0x07:
-            wType = Weapon::Laser;
-            break;
-        case 0x08:
-            wType = Weapon::Flamer;
-            break;
-        case 0x09:
-            wType = Weapon::LongRange;
-            break;
-        case 0x0A:
-            wType = Weapon::Scanner;
-            break;
-        case 0x0B:
-            wType = Weapon::MediKit;
-            break;
-        case 0x0C:
-            wType = Weapon::TimeBomb;
-            break;
-        case 0x0D:
-            wType = Weapon::AccessCard;
-            break;
-        case 0x0E:
-            wType = Weapon::AirStrike;
-            break;
-        case 0x0F:
-            wType = Weapon::CloneShield;
-            break;
-        case 0x11:
-            wType = Weapon::EnergyShield;
-            break;
-        default:
-            RSERR(Log::k_FLG_GAME, "Mission", "create_weapon_instance", ("unknown weapon type : %d", gamdata.sub_type));
-            return NULL;
+    if (wType == Weapon::Unknown) {
+        RSERR(Log::k_FLG_GAME, "Mission", "create_weapon_instance", ("unknown weapon type : %d", gamdata.sub_type));
+        return NULL;
     }
 
     Weapon *pWeapon = g_weaponMgr.getWeapon(wType);
@@ -1455,6 +2137,12 @@ WeaponInstance * MissionManager::create_weapon_instance(const LevelData::Weapons
 
 void MissionManager::createVehicles(const LevelData::LevelDataAll &level_data, DataIndex &di, Mission *pMission) {
     std::vector<TrainHead *> mainTrainHeads;
+    uint16_t trainParentSlot[64];
+    for (size_t i = 0; i < 64; ++i) {
+        trainParentSlot[i] = 0xFFFF;
+    }
+    std::vector<uint16_t> createdSlots;
+
     for (uint16_t i = 0; i < 64; i++) {
         const LevelData::Cars & car = level_data.cars[i];
         // car.sub_type 0x09 - train
@@ -1465,6 +2153,7 @@ void MissionManager::createVehicles(const LevelData::LevelDataAll &level_data, D
         if (v) {
             di.vindx[i] = pMission->numVehicles();
             pMission->addVehicle(v);
+            createdSlots.push_back(i);
             uint16_t drv_off = rs_utl::READ_LE_UINT16(car.offset_of_driver);
             if (drv_off != 0 && ((drv_off - 2) % 92) == 0) {
                 uint16_t pedIdx = (drv_off - 2) / 92;
@@ -1473,16 +2162,44 @@ void MissionManager::createVehicles(const LevelData::LevelDataAll &level_data, D
                 }
             }
 
-            if (v->getType() == Vehicle::kVehicleTypeTrainHead) {
-                TrainHead *pHead = dynamic_cast<TrainHead *>(v);
-                
-                // Determine if this is a trailing head of an existing train or a new train head.
-                TrainHead *pMatchingMainHead = nullptr;
+            if (v->getType() == Vehicle::kVehicleTypeTrainHead || v->getType() == Vehicle::kVehicleTypeTrainBody) {
+                uint16_t parentOff = rs_utl::READ_LE_UINT16(car.unkn5 + 2);
+                if (parentOff >= 0x5C02 && parentOff < 0x6682 && ((parentOff - 0x5C02) % 42) == 0) {
+                    uint16_t pSlot = (parentOff - 0x5C02) / 42;
+                    if (pSlot < 64 && pSlot != i) {
+                        trainParentSlot[i] = pSlot;
+                    }
+                }
+            }
+        }
+    }
+
+    auto resolveRootHeadFromParent = [&](uint16_t slot) -> TrainHead * {
+        uint16_t cur = trainParentSlot[slot];
+        int hops = 0;
+        while (cur < 64 && hops < 16) {
+            uint16_t vIdx = di.vindx[cur];
+            if (vIdx == 0xFFFF || vIdx >= pMission->numVehicles()) {
+                return nullptr;
+            }
+            if (trainParentSlot[cur] == 0xFFFF) {
+                return dynamic_cast<TrainHead *>(pMission->vehicle(vIdx));
+            }
+            cur = trainParentSlot[cur];
+            ++hops;
+        }
+        return nullptr;
+    };
+
+    for (uint16_t i : createdSlots) {
+        Vehicle *v = pMission->vehicle(di.vindx[i]);
+        if (!v) continue;
+        if (v->getType() == Vehicle::kVehicleTypeTrainHead) {
+            TrainHead *pHead = dynamic_cast<TrainHead *>(v);
+            TrainHead *pMatchingMainHead = resolveRootHeadFromParent(i);
+            if (!pMatchingMainHead && trainParentSlot[i] == 0xFFFF) {
                 for (TrainHead *pMainHead : mainTrainHeads) {
-                    // Check if they are close (within 7 tiles / 1792 units)
                     if (pMainHead->isCloseTo(pHead, 1792)) {
-                        // Ensure this main head doesn't already have a trailing head (or check if link chain is short)
-                        // A train has 4 bodies + 1 trailing head, so max chain length is 5 links.
                         int chainLen = 0;
                         TrainBody *pCurr = pMainHead->getNext();
                         while (pCurr != nullptr) {
@@ -1495,29 +2212,27 @@ void MissionManager::createVehicles(const LevelData::LevelDataAll &level_data, D
                         }
                     }
                 }
-                
-                if (pMatchingMainHead != nullptr) {
-                    pMatchingMainHead->appendTrainBody(pHead);
-                } else {
-                    mainTrainHeads.push_back(pHead);
-                }
-            } else if (v->getType() == Vehicle::kVehicleTypeTrainBody) {
-                TrainBody *pBody = dynamic_cast<TrainBody *>(v);
-                
-                // Find the closest main train head to append to
-                TrainHead *pClosestMainHead = nullptr;
+            }
+            if (pMatchingMainHead != nullptr) {
+                pMatchingMainHead->appendTrainBody(pHead);
+            } else {
+                mainTrainHeads.push_back(pHead);
+            }
+        } else if (v->getType() == Vehicle::kVehicleTypeTrainBody) {
+            TrainBody *pBody = dynamic_cast<TrainBody *>(v);
+            TrainHead *pMatchingMainHead = resolveRootHeadFromParent(i);
+            if (!pMatchingMainHead) {
                 double closestDist = 999999.0;
                 for (TrainHead *pMainHead : mainTrainHeads) {
                     double d = pMainHead->distanceToPosition(pBody->position());
                     if (d < closestDist) {
                         closestDist = d;
-                        pClosestMainHead = pMainHead;
+                        pMatchingMainHead = pMainHead;
                     }
                 }
-                
-                if (pClosestMainHead != nullptr) {
-                    pClosestMainHead->appendTrainBody(pBody);
-                }
+            }
+            if (pMatchingMainHead != nullptr) {
+                pMatchingMainHead->appendTrainBody(pBody);
             }
         }
     }
@@ -1654,21 +2369,10 @@ void MissionManager::createPeds(const LevelData::LevelDataAll &level_data, DataI
 
             if (p->type() == PedInstance::kPedTypeAgent && !p->isOurAgent()) {
                 p->setHunter(isHunter);
-                uint16_t modBits = rawMods & 0x1FFE; // bits 1..12
-                if (rawMods & 0x8000) {
-                    p->setCyberwareOverridden(true);
-                    p->applyCyberwareTier(PedInstance::tierFromModsBitmask(modBits));
-                } else if (modBits == 0) {
-                    p->setCyberwareOverridden(false);
+                if (pMission->isHeaderControlledEnemyAgent(p)) {
                     p->applyCyberwareTier(pMission->techLevel());
                 } else {
-                    if (modBits == PedInstance::modsBitmaskFromTier(pMission->techLevel())) {
-                        p->setCyberwareOverridden(false);
-                        p->applyCyberwareTier(pMission->techLevel());
-                    } else {
-                        p->setCyberwareOverridden(true);
-                        p->applyCyberwareTier(PedInstance::tierFromModsBitmask(modBits));
-                    }
+                    (void)rawMods; // Non-header agents keep mods_info & 0x1FFE applied by initEnemyAgent()
                 }
 
                 // AI Tactics FSM initialization
@@ -1727,9 +2431,6 @@ void MissionManager::createPeds(const LevelData::LevelDataAll &level_data, DataI
                 if (i < Squad::kMaxSlot) {
                     pMission->getSquad()->setMember(i, p);
                 }
-            } else {
-                // Set scenarios for non player ped
-                createScriptedActionsForPed(pMission, di, level_data, p);
             }
         }
     }
@@ -1772,6 +2473,28 @@ void MissionManager::createScriptedActionsForPed(Mission *pMission, DataIndex &d
                     isInVehicle = true;
                 }
             }
+        } else if (sc.type == LevelData::kScenarioTypeUseObject || sc.type == 3) {
+            uint16_t objOff = rs_utl::READ_LE_UINT16(sc.offset_object);
+            step.param = objOff;
+            if (objOff >= 0x9562 && objOff < 0xDD62 && ((objOff - 0x9562) % 36) == 0) {
+                uint16_t wIdx = (objOff - 0x9562) / 36;
+                if (wIdx < 512 && di.weapons[wIdx] != nullptr) {
+                    for (size_t gi = 0; gi < pMission->numWeaponsOnGround(); ++gi) {
+                        if (pMission->weaponOnGround(gi) == di.weapons[wIdx]) {
+                            step.targetEntityId = static_cast<int>(gi);
+                            break;
+                        }
+                    }
+                }
+            }
+        } else if (sc.type == LevelData::kScenarioTypeFollowPed || sc.type == 4) {
+            uint16_t objOff = rs_utl::READ_LE_UINT16(sc.offset_object);
+            if (objOff >= 2 && objOff < 0x5C02 && ((objOff - 2) % 92) == 0) {
+                uint16_t pSlot = (objOff - 2) / 92;
+                if (pSlot < 256 && di.pindx[pSlot] != 0xFFFF && di.pindx[pSlot] < pMission->numPeds()) {
+                    step.targetEntityId = di.pindx[pSlot];
+                }
+            }
         } else if (sc.type == LevelData::kScenarioTypeLeaveVehicle || sc.type == 6) {
             isInVehicle = false;
         } else if (sc.type == LevelData::kScenarioTypeWait || sc.type == 5) {
@@ -1779,6 +2502,15 @@ void MissionManager::createScriptedActionsForPed(Mission *pMission, DataIndex &d
             step.param = ticks * 100;
         } else if (sc.type == LevelData::kScenarioTypeTrainWait || sc.type == 10) {
             step.param = 10000;
+        } else if (sc.type == LevelData::kScenarioTypeHold || sc.type == 11) {
+            step.param = 400;
+        } else if (sc.type == LevelData::kScenarioTypeExplosion || sc.type == 12) {
+            step.param = rs_utl::READ_LE_UINT16(sc.offset_object);
+            if (sc.tilex != 0 || sc.tiley != 0) {
+                TilePoint locT(sc.tilex >> 1, sc.tiley >> 1, sc.tilez,
+                    (sc.tilex & 0x01) << 7, (sc.tiley & 0x01) << 7);
+                step.targetPos = locT;
+            }
         } else if (sc.type == LevelData::kScenarioTypeTrigger || sc.type == 8) {
             TilePoint locT(sc.tilex >> 1, sc.tiley >> 1, sc.tilez,
                 (sc.tilex & 0x01) << 7, (sc.tiley & 0x01) << 7);
@@ -1792,14 +2524,6 @@ void MissionManager::createScriptedActionsForPed(Mission *pMission, DataIndex &d
         }
 
         pPed->addScriptStep(step);
-
-        if (isInVehicle && offset_nxt == 0) {
-            if (step.type != LevelData::kScenarioTypeReset) {
-                ScriptStep loopStep;
-                loopStep.type = LevelData::kScenarioTypeReset;
-                pPed->addScriptStep(loopStep);
-            }
-        }
     } // end while
 
     buildScriptedActionsForPed(pMission, pPed);
@@ -1810,9 +2534,19 @@ void MissionManager::buildScriptedActionsForPed(Mission *pMission, PedInstance *
 
     pPed->destroyAllActions(true);
 
+    // Header-controlled Enemy Agents have People.status wiped to 0x00 (Idle) on load in
+    // SYNDICAT/MAIN.EXE (0x2251D) / DATADISK/MAIN.EXE (0x22D89) and never run Scenarios[]
+    // routes; keep scriptSteps() in memory so untouched missions (e.g. Mission 15) export identically.
+    if (pPed->type() == PedInstance::kPedTypeAgent && !pPed->isOurAgent() &&
+        pMission->isHeaderControlledEnemyAgent(pPed)) {
+        return;
+    }
+
     if (pPed->scriptSteps().empty()) {
         if (!pPed->isDead() && (pPed->initialLevelState() & LevelData::kPeopleStateWalking)) {
-            pPed->addToDefaultActions(new WalkToDirectionAction());
+            auto *pWander = new WalkToDirectionAction();
+            pWander->setWanderDrift(true);
+            pPed->addToDefaultActions(pWander);
             pPed->addMovementAction(pPed->defaultAction(), false);
         }
         return;
@@ -1886,6 +2620,18 @@ void MissionManager::buildScriptedActionsForPed(Mission *pMission, PedInstance *
                     }
                 }
             }
+        } else if (step.type == LevelData::kScenarioTypeUseObject || step.type == 3) {
+            if (step.targetEntityId >= 0 && static_cast<size_t>(step.targetEntityId) < pMission->numWeaponsOnGround()) {
+                if (WeaponInstance *pWep = pMission->weaponOnGround(static_cast<size_t>(step.targetEntityId))) {
+                    pPed->addToDefaultActions(pPed->createActionPickup(pWep));
+                }
+            } else {
+                pPed->addToDefaultActions(new WaitAction(WaitAction::kWaitTime, 400));
+            }
+        } else if (step.type == LevelData::kScenarioTypeFollowPed || step.type == 4) {
+            if (step.targetEntityId >= 0 && static_cast<size_t>(step.targetEntityId) < pMission->numPeds()) {
+                pPed->addToDefaultActions(new WaitForPedRendezvousAction(pMission->ped(static_cast<size_t>(step.targetEntityId))));
+            }
         } else if (step.type == LevelData::kScenarioTypeLeaveVehicle || step.type == 6) {
             pPed->addToDefaultActions(new LeaveVehicleAction());
             isInVehicle = false;
@@ -1896,16 +2642,36 @@ void MissionManager::buildScriptedActionsForPed(Mission *pMission, PedInstance *
         } else if (step.type == LevelData::kScenarioTypeTrainWait || step.type == 10) {
             uint32_t ms = step.param > 0 ? step.param : 10000;
             pPed->addToDefaultActions(new WaitAction(WaitAction::kWaitTime, ms));
+        } else if (step.type == LevelData::kScenarioTypeHold || step.type == 11) {
+            uint32_t ms = step.param > 0 ? step.param : 400;
+            pPed->addToDefaultActions(new WaitAction(WaitAction::kWaitTime, ms));
+        } else if (step.type == LevelData::kScenarioTypeExplosion || step.type == 12) {
+            pPed->addToDefaultActions(new TriggerExplosionAction(step.targetPos));
         } else if (step.type == LevelData::kScenarioTypeEscape || step.type == 7) {
             pPed->addToDefaultActions(new EscapeAction());
         } else if (step.type == LevelData::kScenarioTypeReset || step.type == 9) {
+            if (isInVehicle) {
+                pPed->addToDefaultActions(new ResetScriptedAction(Action::kActionDefault));
+            } else {
+                pPed->addToDefaultActions(new ReleaseToWanderAction());
+            }
+        }
+    }
+
+    // Original MAIN.EXE loops any scenario chain whose last entry ends with next == 0
+    // (unless terminated by Type 9 Release to Wander or Type 7 Escape).
+    if (!steps.empty()) {
+        uint8_t lastType = steps.back().type;
+        if (lastType != LevelData::kScenarioTypeReset && lastType != 9 &&
+            lastType != LevelData::kScenarioTypeEscape && lastType != 7) {
             pPed->addToDefaultActions(new ResetScriptedAction(Action::kActionDefault));
         }
     }
 
     MovementAction *pScriptAction = pPed->defaultAction();
     if (pScriptAction && pScriptAction->next() != nullptr &&
-        pScriptAction->next()->type() != Action::kActTypeReset) {
+        pScriptAction->next()->type() != Action::kActTypeReset &&
+        pScriptAction->next()->type() != Action::kActTypeReleaseToWander) {
         TilePoint currPos = pPed->position();
         if (isInVehicle && v) {
             currPos = v->position();

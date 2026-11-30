@@ -38,6 +38,11 @@
 namespace rs_win_editor {
 
 /*!
+ * Determines the canonical empty tile ID to write when clearing or vacating cell (tx, ty, tz).
+ */
+uint8_t getEmptyTileIdForCell(rs_knl::Map *pMap, int tx, int ty, int tz);
+
+/*!
  * Abstract base class for all undoable/redoable editor commands.
  */
 class IEditorCommand {
@@ -113,7 +118,6 @@ class SpawnPedCommand : public IEditorCommand {
 public:
     SpawnPedCommand(rs_knl::Mission *pMission, rs_knl::PedInstance::PedType type,
                     const rs_knl::TilePoint &pos, uint8_t orientation, uint16_t baseAnim = 0,
-                    bool cyberwareOverridden = false, int cyberwareTier = 0,
                     uint8_t movementMode = 0x10, int factionId = -1,
                     bool isOurAgent = false, int squadSlot = -1);
     bool execute() override;
@@ -128,8 +132,6 @@ private:
     rs_knl::TilePoint pos_;
     uint8_t orientation_;
     uint16_t baseAnim_{0};
-    bool cyberwareOverridden_{false};
-    int cyberwareTier_{0};
     uint8_t movementMode_{0x10};
     int factionId_{-1};
     bool isOurAgent_{false};
@@ -338,8 +340,6 @@ public:
         std::vector<rs_knl::Weapon::WeaponType> weapons;
         rs_knl::PedInstance *pDriver{nullptr};
         int driverChoice{0};
-        bool cyberwareOverridden{false};
-        int cyberwareTier{0};
         uint8_t movementMode{0x10};
         int factionId{-1};
     };

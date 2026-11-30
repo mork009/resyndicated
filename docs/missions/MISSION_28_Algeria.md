@@ -59,46 +59,46 @@ THE FULL SQUAD SHOULD BE USED. KEEP IT TIGHT AND MAXIMISE YOUR FIREPOWER ON INDI
 
 | Ped Index | Type | Health | Spawn Tile (X, Y, Z) | Assigned Vehicle | Initial State & Weapons | Scripted Actions / AI |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Ped #8 | Enemy Agent (Faction 1: Blue) | 16 HP | (75, 18, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #9 | Enemy Agent (Faction 1: Blue) | 16 HP | (98, 21, 4) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #10 | Enemy Agent (Faction 1: Blue) | 16 HP | (84, 12, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #11 | Enemy Agent (Faction 1: Blue) | 16 HP | (84, 28, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #12 | Enemy Agent (Faction 1: Blue) | 16 HP | (89, 20, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #13 | Enemy Agent (Faction 1: Blue) | 16 HP | (75, 21, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #14 | Enemy Agent (Faction 1: Blue) | 16 HP | (59, 28, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #15 | Enemy Agent (Faction 1: Blue) | 16 HP | (69, 14, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #16 | Enemy Agent (Faction 2: Orange) | 16 HP | (8, 16, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #17 | Enemy Agent (Faction 2: Orange) | 16 HP | (8, 16, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #18 | Enemy Agent (Faction 2: Orange) | 16 HP | (15, 20, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #19 | Enemy Agent (Faction 2: Orange) | 16 HP | (7, 38, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #20 | Enemy Agent (Faction 2: Orange) | 16 HP | (25, 42, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #21 | Enemy Agent (Faction 2: Orange) | 16 HP | (15, 27, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #22 | Enemy Agent (Faction 2: Orange) | 16 HP | (21, 25, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #23 | Enemy Agent (Faction 2: Orange) | 16 HP | (21, 26, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #24 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (35, 72, 0) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #25 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (10, 53, 0) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #26 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (17, 80, 0) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #27 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (16, 74, 3) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #28 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (20, 66, 0) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #29 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (8, 76, 0) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #30 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (10, 66, 0) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #31 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (8, 76, 0) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #32 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (21, 61, 0) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #33 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (19, 80, 0) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #34 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (21, 75, 0) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #35 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (27, 79, 0) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #36 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (51, 72, 0) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #37 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (34, 73, 0) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #38 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (28, 79, 0) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #39 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (46, 77, 0) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #40 | Enemy Agent (Faction 5: Purple) | 16 HP | (71, 84, 0) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #41 | Enemy Agent (Faction 5: Purple) | 16 HP | (92, 78, 0) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #42 | Enemy Agent (Faction 5: Purple) | 16 HP | (68, 66, 0) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #43 | Enemy Agent (Faction 5: Purple) | 16 HP | (82, 72, 0) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #44 | Enemy Agent (Faction 5: Purple) | 16 HP | (89, 82, 0) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #45 | Enemy Agent (Faction 5: Purple) | 16 HP | (66, 76, 0) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #46 | Enemy Agent (Faction 5: Purple) | 16 HP | (76, 78, 0) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
-| Ped #47 | Enemy Agent (Faction 5: Purple) | 16 HP | (84, 80, 0) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #2 (Proximity Tripwire -> Player Squad) |
+| Ped #8 | Enemy Agent (Faction 1: Blue) | 16 HP | (75, 18, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #9 | Enemy Agent (Faction 1: Blue) | 16 HP | (98, 21, 4) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #10 | Enemy Agent (Faction 1: Blue) | 16 HP | (84, 12, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #11 | Enemy Agent (Faction 1: Blue) | 16 HP | (84, 28, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #12 | Enemy Agent (Faction 1: Blue) | 16 HP | (89, 20, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #13 | Enemy Agent (Faction 1: Blue) | 16 HP | (75, 21, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #14 | Enemy Agent (Faction 1: Blue) | 16 HP | (59, 28, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #15 | Enemy Agent (Faction 1: Blue) | 16 HP | (69, 14, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #16 | Enemy Agent (Faction 2: Orange) | 16 HP | (8, 16, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 2 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #17 | Enemy Agent (Faction 2: Orange) | 16 HP | (8, 16, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 2 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #18 | Enemy Agent (Faction 2: Orange) | 16 HP | (15, 20, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 2 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #19 | Enemy Agent (Faction 2: Orange) | 16 HP | (7, 38, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 2 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #20 | Enemy Agent (Faction 2: Orange) | 16 HP | (25, 42, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 2 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #21 | Enemy Agent (Faction 2: Orange) | 16 HP | (15, 27, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 2 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #22 | Enemy Agent (Faction 2: Orange) | 16 HP | (21, 25, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 2 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #23 | Enemy Agent (Faction 2: Orange) | 16 HP | (21, 26, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 2 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #24 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (35, 72, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 3 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #25 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (10, 53, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 3 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #26 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (17, 80, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 3 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #27 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (16, 74, 3) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 3 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #28 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (20, 66, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 3 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #29 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (8, 76, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 3 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #30 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (10, 66, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 3 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #31 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (8, 76, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 3 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #32 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (21, 61, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 4 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #33 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (19, 80, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 4 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #34 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (21, 75, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 4 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #35 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (27, 79, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 4 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #36 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (51, 72, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 4 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #37 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (34, 73, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 4 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #38 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (28, 79, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 4 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #39 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (46, 77, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 4 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #40 | Enemy Agent (Faction 5: Purple) | 16 HP | (71, 84, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 5 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #41 | Enemy Agent (Faction 5: Purple) | 16 HP | (92, 78, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 5 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #42 | Enemy Agent (Faction 5: Purple) | 16 HP | (68, 66, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 5 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #43 | Enemy Agent (Faction 5: Purple) | 16 HP | (82, 72, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 5 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #44 | Enemy Agent (Faction 5: Purple) | 16 HP | (89, 82, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 5 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #45 | Enemy Agent (Faction 5: Purple) | 16 HP | (66, 76, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 5 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #46 | Enemy Agent (Faction 5: Purple) | 16 HP | (76, 78, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 5 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
+| Ped #47 | Enemy Agent (Faction 5: Purple) | 16 HP | (84, 80, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 5 AI Tactics: Tactic #2 (Wait / Proximity Trigger — Timed=50) |
 | Ped #48 | Police Officer | 8 HP | (64, 65, 1) | None | Walking (Equipped: Uzi (#0)) | None (Wandering) |
 | Ped #49 | Police Officer | 8 HP | (67, 46, 0) | None | Walking (Equipped: Uzi (#1)) | None (Wandering) |
 | Ped #51 | Police Officer | 8 HP | (74, 59, 1) | None | Walking (Equipped: Uzi (#3)) | None (Wandering) |
@@ -142,65 +142,78 @@ THE FULL SQUAD SHOULD BE USED. KEEP IT TIGHT AND MAXIMISE YOUR FIREPOWER ON INDI
 | Ped #94 | Police Officer | 8 HP | (111, 8, 0) | None | Walking (Equipped: Uzi (#46)) | None (Wandering) |
 | Ped #95 | Police Officer | 8 HP | (109, 12, 1) | None | Walking (Equipped: Uzi (#47)) | None (Wandering) |
 
-* **Note on Enemy Agent Loadouts & Behavior**: NPC weapon assignments are loaded statically from mission level data and are not scaled or randomized by player research progress. Enemy agents without a pre-assigned weapon in level data automatically receive a default loaded Pistol at mission start. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
+* **Note on Enemy Agent Loadouts & Behavior**: Enemy syndicate agents in header-controlled squads (`1 .. num_squads - 1`, up to `peds_per_squad` per squad) receive their primary weapon, cyberware tier, and optional Time Bomb or Persuadertron from **Global Faction Properties** (Section 5.1). Agents outside those slots retain their static level-data inventory with no automatic Pistol fallback. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
 
 ---
 
-## 5. Enemy Faction AI Tactics
+## 5. Enemy Faction Properties
 
-**AI Header Config**: `num_squads = 6`, `peds_per_squad = 8`, `max_rush_factions = 0`
+### 5.1 Global Faction Properties
 
-### 5.1 Active Faction Deployments & Effective Resolution
+| Property | Value | Raw Field |
+| :--- | :--- | :--- |
+| **Active Corporate Squads** | 6 total (Player + 5 rival squad(s)) | `num_squads = 6` |
+| **Agents per Squad** | 8 | `peds_per_squad = 8` |
+| **Enemy Cyberware** | Tier 1: Basic Cybernetics (V1) | `cyber_tier = 1` |
+| **Enemy Weapon** | Research-Scaled (Pistol < Long Range < Shotgun < Uzi < Minigun) | `wpn = 0` |
+| **Equip Time Bomb** | No | `has_time_bomb = 0` |
+| **Equip Persuadertron** | No | `has_persuadertron = 0` |
+| **AI Eval Cadence** | 6 ticks (~0.58s/step) | `ai_tick_interval = 6` |
+| **Enemy Targets** | Player (`0x02`) | `enemy_target_mask = 0x02` |
+| **Default Fallback (`Tactic #0`)** | Eliminate Faction (Target: Player Squad) | `mode = 3, faction_id = 255, param1 = 0` |
 
-#### Faction 1 (Blue Syndicate) (8 agents: Peds #8–#15)
+### 5.2 Faction-Specific Properties (Execution Chains)
 
-* **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #2 *(Wildcard (Generic Pool - Sequential Claim))*
-* **Execution Chain**:
-  1. **Tactic #2** [Wildcard / Proximity Tripwire]: Watch Player Squad within 12 tiles (each sentry) OR 50 stages (~67.5s timer)
-  2. **Tactic #1** [Wildcard / Objective Sweep]: Target: Player Squad
-
-#### Faction 2 (Orange Syndicate) (8 agents: Peds #16–#23)
-
-* **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #2 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
-* **Execution Chain**:
-  1. **Tactic #2** [Wildcard / Proximity Tripwire]: Watch Player Squad within 12 tiles (each sentry) OR 50 stages (~67.5s timer)
-  2. **Tactic #1** [Wildcard / Objective Sweep]: Target: Player Squad
-
-#### Faction 3 (Yellow Syndicate A) (8 agents: Peds #24–#31)
+#### Faction 1 (Blue Syndicate) (8 agent(s): Peds #8–#15)
 
 * **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #2 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
-* **Execution Chain**:
-  1. **Tactic #2** [Wildcard / Proximity Tripwire]: Watch Player Squad within 12 tiles (each sentry) OR 50 stages (~67.5s timer)
-  2. **Tactic #1** [Wildcard / Objective Sweep]: Target: Player Squad
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #2 *(Wildcard (Generic Pool - Sequential Claim))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Sequential Claim)`: **Tactic #2 — Wait / Proximity Trigger**: Timed + Proximity — Timer = 50 (~28.8s at Eval Cadence 6) or all living player agents within 15 tiles)
 
-#### Faction 4 (Yellow Syndicate B) (8 agents: Peds #32–#39)
-
-* **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #2 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
-* **Execution Chain**:
-  1. **Tactic #2** [Wildcard / Proximity Tripwire]: Watch Player Squad within 12 tiles (each sentry) OR 50 stages (~67.5s timer)
-  2. **Tactic #1** [Wildcard / Objective Sweep]: Target: Player Squad
-
-#### Faction 5 (Purple Syndicate) (8 agents: Peds #40–#47)
+#### Faction 2 (Orange Syndicate) (8 agent(s): Peds #16–#23)
 
 * **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #2 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
-* **Execution Chain**:
-  1. **Tactic #2** [Wildcard / Proximity Tripwire]: Watch Player Squad within 12 tiles (each sentry) OR 50 stages (~67.5s timer)
-  2. **Tactic #1** [Wildcard / Objective Sweep]: Target: Player Squad
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #2 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Wrap-Around Reuse)`: **Tactic #2 — Wait / Proximity Trigger**: Timed + Proximity — Timer = 50 (~28.8s at Eval Cadence 6) or all living player agents within 15 tiles)
 
-### 5.2 Mission AI Tactics Pool
+#### Faction 3 (Yellow Syndicate A) (8 agent(s): Peds #24–#31)
 
-| Tactic # | Chain Role | Faction Owner | Mode | Target / Trigger Details | Next Tactic | Flags |
+* **Idle Movement State**: 8 Stationary Sentry
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #2 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Wrap-Around Reuse)`: **Tactic #2 — Wait / Proximity Trigger**: Timed + Proximity — Timer = 50 (~28.8s at Eval Cadence 6) or all living player agents within 15 tiles)
+
+#### Faction 4 (Yellow Syndicate B) (8 agent(s): Peds #32–#39)
+
+* **Idle Movement State**: 8 Stationary Sentry
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #2 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Wrap-Around Reuse)`: **Tactic #2 — Wait / Proximity Trigger**: Timed + Proximity — Timer = 50 (~28.8s at Eval Cadence 6) or all living player agents within 15 tiles)
+
+#### Faction 5 (Purple Syndicate) (8 agent(s): Peds #40–#47)
+
+* **Idle Movement State**: 8 Stationary Sentry
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #2 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Wrap-Around Reuse)`: **Tactic #2 — Wait / Proximity Trigger**: Timed + Proximity — Timer = 50 (~28.8s at Eval Cadence 6) or all living player agents within 15 tiles)
+
+#### Wildcard (Global / All Hostile Factions) (Shared Pool)
+
+* **Chain 1** (starts at Tactic `#2`):
+  1. **[Tactic #2] Wait / Proximity Trigger** — Timed + Proximity — Timer = 50 (~28.8s at Eval Cadence 6) or all living player agents within 15 tiles
+  2. **[Tactic #1] Eliminate Faction** — Target: Player Squad → *Falls back to Tactic #0 (Eliminate Faction (Target: Player Squad))*
+
+### 5.3 Raw AI Tactics Pool (Slots 0–127)
+
+| Slot | Chain Role | Faction Owner | Tactic Type | Parameters & Target Details | Next | Flags |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
-| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Objective Sweep | Target: Player Squad | Terminal | Active |
-| #1 | Child (after Tactic #2) | Wildcard (Global) | Objective Sweep | Target: Player Squad | End | Active |
-| #2 | Root (Active at Start) | Wildcard (Global) | Proximity Tripwire | Watch Player Squad within 12 tiles (each sentry) OR 50 stages (~67.5s timer) | Tactic #1 | Active |
+| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Terminal | Active |
+| #1 | Child (after #2) | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Tactic #0 (Fallback) | Active |
+| #2 | Chain Root | Wildcard (Global) | Wait / Proximity Trigger | Timed + Proximity — Timer = 50 (~28.8s at Eval Cadence 6) or all living player agents within 15 tiles | Tactic #1 | Active |
 
-* **Wildcard Resolution Note**: Unclaimed faction-specific roots (`1..7`) are assigned first; any remaining active hostile faction sequentially claims unclaimed Wildcard (`255`) roots in slot order `1..127` (Pass 1), wrapping around to reuse earlier Wildcard roots (Pass 2) before ever falling back to `Tactic #0`.
+* **Resolution Note**: Squads `1..7` sequentially claim unclaimed explicit (`1..7`) then Wildcard (`255`) chain roots in slots `1..127` (skipping self-targeted Eliminate Faction roots), advance through incomplete root chains while grouped, and fall back to `Tactic #0` when no slot `1..127` chain applies or a chain completes.
 
 ---
 

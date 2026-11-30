@@ -32,6 +32,7 @@
 #include "rs-engine/sound/soundmanager.h"
 #include "rs-engine/events/event.h"
 #include "rs-kernel/model/weapon.h"
+#include "rs-kernel/model/shot.h"
 #include "rs-kernel/model/ped.h"
 #include "rs-kernel/model/vehicle.h"
 #include "rs-kernel/model/train.h"
@@ -39,6 +40,7 @@
 #include "rs-kernel/model/mission.h"
 #include "rs-kernel/mgr/missionmanager.h"
 #include "rs-kernel/ia/behaviour.h"
+#include <cmath>
 
 namespace rs_knl {
 //*************************************
@@ -380,6 +382,13 @@ void WalkToDirectionAction::doStart([[maybe_unused]] Mission *pMission, PedInsta
     pPed->setSpeedToMax();
     distWalked_ = 0;
     blockedElapsed_ = 0;
+    wanderDriftAccumMs_ = 0;
+    if (wanderRngState_ == 0 && pPed) {
+        wanderRngState_ = (static_cast<uint32_t>(pPed->id()) * 2654435761u) ^ 0x9E3779B9u;
+        if (wanderRngState_ == 0) {
+            wanderRngState_ = 0x12345678u;
+        }
+    }
 }
 
 /*!
@@ -432,6 +441,16 @@ bool WalkToDirectionAction::doExecute(uint32_t elapsed, Mission *pMission, PedIn
         }
         endAction = (distWalked_ >= maxDistanceToWalk_) || (blockedElapsed_ >= kMaxBlockedTime);
     } else {
+        // Apply slight random heading drift in free-roam wandering (State 0x1D: 0x30A7D..0x30A94)
+        if (wanderDrift_ && moveDirdesc_.dir_modifier == 0) {
+            wanderDriftAccumMs_ += elapsed;
+            while (wanderDriftAccumMs_ >= 50) {
+                wanderDriftAccumMs_ -= 50;
+                wanderRngState_ = wanderRngState_ * 1664525u + 1013904223u;
+                int delta = static_cast<int>((wanderRngState_ >> 16) % 3u) - 1;
+                pPed->setDirection((pPed->direction() + delta) & 0xFF);
+            }
+        }
         // just keep moving
         int spd = (pPed->speed() > 0) ? pPed->speed() : pPed->maxSpeed();
         pPed->moveToDir(pMission,
@@ -463,67 +482,48 @@ TriggerAction::TriggerAction(int32_t range, const WorldPoint &loc) :
 }
 
 /*!
- * Check that at least one agent enters the zone.
+ * Check that at least one syndicate agent enters the 5x6 tile trigger box
+ * (matching SYNDICAT/MAIN.EXE 0x31508..0x3158F) or a custom editor radius.
+ * Simply advances the scenario script on trigger without forcing combat.
  * \param elapsed Time elapsed since last frame
  * \param pMission Mission data
  * \param pPed The ped executing the action.
  */
 bool TriggerAction::doExecute([[maybe_unused]] uint32_t elapsed, Mission *pMission, PedInstance *pPed) {
-    if (!pMission || !pPed || !pMission->getSquad()) return false;
+    if (!pMission || !pPed) return false;
 
-    // Check weapon range or ambush awareness range (at least 15 tiles = 3840 units)
-    double maxDist = 3840.0;
-    WeaponInstance *pW = pPed->selectedWeapon();
-    if (!pW) {
-        pW = pPed->getBestRankedWeaponWithAmmo();
-    }
-    if (pW && pW->range() > 0) {
-        maxDist = std::max(maxDist, static_cast<double>(pW->range()) * 0.9);
-    }
+    const int boxX = centerLoc_.x / 256;
+    const int boxY = centerLoc_.y / 256;
+    const int boxZ = centerLoc_.z / 128;
+    const bool useCustomRadius = (range_ > 0 && range_ != 6 * 256);
 
-    for (auto it = pMission->getSquad()->alive_begin(); it != pMission->getSquad()->alive_end(); ++it) {
-        rs_knl::PedInstance *pAgent = *it;
-        if (!pAgent || !pAgent->isAlive() || pAgent->isDead()) continue;
+    auto isAgentInTriggerBox = [&](PedInstance *pAgent) -> bool {
+        if (!pAgent || pAgent->type() != PedInstance::kPedTypeAgent ||
+            !pAgent->isAlive() || pAgent->isDead()) {
+            return false;
+        }
+        if (pAgent->tileX() >= boxX && pAgent->tileX() <= boxX + 4 &&
+            pAgent->tileY() >= boxY && pAgent->tileY() <= boxY + 5 &&
+            pAgent->tileZ() == boxZ) {
+            return true;
+        }
+        if (useCustomRadius && pAgent->isCloseTo(centerLoc_, range_)) {
+            return true;
+        }
+        return false;
+    };
 
-        WorldPoint pedW(pPed->position());
-        WorldPoint agentW(pAgent->position());
-        double dx = (double)(pedW.x - agentW.x);
-        double dy = (double)(pedW.y - agentW.y);
-        double dist = sqrt(dx * dx + dy * dy);
-
-        bool triggered = false;
-        if (dist <= maxDist) {
-            double pathLen = 0.0;
-            if (pMission->getPathLengthBetween(pPed, pAgent, maxDist, &pathLen) == 0) {
-                triggered = true;
+    if (pMission->getSquad()) {
+        for (auto it = pMission->getSquad()->alive_begin(); it != pMission->getSquad()->alive_end(); ++it) {
+            if (isAgentInTriggerBox(*it)) {
+                setSucceeded();
+                return true;
             }
         }
-        if (!triggered && range_ > 0 && pAgent->isCloseTo(centerLoc_, range_)) {
-            triggered = true;
-        }
-
-        if (triggered) {
+    }
+    for (size_t i = 0; i < pMission->numPeds(); ++i) {
+        if (isAgentInTriggerBox(pMission->ped(i))) {
             setSucceeded();
-            if (pPed->type() != PedInstance::kPedTypeCivilian) {
-                if (pPed->type() != PedInstance::kPedTypeAgent) {
-                    pPed->selectShootingWeaponWithAmmo();
-                }
-                if (pPed->type() == PedInstance::kPedTypeAgent) {
-                    pPed->setIPAAmount(IPAStim::Adrenaline, 100);
-                }
-                pPed->behaviour().engageHostileTarget(pAgent);
-                if (!pPed->behaviour().hasHostileEngaged()) {
-                    if (pPed->type() != PedInstance::kPedTypeAgent) {
-                        WaitBeforeShootingAction *pWarnAction = new WaitBeforeShootingAction(pAgent);
-                        pPed->addToAltActions(pWarnAction);
-                    }
-                    FollowToShootAction* pFollowAction = new FollowToShootAction(pAgent);
-                    pPed->addToAltActions(pFollowAction);
-                    pPed->addToAltActions(new FireWeaponAction(pAgent));
-                    pPed->addToAltActions(new ResetScriptedAction(Action::kActionAlt));
-                    pPed->setCurrentActionWithSource(Action::kActionAlt);
-                }
-            }
             return true;
         }
     }
@@ -776,6 +776,15 @@ void FollowToShootAction::doStart(Mission *pMission, PedInstance *pPed) {
             pPed->selectShootingWeaponWithAmmo();
         }
         setSucceeded();
+    } else if (pPed->type() == PedInstance::kPedTypeGuard ||
+               pPed->type() == PedInstance::kPedTypePolice) {
+        // Guards and Police use direct-bearing pursuit with obstacle bouncing (0x311ED..0x31237)
+        // instead of full A* routing around buildings, fences, and compound walls.
+        moveDirdesc_.clear();
+        moveDirdesc_.bounce = true;
+        moveDirdesc_.safe_walk = true;
+        pPed->clearDestination();
+        pPed->setSpeedToMax();
     } else {
         // Else, start moving towards the target
         if (pMission && !pPed->initMovementToDestination(pMission, pTarget_->position())) {
@@ -817,6 +826,22 @@ bool FollowToShootAction::doExecute(uint32_t elapsed, Mission *pMission, PedInst
             // We reached the target so stop moving
             setSucceeded();
             pPed->clearDestination();
+        } else if (pPed->type() == PedInstance::kPedTypeGuard ||
+                   pPed->type() == PedInstance::kPedTypePolice) {
+            // Guards and Police steer directly toward the target's bearing when >= 3 tiles (768 units)
+            // away or closing in with LOS, bouncing off fences and building walls (0x311E6).
+            if (!pPed->isCloseTo(pTarget_, 768) || hasLineOfSight) {
+                int spd = (pPed->speed() > 0) ? pPed->speed() : pPed->maxSpeed();
+                if (spd <= 0) {
+                    pPed->setSpeedToMax();
+                    spd = pPed->maxSpeed();
+                }
+                pPed->moveToDir(pMission, elapsed, moveDirdesc_, -1,
+                                targetNewPosW.x, targetNewPosW.y, nullptr, false, spd);
+                updated = true;
+            } else {
+                pPed->clearDestination();
+            }
         } else {
             // If target has moved significantly since last time, or if path was finished but LOS is still blocked, update path
             if (!pTarget_->isCloseTo(targetLastPosW_, 256) || (pPed->destPath().empty() && !hasLineOfSight)) {
@@ -1069,6 +1094,51 @@ bool WaitAction::doExecute(uint32_t elapsed, [[maybe_unused]] Mission *pMission,
     return false;
 }
 
+WaitForPedRendezvousAction::WaitForPedRendezvousAction(PedInstance *pTarget)
+    : MovementAction(kActTypeWait, false, true),
+      pTarget_(pTarget),
+      postArrivalTimer_(1000) {}
+
+void WaitForPedRendezvousAction::doStart([[maybe_unused]] Mission *pMission, PedInstance *pPed) {
+    arrived_ = false;
+    postArrivalTimer_.reset();
+    if (pPed) {
+        pPed->clearDestination();
+    }
+}
+
+bool WaitForPedRendezvousAction::doExecute(uint32_t elapsed, [[maybe_unused]] Mission *pMission, PedInstance *pPed) {
+    if (!pPed || !pTarget_ || pTarget_->isDead()) {
+        setSucceeded();
+        return true;
+    }
+    if (!arrived_) {
+        if (pPed->sameTile(pTarget_->position())) {
+            arrived_ = true;
+            postArrivalTimer_.reset();
+        }
+        return false;
+    }
+    if (postArrivalTimer_.update(elapsed)) {
+        setSucceeded();
+        return true;
+    }
+    return false;
+}
+
+TriggerExplosionAction::TriggerExplosionAction(const TilePoint &targetPos)
+    : MovementAction(kActTypeUndefined, false, true),
+      targetPos_(targetPos) {}
+
+bool TriggerExplosionAction::doExecute([[maybe_unused]] uint32_t elapsed, Mission *pMission, PedInstance *pPed) {
+    if (pMission && pPed) {
+        TilePoint loc = (targetPos_.tx != 0 || targetPos_.ty != 0) ? targetPos_ : pPed->position();
+        Explosion::createExplosion(pMission, pPed, WorldPoint(loc), 512.0, 16);
+    }
+    setSucceeded();
+    return true;
+}
+
 WaitBeforeShootingAction::WaitBeforeShootingAction(PedInstance *pPed) :
 MovementAction(kActTypeWaitShoot, true), waitTimer_(2000), warned_(false) {
     pTarget_ = pPed;
@@ -1111,6 +1181,7 @@ MovementAction(kActTypeFire) {
 }
 
 void FireWeaponAction::doStart(Mission *pMission, PedInstance *pPed) {
+    setWarnBehaviour(false);
     if (!pTarget_ || pTarget_->isDead()) {
         setFailed();
     } else if (pTarget_->isEnergyShieldActivated()) {
@@ -1118,6 +1189,9 @@ void FireWeaponAction::doStart(Mission *pMission, PedInstance *pPed) {
         setFailed();
     } else {
         if (pPed->selectedWeapon() == nullptr) {
+            pPed->selectShootingWeaponWithAmmo();
+        } else if (!pPed->selectedWeapon()->canShoot()) {
+            pPed->deselectWeapon();
             pPed->selectShootingWeaponWithAmmo();
         }
         WorldPoint pedPosW(pPed->position());
@@ -1128,19 +1202,65 @@ void FireWeaponAction::doStart(Mission *pMission, PedInstance *pPed) {
         if (pMission && pMission->checkBlockedByTile(pedPosW, &targetLocW, false, range) != 1) {
             // Target is blocked by wall/tile - do not shoot into walls!
             setFailed();
-            return;
-        }
+        } else {
+            bool lineOfFireBlockedByUnmatchedPed = false;
+            if (pMission && pPed && pPed->type() == PedInstance::kPedTypeAgent && !pPed->isOurAgent()) {
+                const double segDx = static_cast<double>(targetLocW.x - pedPosW.x);
+                const double segDy = static_cast<double>(targetLocW.y - pedPosW.y);
+                const double segLenSq = segDx * segDx + segDy * segDy;
+                if (segLenSq > 1.0) {
+                    const double segLen = std::sqrt(segLenSq);
+                    double closestProj = segLen;
+                    PedInstance *pBlocker = nullptr;
+                    for (size_t i = 0; i < pMission->numPeds(); ++i) {
+                        PedInstance *pOther = pMission->ped(i);
+                        if (!pOther || pOther == pPed || pOther == pTarget_ ||
+                            !pOther->isAlive() || pOther->isDead() || pOther->inVehicle() != nullptr) {
+                            continue;
+                        }
+                        WorldPoint otherW(pOther->position());
+                        otherW.z += 64;
+                        if (std::abs(otherW.z - pedPosW.z) > 96) {
+                            continue;
+                        }
+                        const double relX = static_cast<double>(otherW.x - pedPosW.x);
+                        const double relY = static_cast<double>(otherW.y - pedPosW.y);
+                        const double proj = (relX * segDx + relY * segDy) / segLen;
+                        if (proj <= 0.0 || proj >= segLen) {
+                            continue;
+                        }
+                        const double perpDist = std::abs(relX * segDy - relY * segDx) / segLen;
+                        if (perpDist <= 48.0 && proj < closestProj) {
+                            closestProj = proj;
+                            pBlocker = pOther;
+                        }
+                    }
+                    if (pBlocker &&
+                        !PlayerHostileBehaviourComponent::matchesTargetMask(pMission, pPed, pBlocker)) {
+                        lineOfFireBlockedByUnmatchedPed = true;
+                    }
+                }
+            }
 
-        shootType_ = pPed->addActionShootAt(targetLocW);
-        if (shootType_ == ShootAction::kShootActionNotAdded) {
-            // failed to shoot because weapon has no ammo
-            setFailed();
-        } else if (shootType_ == ShootAction::kShootActionAutomaticShoot) {
-            // limit the duration of an automatic shooting burst to a random time
-            uint32_t shootingTime = kMinAutomaticShootingTime +
-                    (rand() % (kMaxAutomaticShootingTime - kMinAutomaticShootingTime + 1));
-            waitForTime(shootingTime);
+            if (lineOfFireBlockedByUnmatchedPed) {
+                setFailed();
+            } else {
+                shootType_ = pPed->addActionShootAt(targetLocW);
+                if (shootType_ == ShootAction::kShootActionNotAdded) {
+                    // failed to shoot because weapon has no ammo
+                    setFailed();
+                } else if (shootType_ == ShootAction::kShootActionAutomaticShoot) {
+                    // limit the duration of an automatic shooting burst to a random time
+                    uint32_t shootingTime = kMinAutomaticShootingTime +
+                            (rand() % (kMaxAutomaticShootingTime - kMinAutomaticShootingTime + 1));
+                    waitForTime(shootingTime);
+                }
+            }
         }
+    }
+    if (hasFailed() && previous() && previous()->type() == kActTypeFollowToShoot && previous()->hasFailed()) {
+        // Target is neither reachable on foot nor shootable from current position
+        setWarnBehaviour(true);
     }
 }
 

@@ -43,6 +43,7 @@
 #include "rs-kernel/model/objectivedesc.h"
 #include "rs-utils/io/file.h"
 #include "core/editor_config.h"
+#include "core/mission_validator.h"
 
 namespace rs_win_editor {
 
@@ -2720,6 +2721,38 @@ void WinMapViewport::drawRouteOverlay(HDC hdc) {
                     waypoints.back().dwellTag = tag;
                 }
             }
+        } else if (st.type == LevelData::kScenarioTypeUseObject || st.type == 3 ||
+                   st.type == LevelData::kScenarioTypeFollowPed || st.type == 4 ||
+                   st.type == LevelData::kScenarioTypeHold || st.type == 11) {
+            std::wstring tag = (st.type == LevelData::kScenarioTypeUseObject || st.type == 3) ? L"Use Obj" :
+                               (st.type == LevelData::kScenarioTypeFollowPed || st.type == 4) ? L"Rendezvous" : L"Hold";
+            if (waypoints.empty()) {
+                spawnDwellTag = tag;
+            } else {
+                waypoints.back().dwellTag = tag;
+            }
+        } else if (st.type == LevelData::kScenarioTypeExplosion || st.type == 12) {
+            if (st.targetPos.tx != 0 || st.targetPos.ty != 0) {
+                POINT pt = entityPointToScreen(st.targetPos);
+                WaypointNode node;
+                node.stepIdx = i;
+                node.displayNum = displayCounter++;
+                node.screenPos = pt;
+                node.mapPos = st.targetPos;
+                node.type = st.type;
+                node.param = st.param;
+                node.targetEntityId = -1;
+                node.dwellTag = L"Explosion";
+                node.isVehicleBoard = false;
+                waypoints.push_back(node);
+            } else {
+                std::wstring tag = L"Explosion";
+                if (waypoints.empty()) {
+                    spawnDwellTag = tag;
+                } else {
+                    waypoints.back().dwellTag = tag;
+                }
+            }
         }
     }
 
@@ -3147,14 +3180,15 @@ void WinMapViewport::deleteSelection() {
     } else if (hasSelectedTile_) {
         if (pMission_->map()) {
             int oldTile = pMission_->map()->getTileIdAt(selectedTilePos_.tx, selectedTilePos_.ty, selectedTilePos_.tz);
-            if (oldTile > 0) {
+            uint8_t emptyTile = getEmptyTileIdForCell(pMission_->map(), selectedTilePos_.tx, selectedTilePos_.ty, selectedTilePos_.tz);
+            if (oldTile >= 0 && oldTile != emptyTile) {
                 if (pCommandStack_) {
                     pCommandStack_->executeCommand(std::make_unique<PaintTileCommand>(
                         pMission_->map(), selectedTilePos_.tx, selectedTilePos_.ty, selectedTilePos_.tz,
-                        static_cast<uint8_t>(oldTile), static_cast<uint8_t>(0)));
+                        static_cast<uint8_t>(oldTile), emptyTile));
                     if (commandExecutedCallback_) commandExecutedCallback_();
                 } else {
-                    pMission_->map()->setTileAt(selectedTilePos_.tx, selectedTilePos_.ty, selectedTilePos_.tz, 0);
+                    pMission_->map()->setTileAt(selectedTilePos_.tx, selectedTilePos_.ty, selectedTilePos_.tz, emptyTile);
                 }
                 InvalidateRect(hWnd_, nullptr, FALSE);
             }
@@ -3200,7 +3234,8 @@ void WinMapViewport::moveSelectionZ(int deltaZ) {
                     if (commandExecutedCallback_) commandExecutedCallback_();
                 } else {
                     int tid = pMission_->map()->getTileIdAt(selectedTilePos_.tx, selectedTilePos_.ty, curZ);
-                    pMission_->map()->setTileAt(selectedTilePos_.tx, selectedTilePos_.ty, curZ, 0);
+                    pMission_->map()->setTileAt(selectedTilePos_.tx, selectedTilePos_.ty, curZ,
+                                                getEmptyTileIdForCell(pMission_->map(), selectedTilePos_.tx, selectedTilePos_.ty, curZ));
                     pMission_->map()->setTileAt(selectedTilePos_.tx, selectedTilePos_.ty, newZ, tid > 0 ? static_cast<uint8_t>(tid) : 0);
                 }
                 selectedTilePos_.tz = newZ;
@@ -3323,8 +3358,12 @@ void WinMapViewport::onKeyDown(WPARAM wParam, LPARAM lParam) {
             clearSelection();
         }
     } else if (wParam == 'R') {
-        if (getActiveRoutePed()) {
-            setTool(tool_ == ViewportTool::RouteTool ? ViewportTool::SelectEntity : ViewportTool::RouteTool);
+        if (rs_knl::PedInstance *pRoutePed = getActiveRoutePed()) {
+            if (tool_ == ViewportTool::RouteTool) {
+                setTool(ViewportTool::SelectEntity);
+            } else {
+                setTool(ViewportTool::RouteTool);
+            }
         }
     }
 }
@@ -3708,6 +3747,12 @@ void WinMapViewport::onMouseDown(int x, int y, int button) {
                 UINT uEscFlags = (pPed->scriptSteps()[hitIdx].type == LevelData::kScenarioTypeEscape) ? MF_CHECKED : MF_UNCHECKED;
                 AppendMenuW(hMenu, MF_STRING | uEscFlags, 1008, L"Target Escape / Evacuate");
 
+                UINT uHoldFlags = (pPed->scriptSteps()[hitIdx].type == LevelData::kScenarioTypeHold) ? MF_CHECKED : MF_UNCHECKED;
+                AppendMenuW(hMenu, MF_STRING | uHoldFlags, 1012, L"Hold Position");
+
+                UINT uExpFlags = (pPed->scriptSteps()[hitIdx].type == LevelData::kScenarioTypeExplosion) ? MF_CHECKED : MF_UNCHECKED;
+                AppendMenuW(hMenu, MF_STRING | uExpFlags, 1013, L"Explosion Trigger (AR)");
+
                 // Vehicles submenu for Board Vehicle
                 if (pMission_ && pMission_->numVehicles() > 0) {
                     HMENU hVehMenu = CreatePopupMenu();
@@ -3745,7 +3790,8 @@ void WinMapViewport::onMouseDown(int x, int y, int button) {
                 if (cmd > 0) {
                     auto oldSteps = pPed->scriptSteps();
                     auto newSteps = oldSteps;
-                    bool isLoop = pPed->isScriptLooping();
+                    bool oldLoop = pPed->isScriptLooping();
+                    bool wasWander = pPed->isScriptReleaseToWander();
                     if (!newSteps.empty() && newSteps.back().type == LevelData::kScenarioTypeReset) {
                         newSteps.pop_back();
                     }
@@ -3782,6 +3828,15 @@ void WinMapViewport::onMouseDown(int x, int y, int button) {
                         } else if (cmd == 1008) {
                             newSteps[hitIdx].type = LevelData::kScenarioTypeEscape;
                             newSteps[hitIdx].param = 0;
+                        } else if (cmd == 1012) {
+                            newSteps[hitIdx].type = LevelData::kScenarioTypeHold;
+                            newSteps[hitIdx].targetPos = rs_knl::TilePoint(0, 0, 0);
+                            newSteps[hitIdx].param = 400;
+                            newSteps[hitIdx].targetEntityId = -1;
+                        } else if (cmd == 1013) {
+                            newSteps[hitIdx].type = LevelData::kScenarioTypeExplosion;
+                            newSteps[hitIdx].param = 0;
+                            newSteps[hitIdx].targetEntityId = -1;
                         } else if (cmd >= 1100 && cmd < 1150) {
                             int vIdx = cmd - 1100;
                             newSteps[hitIdx].type = LevelData::kScenarioTypeUseVehicle;
@@ -3794,9 +3849,10 @@ void WinMapViewport::onMouseDown(int x, int y, int button) {
                         } else if (cmd == 1011) {
                             newSteps.clear();
                         }
-                        bool newLoop = newSteps.empty() ? false : isLoop;
+                        bool endsWithEscape = !newSteps.empty() && newSteps.back().type == LevelData::kScenarioTypeEscape;
+                        bool newLoop = newSteps.empty() ? false : (endsWithEscape ? true : !wasWander);
                         if (pCommandStack_) {
-                            pCommandStack_->executeCommand(std::make_unique<ModifyPedRouteCommand>(pMission_, pPed, oldSteps, newSteps, isLoop, newLoop));
+                            pCommandStack_->executeCommand(std::make_unique<ModifyPedRouteCommand>(pMission_, pPed, oldSteps, newSteps, oldLoop, newLoop));
                         } else {
                             pPed->setScriptSteps(newSteps);
                             pPed->setScriptLooping(newLoop);
@@ -3904,7 +3960,7 @@ void WinMapViewport::onMouseDown(int x, int y, int button) {
                     if (pCommandStack_) {
                         auto cmd = std::make_unique<SpawnPedCommand>(
                             pMission_, rs_knl::PedInstance::kPedTypeAgent, spawnPos, orientationToPlace_, 1,
-                            false, 0, 0x10, 0, true, freeSlot);
+                            0x10, 0, true, freeSlot);
                         auto *cmdPtr = cmd.get();
                         pCommandStack_->executeCommand(std::move(cmd));
                         spawned = cmdPtr->getSpawnedPed();
@@ -3932,7 +3988,6 @@ void WinMapViewport::onMouseDown(int x, int y, int button) {
                 if (pCommandStack_) {
                     auto cmd = std::make_unique<SpawnPedCommand>(
                         pMission_, actorTypeToPlace_, spawnPos, orientationToPlace_, actorBaseAnimToPlace_,
-                        actorCyberwareOverriddenToPlace_, actorCyberwareTierToPlace_,
                         actorMovementModeToPlace_, actorFactionIdToPlace_);
                     auto *cmdPtr = cmd.get();
                     pCommandStack_->executeCommand(std::move(cmd));
@@ -3950,14 +4005,11 @@ void WinMapViewport::onMouseDown(int x, int y, int button) {
                             }
                         }
                         if (spawned->type() == rs_knl::PedInstance::kPedTypeAgent && !spawned->isOurAgent()) {
-                            spawned->setCyberwareOverridden(actorCyberwareOverriddenToPlace_);
-                            if (actorCyberwareOverriddenToPlace_) {
-                                spawned->applyCyberwareTier(actorCyberwareTierToPlace_);
-                            } else if (pMission_) {
-                                spawned->applyCyberwareTier(pMission_->techLevel());
-                            }
                             if (actorFactionIdToPlace_ >= 0) {
                                 spawned->setFactionId(actorFactionIdToPlace_);
+                            }
+                            if (pMission_->isHeaderControlledEnemyAgent(spawned)) {
+                                spawned->applyCyberwareTier(pMission_->techLevel());
                             }
                         }
                     }
@@ -4198,7 +4250,8 @@ void WinMapViewport::onMouseDown(int x, int y, int button) {
 
                 auto oldSteps = pPed->scriptSteps();
                 auto newSteps = oldSteps;
-                bool isLoop = pPed->isScriptLooping();
+                bool oldLoop = pPed->isScriptLooping();
+                bool wasWander = pPed->isScriptReleaseToWander();
                 if (!newSteps.empty() && newSteps.back().type == LevelData::kScenarioTypeReset) {
                     newSteps.pop_back();
                 }
@@ -4212,11 +4265,12 @@ void WinMapViewport::onMouseDown(int x, int y, int button) {
                 }
                 newSteps.push_back(newStep);
 
+                bool newLoop = (newSteps.back().type == LevelData::kScenarioTypeEscape) ? true : !wasWander;
                 if (pCommandStack_) {
-                    pCommandStack_->executeCommand(std::make_unique<ModifyPedRouteCommand>(pMission_, pPed, oldSteps, newSteps, isLoop, isLoop));
+                    pCommandStack_->executeCommand(std::make_unique<ModifyPedRouteCommand>(pMission_, pPed, oldSteps, newSteps, oldLoop, newLoop));
                 } else {
                     pPed->setScriptSteps(newSteps);
-                    pPed->setScriptLooping(isLoop);
+                    pPed->setScriptLooping(newLoop);
                     rs_knl::MissionManager::buildScriptedActionsForPed(pMission_, pPed);
                 }
                 if (commandExecutedCallback_) commandExecutedCallback_();
@@ -4371,7 +4425,8 @@ void WinMapViewport::onMouseUp(int /*x*/, int /*y*/, int /*button*/) {
                         dragTileStartPos_.tx, dragTileStartPos_.ty, dragTileStartPos_.tz);
                     if (!isCopy) {
                         pMission_->map()->setTileAt(
-                            dragTileStartPos_.tx, dragTileStartPos_.ty, dragTileStartPos_.tz, 0);
+                            dragTileStartPos_.tx, dragTileStartPos_.ty, dragTileStartPos_.tz,
+                            getEmptyTileIdForCell(pMission_->map(), dragTileStartPos_.tx, dragTileStartPos_.ty, dragTileStartPos_.tz));
                     }
                     pMission_->map()->setTileAt(
                         dragTileCurrentPos_.tx, dragTileCurrentPos_.ty, dragTileCurrentPos_.tz,

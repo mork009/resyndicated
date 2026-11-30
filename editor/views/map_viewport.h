@@ -262,7 +262,6 @@ public:
     // Placement template parameters
     void setActorPlacement(rs_knl::PedInstance::PedType type, uint8_t orientation, uint16_t baseAnim = 0,
                            int health = 0, const std::vector<int> &weapons = {},
-                           bool cyberwareOverridden = false, int cyberwareTier = 0,
                            uint8_t movementMode = 0x10, int factionId = -1,
                            bool isOurAgent = false, int squadSlot = -1) {
         actorTypeToPlace_ = type;
@@ -270,8 +269,6 @@ public:
         actorBaseAnimToPlace_ = baseAnim;
         actorHealthToPlace_ = health;
         actorWeaponsToPlace_ = weapons;
-        actorCyberwareOverriddenToPlace_ = cyberwareOverridden;
-        actorCyberwareTierToPlace_ = cyberwareTier;
         actorMovementModeToPlace_ = movementMode;
         actorFactionIdToPlace_ = factionId;
         actorIsOurAgentToPlace_ = isOurAgent;
@@ -424,8 +421,6 @@ private:
     uint16_t actorBaseAnimToPlace_ = 0;
     int actorHealthToPlace_ = 0;
     std::vector<int> actorWeaponsToPlace_;
-    bool actorCyberwareOverriddenToPlace_ = false;
-    int actorCyberwareTierToPlace_ = 0;
     uint8_t actorMovementModeToPlace_ = 0x10;
     int actorFactionIdToPlace_ = -1;
     bool actorIsOurAgentToPlace_ = false;

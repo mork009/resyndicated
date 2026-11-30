@@ -67,10 +67,10 @@ ITS A CAKEWALK REALLY. ONE AGENT WITH A PERSUADERTRON SHOULD BE DEPLOYED FOR EAC
 
 | Ped Index | Type | Health | Spawn Tile (X, Y, Z) | Assigned Vehicle | Initial State & Weapons | Scripted Actions / AI |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Ped #8 | Enemy Agent (Faction 1: Blue) | 8 HP | (95, 19, 3) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Proximity Tripwire -> Player Squad) |
-| Ped #9 | Enemy Agent (Faction 1: Blue) | 8 HP | (110, 23, 3) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Proximity Tripwire -> Player Squad) |
-| Ped #10 | Enemy Agent (Faction 1: Blue) | 8 HP | (108, 39, 3) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Proximity Tripwire -> Player Squad) |
-| Ped #11 | Enemy Agent (Faction 1: Blue) | 8 HP | (118, 64, 3) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Proximity Tripwire -> Player Squad) |
+| Ped #8 | Enemy Agent (Faction 1: Blue) | 8 HP | (95, 19, 3) | None | Stationary Sentry (Header Loadout: Shotgun) | Faction 1 AI Tactics: Tactic #1 (Wait / Proximity Trigger — Timed=50) |
+| Ped #9 | Enemy Agent (Faction 1: Blue) | 8 HP | (110, 23, 3) | None | Stationary Sentry (Header Loadout: Shotgun) | Faction 1 AI Tactics: Tactic #1 (Wait / Proximity Trigger — Timed=50) |
+| Ped #10 | Enemy Agent (Faction 1: Blue) | 8 HP | (108, 39, 3) | None | Stationary Sentry (Header Loadout: Shotgun) | Faction 1 AI Tactics: Tactic #1 (Wait / Proximity Trigger — Timed=50) |
+| Ped #11 | Enemy Agent (Faction 1: Blue) | 8 HP | (118, 64, 3) | None | Stationary Sentry (Header Loadout: Shotgun) | Faction 1 AI Tactics: Tactic #1 (Wait / Proximity Trigger — Timed=50) |
 | Ped #12 | Civilian | 2 HP (Default) | (106, 40, 3) | None | Standing (Unarmed) | Walk to position (106, 40, 12) |
 | Ped #13 | Civilian | 2 HP (Default) | (94, 38, 3) | None | Standing (Unarmed) | Walk to position (94, 38, 9) |
 | Ped #14 | Police Officer | 6 HP (Default) | (91, 19, 3) | None | Walking (Equipped: Uzi (#0)) | None (Wandering) |
@@ -97,43 +97,73 @@ ITS A CAKEWALK REALLY. ONE AGENT WITH A PERSUADERTRON SHOULD BE DEPLOYED FOR EAC
 | Ped #35 | Police Officer | 6 HP (Default) | (86, 24, 3) | None | Walking (Equipped: Uzi (#21)) | None (Wandering) |
 | Ped #36 | Police Officer | 6 HP (Default) | (93, 50, 3) | None | Walking (Equipped: Uzi (#22)) | None (Wandering) |
 
-* **Note on Enemy Agent Loadouts & Behavior**: NPC weapon assignments are loaded statically from mission level data and are not scaled or randomized by player research progress. Enemy agents without a pre-assigned weapon in level data automatically receive a default loaded Pistol at mission start. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
+* **Note on Enemy Agent Loadouts & Behavior**: Enemy syndicate agents in header-controlled squads (`1 .. num_squads - 1`, up to `peds_per_squad` per squad) receive their primary weapon, cyberware tier, and optional Time Bomb or Persuadertron from **Global Faction Properties** (Section 5.1). Agents outside those slots retain their static level-data inventory with no automatic Pistol fallback. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
 
 ---
 
-## 5. Enemy Faction AI Tactics
+## 5. Enemy Faction Properties
 
-**AI Header Config**: `num_squads = 2`, `peds_per_squad = 4`, `max_rush_factions = 4`
+### 5.1 Global Faction Properties
 
-### 5.1 Active Faction Deployments & Effective Resolution
+| Property | Value | Raw Field |
+| :--- | :--- | :--- |
+| **Active Corporate Squads** | 2 total (Player + 1 rival squad(s)) | `num_squads = 2` |
+| **Agents per Squad** | 4 | `peds_per_squad = 4` |
+| **Enemy Cyberware** | Tier 0: Unaugmented (No Cyberware) | `cyber_tier = 0` |
+| **Enemy Weapon** | Shotgun | `wpn = 4` |
+| **Equip Time Bomb** | No | `has_time_bomb = 0` |
+| **Equip Persuadertron** | No | `has_persuadertron = 0` |
+| **AI Eval Cadence** | 15 ticks (~1.44s/step) | `ai_tick_interval = 15` |
+| **Enemy Targets** | Player, Police, Criminals (`0x43`) | `enemy_target_mask = 0x43` |
+| **Default Fallback (`Tactic #0`)** | Eliminate Faction (Target: Player Squad) | `mode = 3, faction_id = 255, param1 = 0` |
 
-#### Faction 1 (Blue Syndicate) (4 agents: Peds #8–#11)
+### 5.2 Faction-Specific Properties (Execution Chains)
+
+#### Faction 1 (Blue Syndicate) (4 agent(s): Peds #8–#11)
 
 * **Idle Movement State**: 4 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #1 *(Wildcard (Generic Pool - Sequential Claim))*
-* **Execution Chain**:
-  1. **Tactic #1** [Wildcard / Proximity Tripwire]: Watch Player Squad within 12 tiles (each sentry) OR 50 stages (~67.5s timer)
-  2. **Tactic #2** [Wildcard / Weapon Ambush]: Ambush hold range: equipped weapon range (advances on engagement)
-  3. **Tactic #0** [Wildcard / Objective Sweep]: Target: Player Squad
+* **Loadout Scope**: Header-Controlled Squad (first 4 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #1 *(Wildcard (Generic Pool - Sequential Claim))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Sequential Claim)`: **Tactic #1 — Wait / Proximity Trigger**: Timed + Proximity — Timer = 50 (~72.0s at Eval Cadence 15) or all living player agents within 15 tiles)
 
-### 5.2 Mission AI Tactics Pool
+#### Wildcard (Global / All Hostile Factions) (Shared Pool)
 
-| Tactic # | Chain Role | Faction Owner | Mode | Target / Trigger Details | Next Tactic | Flags |
+* **Chain 1** (starts at Tactic `#1`):
+  1. **[Tactic #1] Wait / Proximity Trigger** — Timed + Proximity — Timer = 50 (~72.0s at Eval Cadence 15) or all living player agents within 15 tiles
+  2. **[Tactic #2] Split / Regroup Squad** — Split squad (agents claim separate root chains) → *Falls back to Tactic #0 (Eliminate Faction (Target: Player Squad))*
+* **Chain 2** (starts at Tactic `#3`):
+  1. **[Tactic #3] Eliminate Faction** — Target: Player Squad → *Falls back to Tactic #0 (Eliminate Faction (Target: Player Squad))*
+* **Chain 3** (starts at Tactic `#4`):
+  1. **[Tactic #4] Wait / Proximity Trigger** — Timed + Proximity — Timer = 50 (~72.0s at Eval Cadence 15) or all living player agents within 15 tiles
+  2. **[Tactic #5] Assassinate Target** — Target: Ped #13 (Civilian) at Tile (94, 38, 3)
+  3. **[Tactic #6] Eliminate Faction** — Target: Player Squad → *Falls back to Tactic #0 (Eliminate Faction (Target: Player Squad))*
+* **Chain 4** (starts at Tactic `#7`):
+  1. **[Tactic #7] Wait / Proximity Trigger** — Timed + Proximity — Timer = 50 (~72.0s at Eval Cadence 15) or all living player agents within 15 tiles
+  2. **[Tactic #8] Assassinate Target** — Target: Ped #12 (Civilian) at Tile (106, 40, 3)
+  3. **[Tactic #9] Eliminate Faction** — Target: Player Squad
+* **Chain 5** (starts at Tactic `#11`):
+  1. **[Tactic #11] Eliminate Faction** — Target: Player Squad → *Falls back to Tactic #0 (Eliminate Faction (Target: Player Squad))*
+* **Chain 6** (starts at Tactic `#12`):
+  1. **[Tactic #12] Eliminate Faction** — Target: Player Squad → *Falls back to Tactic #0 (Eliminate Faction (Target: Player Squad))*
+
+### 5.3 Raw AI Tactics Pool (Slots 0–127)
+
+| Slot | Chain Role | Faction Owner | Tactic Type | Parameters & Target Details | Next | Flags |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
-| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Objective Sweep | Target: Player Squad | Terminal | Active |
-| #1 | Root (Active at Start) | Wildcard (Global) | Proximity Tripwire | Watch Player Squad within 12 tiles (each sentry) OR 50 stages (~67.5s timer) | Tactic #2 | Active |
-| #2 | Child (after Tactic #1) | Wildcard (Global) | Weapon Ambush | Ambush hold range: equipped weapon range (advances on engagement) | Tactic #0 (Fallback) | Active |
-| #3 | Root (Active at Start) | Wildcard (Global) | Objective Sweep | Target: Player Squad | End | Active |
-| #4 | Root (Active at Start) | Wildcard (Global) | Proximity Tripwire | Watch Player Squad within 12 tiles (each sentry) OR 50 stages (~67.5s timer) | Tactic #5 | Active |
-| #5 | Child (after Tactic #4) | Wildcard (Global) | Board Vehicle | Target vehicle index: #1198 | Tactic #6 | Active |
-| #6 | Child (after Tactic #5) | Wildcard (Global) | Objective Sweep | Target: Player Squad | End | Active |
-| #7 | Root (Active at Start) | Wildcard (Global) | Proximity Tripwire | Watch Player Squad within 12 tiles (each sentry) OR 50 stages (~67.5s timer) | Tactic #8 | Active |
-| #8 | Child (after Tactic #7) | Wildcard (Global) | Board Vehicle | Target vehicle index: #1106 | Tactic #9 | Active |
-| #9 | Child (after Tactic #8) | Wildcard (Global) | Objective Sweep | Target: Player Squad | Tactic #10 | Active |
-| #11 | Root (Active at Start) | Wildcard (Global) | Objective Sweep | Target: Player Squad | End | Active |
-| #12 | Root (Active at Start) | Wildcard (Global) | Objective Sweep | Target: Player Squad | End | Active |
+| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Terminal | Active |
+| #1 | Chain Root | Wildcard (Global) | Wait / Proximity Trigger | Timed + Proximity — Timer = 50 (~72.0s at Eval Cadence 15) or all living player agents within 15 tiles | Tactic #2 | Active |
+| #2 | Child (after #1) | Wildcard (Global) | Split / Regroup Squad | Split squad (agents claim separate root chains) | Tactic #0 (Fallback) | Active |
+| #3 | Chain Root | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Tactic #0 (Fallback) | Active |
+| #4 | Chain Root | Wildcard (Global) | Wait / Proximity Trigger | Timed + Proximity — Timer = 50 (~72.0s at Eval Cadence 15) or all living player agents within 15 tiles | Tactic #5 | Active |
+| #5 | Child (after #4) | Wildcard (Global) | Assassinate Target | Target: Ped #13 (Civilian) at Tile (94, 38, 3) | Tactic #6 | Active |
+| #6 | Child (after #5) | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Tactic #0 (Fallback) | Active |
+| #7 | Chain Root | Wildcard (Global) | Wait / Proximity Trigger | Timed + Proximity — Timer = 50 (~72.0s at Eval Cadence 15) or all living player agents within 15 tiles | Tactic #8 | Active |
+| #8 | Child (after #7) | Wildcard (Global) | Assassinate Target | Target: Ped #12 (Civilian) at Tile (106, 40, 3) | Tactic #9 | Active |
+| #9 | Child (after #8) | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Tactic #10 | Active |
+| #11 | Chain Root | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Tactic #0 (Fallback) | Active |
+| #12 | Chain Root | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Tactic #0 (Fallback) | Active |
 
-* **Wildcard Resolution Note**: Unclaimed faction-specific roots (`1..7`) are assigned first; any remaining active hostile faction sequentially claims unclaimed Wildcard (`255`) roots in slot order `1..127` (Pass 1), wrapping around to reuse earlier Wildcard roots (Pass 2) before ever falling back to `Tactic #0`.
+* **Resolution Note**: Squads `1..7` sequentially claim unclaimed explicit (`1..7`) then Wildcard (`255`) chain roots in slots `1..127` (skipping self-targeted Eliminate Faction roots), advance through incomplete root chains while grouped, and fall back to `Tactic #0` when no slot `1..127` chain applies or a chain completes.
 
 ---
 

@@ -118,6 +118,10 @@ bool PedInstance::executeAction(uint32_t elapsed, Mission *pMission) {
             }
             resetActions(source);
             break;
+        } else if (currentAction_->type() == Action::kActTypeReleaseToWander) {
+            releaseScriptToWander();
+            updated = true;
+            break;
         } else if (currentAction_->type() == Action::kActTypeReplaceCurrent) {
             ReplaceCurrentAction *pReplace = static_cast<ReplaceCurrentAction *>(currentAction_);
             MovementAction *pTarget = pReplace->targetAction();
@@ -355,6 +359,18 @@ void PedInstance::resetActions(Action::ActionSource source) {
             pActionToReset = pActionToReset->next();
         }
     }
+}
+
+void PedInstance::releaseScriptToWander() {
+    int savedDir = dir_;
+    initialLevelState_ |= LevelData::kPeopleStateWalking;
+    scriptReleasedToWander_ = true;
+    destroyAllActions(true);
+    auto *pWander = new WalkToDirectionAction();
+    pWander->setWanderDrift(true);
+    addToDefaultActions(pWander);
+    setDirection(savedDir);
+    currentAction_ = defaultAction_;
 }
 
 /*!

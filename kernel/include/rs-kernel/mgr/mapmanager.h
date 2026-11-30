@@ -52,6 +52,9 @@ public:
     void setCustomDataDir(const std::string &dir) { customDataDir_ = dir; }
     const std::string& customDataDir() const { return customDataDir_; }
 
+    void setApplyPatches(bool apply) { applyPatches_ = apply; }
+    bool applyPatches() const { return applyPatches_; }
+
     //! Sets the palette for the given mission
     bool loadPalette(int paletteId);
 
@@ -66,6 +69,7 @@ protected:
     std::map<int, Map *> maps_;
     rs_eng::TileManager *pTileManager_;
     std::string customDataDir_;
+    bool applyPatches_ = true;
 };
 
 }

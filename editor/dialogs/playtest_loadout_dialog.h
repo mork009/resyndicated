@@ -57,6 +57,7 @@ struct PlaytestFactionSettings {
     std::string companyName = "EUROCORP";
     int color = 0; // 0..7
     int logo = 0;  // 0..39
+    int researchLevel = 0; // 0=None (Shotgun), 1=Mid-Level (Uzi), 2=Maximum (Minigun)
 };
 
 struct PlaytestLoadoutData {

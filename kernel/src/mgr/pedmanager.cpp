@@ -298,6 +298,7 @@ void PedManager::initEnemyAgent(PedInstance *pPed, uint16_t mods_info, int level
     addModFromMask(Mod::MOD_HEART, 7);
     addModFromMask(Mod::MOD_EYES, 9);
     addModFromMask(Mod::MOD_BRAIN, 11);
+    pPed->setCyberwareTier(PedInstance::tierFromModsBitmask(mods_info & 0x1FFE));
 
     int hp = (levelHp > 0) ? levelHp : stats.health;
     pPed->setStartHealth(hp);
@@ -417,6 +418,8 @@ void PedManager::initCriminal(PedInstance *pPed, int levelHp) {
     pPed->setSightRange(stats.sight_range);
     pPed->setTimeBeforeCheck(stats.time_before_check);
     pPed->setBaseModAcc(stats.base_accuracy);
+
+    pPed->behaviour().addComponent(new CriminalBehaviourComponent());
 }
 
 }

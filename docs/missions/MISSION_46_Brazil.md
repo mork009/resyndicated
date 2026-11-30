@@ -79,14 +79,14 @@ THE VEHICLE THAT YOU USE TO INFILTRATE THE BASE ALSO HAS TO BE DESTROYED.
 
 | Ped Index | Type | Health | Spawn Tile (X, Y, Z) | Assigned Vehicle | Initial State & Weapons | Scripted Actions / AI |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Ped #8 | Enemy Agent (Faction 1: Blue) | 16 HP | (10, 45, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #9 | Enemy Agent (Faction 1: Blue) | 16 HP | (21, 45, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #10 | Enemy Agent (Faction 1: Blue) | 16 HP | (20, 30, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #11 | Enemy Agent (Faction 1: Blue) | 16 HP | (13, 22, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #12 | Enemy Agent (Faction 1: Blue) | 16 HP | (11, 11, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #13 | Enemy Agent (Faction 1: Blue) | 16 HP | (19, 13, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #14 | Enemy Agent (Faction 1: Blue) | 16 HP | (21, 2, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #15 | Enemy Agent (Faction 1: Blue) | 16 HP | (28, 11, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
+| Ped #8 | Enemy Agent (Faction 1: Blue) | 16 HP | (10, 45, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #9 | Enemy Agent (Faction 1: Blue) | 16 HP | (21, 45, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #10 | Enemy Agent (Faction 1: Blue) | 16 HP | (20, 30, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #11 | Enemy Agent (Faction 1: Blue) | 16 HP | (13, 22, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #12 | Enemy Agent (Faction 1: Blue) | 16 HP | (11, 11, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #13 | Enemy Agent (Faction 1: Blue) | 16 HP | (19, 13, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #14 | Enemy Agent (Faction 1: Blue) | 16 HP | (21, 2, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #15 | Enemy Agent (Faction 1: Blue) | 16 HP | (28, 11, 0) | None | Stationary Sentry (Header Loadout: Research-Scaled, Cyber V1) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
 | Ped #16 | Police Officer | 6 HP (Default) | (62, 41, 5) | None | Walking (Equipped: Shotgun (#1)) | None (Wandering) |
 | Ped #17 | Police Officer | 6 HP (Default) | (26, 32, 0) | None | Walking (Equipped: Shotgun (#2)) | None (Wandering) |
 | Ped #18 | Police Officer | 6 HP (Default) | (67, 14, 0) | None | Walking (Equipped: Shotgun (#3)) | None (Wandering) |
@@ -125,50 +125,57 @@ THE VEHICLE THAT YOU USE TO INFILTRATE THE BASE ALSO HAS TO BE DESTROYED.
 | Ped #59 | Police Officer | 6 HP (Default) | (32, 73, 0) | None | Walking (Equipped: Shotgun (#44)) | None (Wandering) |
 | Ped #60 | Police Officer | 6 HP (Default) | (78, 4, 0) | None | Walking (Equipped: Shotgun (#45)) | None (Wandering) |
 | Ped #61 | Police Officer | 6 HP (Default) | (119, 14, 0) | None | Walking (Equipped: Shotgun (#46)) | None (Wandering) |
-| Ped #64 | Enemy Agent (Faction 8) | 16 HP (Default) | (54, 85, 0) | None | Wandering Patrol (Default: Pistol) | Faction 8 AI Tactics: Defensive Sentry (No active tactic) |
-| Ped #65 | Enemy Agent (Faction 8) | 16 HP (Default) | (20, 9, 0) | None | Wandering Patrol (Default: Pistol) | Faction 8 AI Tactics: Defensive Sentry (No active tactic) |
-| Ped #66 | Enemy Agent (Faction 8) | 16 HP (Default) | (72, 13, 0) | None | Wandering Patrol (Default: Pistol) | Faction 8 AI Tactics: Defensive Sentry (No active tactic) |
-| Ped #67 | Enemy Agent (Faction 8) | 16 HP (Default) | (120, 38, 0) | None | Wandering Patrol (Default: Pistol) | Faction 8 AI Tactics: Defensive Sentry (No active tactic) |
-| Ped #69 | Enemy Agent (Faction 8) | 16 HP (Default) | (27, 65, 0) | None | Wandering Patrol (Default: Pistol) | Faction 8 AI Tactics: Defensive Sentry (No active tactic) |
-| Ped #75 | Enemy Agent (Faction 9) | 16 HP (Default) | (55, 13, 0) | None | Wandering Patrol (Default: Pistol) | Faction 9 AI Tactics: Defensive Sentry (No active tactic) |
+| Ped #64 | Enemy Agent (Faction 8) | 16 HP (Default) | (54, 85, 0) | None | Wandering Patrol (Unarmed) | Faction 8 AI Tactics: Defensive Sentry (No active tactic) |
+| Ped #65 | Enemy Agent (Faction 8) | 16 HP (Default) | (20, 9, 0) | None | Wandering Patrol (Unarmed) | Faction 8 AI Tactics: Defensive Sentry (No active tactic) |
+| Ped #66 | Enemy Agent (Faction 8) | 16 HP (Default) | (72, 13, 0) | None | Wandering Patrol (Unarmed) | Faction 8 AI Tactics: Defensive Sentry (No active tactic) |
+| Ped #67 | Enemy Agent (Faction 8) | 16 HP (Default) | (120, 38, 0) | None | Wandering Patrol (Unarmed) | Faction 8 AI Tactics: Defensive Sentry (No active tactic) |
+| Ped #69 | Enemy Agent (Faction 8) | 16 HP (Default) | (27, 65, 0) | None | Wandering Patrol (Unarmed) | Faction 8 AI Tactics: Defensive Sentry (No active tactic) |
+| Ped #75 | Enemy Agent (Faction 9) | 16 HP (Default) | (55, 13, 0) | None | Wandering Patrol (Unarmed) | Faction 9 AI Tactics: Defensive Sentry (No active tactic) |
 | Ped #148 | Guard | 8 HP (Default) | (26, 26, 4) | None | Standing (Equipped: Long Range Rifle (#49)) | None (Stationary) |
 | Ped #149 | Guard | 8 HP (Default) | (26, 20, 4) | None | Standing (Equipped: Long Range Rifle (#48)) | None (Stationary) |
 
-* **Note on Enemy Agent Loadouts & Behavior**: NPC weapon assignments are loaded statically from mission level data and are not scaled or randomized by player research progress. Enemy agents without a pre-assigned weapon in level data automatically receive a default loaded Pistol at mission start. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
+* **Note on Enemy Agent Loadouts & Behavior**: Enemy syndicate agents in header-controlled squads (`1 .. num_squads - 1`, up to `peds_per_squad` per squad) receive their primary weapon, cyberware tier, and optional Time Bomb or Persuadertron from **Global Faction Properties** (Section 5.1). Agents outside those slots retain their static level-data inventory with no automatic Pistol fallback. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
 
 ---
 
-## 5. Enemy Faction AI Tactics
+## 5. Enemy Faction Properties
 
-**AI Header Config**: `num_squads = 2`, `peds_per_squad = 8`, `max_rush_factions = 0`
+### 5.1 Global Faction Properties
 
-### 5.1 Active Faction Deployments & Effective Resolution
+| Property | Value | Raw Field |
+| :--- | :--- | :--- |
+| **Active Corporate Squads** | 2 total (Player + 1 rival squad(s)) | `num_squads = 2` |
+| **Agents per Squad** | 8 | `peds_per_squad = 8` |
+| **Enemy Cyberware** | Tier 1: Basic Cybernetics (V1) | `cyber_tier = 1` |
+| **Enemy Weapon** | Research-Scaled (Pistol < Long Range < Shotgun < Uzi < Minigun) | `wpn = 0` |
+| **Equip Time Bomb** | No | `has_time_bomb = 0` |
+| **Equip Persuadertron** | No | `has_persuadertron = 0` |
+| **AI Eval Cadence** | 6 ticks (~0.58s/step) | `ai_tick_interval = 6` |
+| **Enemy Targets** | Player, Police (`0x03`) | `enemy_target_mask = 0x03` |
+| **Default Fallback (`Tactic #0`)** | Eliminate Faction (Target: Player Squad) | `mode = 3, faction_id = 255, param1 = 0` |
 
-#### Faction 1 (Blue Syndicate) (8 agents: Peds #8–#15)
+### 5.2 Faction-Specific Properties (Execution Chains)
+
+#### Faction 1 (Blue Syndicate) (8 agent(s): Peds #8–#15)
 
 * **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #1 *(Wildcard (Generic Pool - Sequential Claim))*
-* **Execution Chain**:
-  1. **Tactic #1** [Wildcard / Objective Sweep]: Target: Player Squad
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #1 *(Wildcard (Generic Pool - Sequential Claim))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Sequential Claim)`: **Tactic #1 — Eliminate Faction**: Target: Player Squad)
 
-#### Faction 8 (5 agents: Peds #64–#69)
+#### Wildcard (Global / All Hostile Factions) (Shared Pool)
 
-* **Idle Movement State**: 5 Wandering Patrol
-* **Assigned Root Tactic**: None (Remains local defensive sentry unless triggered in line of sight)
+* **Chain 1** (starts at Tactic `#1`):
+  1. **[Tactic #1] Eliminate Faction** — Target: Player Squad → *Falls back to Tactic #0 (Eliminate Faction (Target: Player Squad))*
 
-#### Faction 9 (1 agents: Ped #75)
+### 5.3 Raw AI Tactics Pool (Slots 0–127)
 
-* **Idle Movement State**: 1 Wandering Patrol
-* **Assigned Root Tactic**: None (Remains local defensive sentry unless triggered in line of sight)
-
-### 5.2 Mission AI Tactics Pool
-
-| Tactic # | Chain Role | Faction Owner | Mode | Target / Trigger Details | Next Tactic | Flags |
+| Slot | Chain Role | Faction Owner | Tactic Type | Parameters & Target Details | Next | Flags |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
-| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Objective Sweep | Target: Player Squad | Terminal | Active |
-| #1 | Root (Active at Start) | Wildcard (Global) | Objective Sweep | Target: Player Squad | End | Active |
+| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Terminal | Active |
+| #1 | Chain Root | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Tactic #0 (Fallback) | Active |
 
-* **Wildcard Resolution Note**: Unclaimed faction-specific roots (`1..7`) are assigned first; any remaining active hostile faction sequentially claims unclaimed Wildcard (`255`) roots in slot order `1..127` (Pass 1), wrapping around to reuse earlier Wildcard roots (Pass 2) before ever falling back to `Tactic #0`.
+* **Resolution Note**: Squads `1..7` sequentially claim unclaimed explicit (`1..7`) then Wildcard (`255`) chain roots in slots `1..127` (skipping self-targeted Eliminate Faction roots), advance through incomplete root chains while grouped, and fall back to `Tactic #0` when no slot `1..127` chain applies or a chain completes.
 
 ---
 

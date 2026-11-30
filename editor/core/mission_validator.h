@@ -68,6 +68,10 @@ class MissionValidator {
 public:
     //! Validates all entities, map bounds, supporting tiles, walkability, and objectives in a mission.
     static ValidationReport validate(rs_knl::Mission *pMission);
+
+    //! Validates an AI tactics block against the mission's entities (shared by validate() and AiTacticsDialog).
+    static ValidationReport validateAITacticsBlock(rs_knl::Mission &mission,
+                                                   const LevelData::AITacticsBlock &tactics);
 };
 
 } // namespace rs_win_editor

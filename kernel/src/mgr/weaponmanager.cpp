@@ -106,6 +106,26 @@ void WeaponManager::cheatEnableAllWeapons() {
     enableWeapon(Weapon::CloneShield);
 }
 
+void WeaponManager::resetAvailableWeapons() {
+    preFetch_.clear();
+    availableWeapons_.clear();
+    enableWeapon(Weapon::Persuadatron);
+    enableWeapon(Weapon::Pistol);
+    enableWeapon(Weapon::Shotgun);
+    enableWeapon(Weapon::Scanner);
+    enableWeapon(Weapon::MediKit);
+}
+
+void WeaponManager::applyResearchLevel(int level) {
+    resetAvailableWeapons();
+    if (level >= 1) {
+        enableWeapon(Weapon::Uzi);
+    }
+    if (level >= 2) {
+        enableWeapon(Weapon::Minigun);
+    }
+}
+
 void WeaponManager::enableWeapon(Weapon::WeaponType wt) {
     // First check if weapon is not already available
     for (unsigned i = 0; i != availableWeapons_.size(); ++i) {

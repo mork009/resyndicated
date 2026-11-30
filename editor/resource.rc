@@ -115,7 +115,7 @@ BEGIN
         MENUITEM "Playtest &Configuration...",      IDM_MISSION_LOADOUT
         MENUITEM SEPARATOR
         MENUITEM "Mission &Properties...",          IDM_MISSION_PROPERTIES
-        MENUITEM "AI &Tactics...",              IDM_MISSION_AI_TACTICS
+        MENUITEM "&Enemy Faction Properties...",    IDM_MISSION_AI_TACTICS
         MENUITEM SEPARATOR
         MENUITEM "&Validate Entities...",           IDM_MISSION_VALIDATE
     END

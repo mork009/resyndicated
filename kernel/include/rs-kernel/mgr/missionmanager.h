@@ -63,13 +63,17 @@ public:
     void destroyMission();
 
     //! Reads the mission file and return a representation of that file
-    bool load_level_data(int n, LevelData::LevelDataAll &level_data, const std::string &customPath = "");
+    bool load_level_data(int n, LevelData::LevelDataAll &level_data, const std::string &customPath = "", bool applyHacks = true);
     //! Saves level data to binary file
     static bool save_level_data(int n, const LevelData::LevelDataAll &level_data, const std::string &customPath = "");
     //! Exports a mission state into binary gameXX.dat format
     static bool exportMissionToBinary(Mission *pMission, int missionId, const std::string &customPath = "");
     //! Inspects level data to detect if any entity, weapon, or asset depends on American Revolt
     static bool missionRequiresAmericanRevolt(const LevelData::LevelDataAll &levelData);
+    //! Maps Bullfrog level weapon sub_type (0x01..0x11) to Weapon::WeaponType (Weapon::Unknown if unmapped)
+    static Weapon::WeaponType subTypeToWeaponType(uint8_t subType);
+    //! Maps Weapon::WeaponType to Bullfrog level weapon sub_type
+    static uint8_t weaponTypeToSubType(Weapon::WeaponType wType);
     //! Rebuilds a ped's default scripted actions and current action from its scriptSteps()
     static void buildScriptedActionsForPed(Mission *pMission, PedInstance *pPed);
     // Instanciate a mission from the data file

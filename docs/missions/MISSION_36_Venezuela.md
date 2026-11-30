@@ -63,14 +63,14 @@ A SMALL SQUAD OF ONE OR TWO AGENTS SHOULD PROCEED WITH ALL HASTE TO THE SAFE HOU
 
 | Ped Index | Type | Health | Spawn Tile (X, Y, Z) | Assigned Vehicle | Initial State & Weapons | Scripted Actions / AI |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Ped #8 | Enemy Agent (Faction 1: Blue) | 16 HP | (80, 34, 3) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Evacuate) |
-| Ped #9 | Enemy Agent (Faction 1: Blue) | 16 HP | (42, 27, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Evacuate) |
-| Ped #10 | Enemy Agent (Faction 1: Blue) | 16 HP | (86, 29, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Evacuate) |
-| Ped #11 | Enemy Agent (Faction 1: Blue) | 16 HP | (72, 29, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Evacuate) |
-| Ped #12 | Enemy Agent (Faction 1: Blue) | 16 HP | (80, 23, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Evacuate) |
-| Ped #13 | Enemy Agent (Faction 1: Blue) | 16 HP | (86, 39, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Evacuate) |
-| Ped #14 | Enemy Agent (Faction 1: Blue) | 16 HP | (67, 36, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Evacuate) |
-| Ped #15 | Enemy Agent (Faction 1: Blue) | 16 HP | (53, 24, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Evacuate) |
+| Ped #8 | Enemy Agent (Faction 1: Blue) | 16 HP | (80, 34, 3) | None | Stationary Sentry (Header Loadout: Long Range) | Faction 1 AI Tactics: Tactic #1 (Persuade Target: Target: Ped #16 (Civilian) at Tile (63, 69, 0) (1-tile Persuadertron range)) |
+| Ped #9 | Enemy Agent (Faction 1: Blue) | 16 HP | (42, 27, 0) | None | Stationary Sentry (Header Loadout: Long Range) | Faction 1 AI Tactics: Tactic #1 (Persuade Target: Target: Ped #16 (Civilian) at Tile (63, 69, 0) (1-tile Persuadertron range)) |
+| Ped #10 | Enemy Agent (Faction 1: Blue) | 16 HP | (86, 29, 0) | None | Stationary Sentry (Header Loadout: Long Range) | Faction 1 AI Tactics: Tactic #1 (Persuade Target: Target: Ped #16 (Civilian) at Tile (63, 69, 0) (1-tile Persuadertron range)) |
+| Ped #11 | Enemy Agent (Faction 1: Blue) | 16 HP | (72, 29, 0) | None | Stationary Sentry (Header Loadout: Long Range) | Faction 1 AI Tactics: Tactic #1 (Persuade Target: Target: Ped #16 (Civilian) at Tile (63, 69, 0) (1-tile Persuadertron range)) |
+| Ped #12 | Enemy Agent (Faction 1: Blue) | 16 HP | (80, 23, 0) | None | Stationary Sentry (Header Loadout: Long Range) | Faction 1 AI Tactics: Tactic #1 (Persuade Target: Target: Ped #16 (Civilian) at Tile (63, 69, 0) (1-tile Persuadertron range)) |
+| Ped #13 | Enemy Agent (Faction 1: Blue) | 16 HP | (86, 39, 0) | None | Stationary Sentry (Header Loadout: Long Range) | Faction 1 AI Tactics: Tactic #1 (Persuade Target: Target: Ped #16 (Civilian) at Tile (63, 69, 0) (1-tile Persuadertron range)) |
+| Ped #14 | Enemy Agent (Faction 1: Blue) | 16 HP | (67, 36, 0) | None | Stationary Sentry (Header Loadout: Long Range) | Faction 1 AI Tactics: Tactic #1 (Persuade Target: Target: Ped #16 (Civilian) at Tile (63, 69, 0) (1-tile Persuadertron range)) |
+| Ped #15 | Enemy Agent (Faction 1: Blue) | 16 HP | (53, 24, 0) | None | Stationary Sentry (Header Loadout: Long Range) | Faction 1 AI Tactics: Tactic #1 (Persuade Target: Target: Ped #16 (Civilian) at Tile (63, 69, 0) (1-tile Persuadertron range)) |
 | Ped #16 | Civilian | 2 HP (Default) | (63, 69, 0) | None | Standing (Unarmed) | Walk to position (63, 69, 8) |
 | Ped #17 | Guard | 8 HP | (62, 68, 0) | None | Standing (Equipped: Uzi (#0)) | Walk to position (62, 68, 7); Proximity Ambush Trigger at (67, 72, 2) [Triggers when player agent enters 6-tile radius]; Walk to position (63, 71, 2) (+1 more) |
 | Ped #18 | Guard | 8 HP | (64, 69, 0) | None | Standing (Equipped: Uzi (#1)) | Walk to position (64, 69, 8); Proximity Ambush Trigger at (67, 72, 2) [Triggers when player agent enters 6-tile radius]; Walk to position (63, 71, 2) (+1 more) |
@@ -109,33 +109,50 @@ A SMALL SQUAD OF ONE OR TWO AGENTS SHOULD PROCEED WITH ALL HASTE TO THE SAFE HOU
 | Ped #51 | Police Officer | 6 HP (Default) | (37, 25, 0) | None | Walking (Equipped: Uzi (#34)) | None (Wandering) |
 | Ped #52 | Police Officer | 6 HP (Default) | (104, 73, 0) | None | Walking (Equipped: Uzi (#35)) | None (Wandering) |
 
-* **Note on Enemy Agent Loadouts & Behavior**: NPC weapon assignments are loaded statically from mission level data and are not scaled or randomized by player research progress. Enemy agents without a pre-assigned weapon in level data automatically receive a default loaded Pistol at mission start. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
+* **Note on Enemy Agent Loadouts & Behavior**: Enemy syndicate agents in header-controlled squads (`1 .. num_squads - 1`, up to `peds_per_squad` per squad) receive their primary weapon, cyberware tier, and optional Time Bomb or Persuadertron from **Global Faction Properties** (Section 5.1). Agents outside those slots retain their static level-data inventory with no automatic Pistol fallback. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
 
 ---
 
-## 5. Enemy Faction AI Tactics
+## 5. Enemy Faction Properties
 
-**AI Header Config**: `num_squads = 2`, `peds_per_squad = 8`, `max_rush_factions = 9`
+### 5.1 Global Faction Properties
 
-### 5.1 Active Faction Deployments & Effective Resolution
+| Property | Value | Raw Field |
+| :--- | :--- | :--- |
+| **Active Corporate Squads** | 2 total (Player + 1 rival squad(s)) | `num_squads = 2` |
+| **Agents per Squad** | 8 | `peds_per_squad = 8` |
+| **Enemy Cyberware** | Tier 0: Unaugmented (No Cyberware) | `cyber_tier = 0` |
+| **Enemy Weapon** | Long Range | `wpn = 9` |
+| **Equip Time Bomb** | No | `has_time_bomb = 0` |
+| **Equip Persuadertron** | No | `has_persuadertron = 0` |
+| **AI Eval Cadence** | 16 ticks (~1.54s/step) | `ai_tick_interval = 16` |
+| **Enemy Targets** | Player (`0x02`) | `enemy_target_mask = 0x02` |
+| **Default Fallback (`Tactic #0`)** | Eliminate Faction (Target: Player Squad) | `mode = 3, faction_id = 255, param1 = 0` |
 
-#### Faction 1 (Blue Syndicate) (8 agents: Peds #8–#15)
+### 5.2 Faction-Specific Properties (Execution Chains)
+
+#### Faction 1 (Blue Syndicate) (8 agent(s): Peds #8–#15)
 
 * **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #1 *(Wildcard (Generic Pool - Sequential Claim))*
-* **Execution Chain**:
-  1. **Tactic #1** [Wildcard / Evacuate]: Evacuation coordinates: (1474, 0, 0)
-  2. **Tactic #2** [Wildcard / Objective Sweep]: Target: Player Squad
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #1 *(Wildcard (Generic Pool - Sequential Claim))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Sequential Claim)`: **Tactic #1 — Persuade Target**: Target: Ped #16 (Civilian) at Tile (63, 69, 0) (1-tile Persuadertron range))
 
-### 5.2 Mission AI Tactics Pool
+#### Wildcard (Global / All Hostile Factions) (Shared Pool)
 
-| Tactic # | Chain Role | Faction Owner | Mode | Target / Trigger Details | Next Tactic | Flags |
+* **Chain 1** (starts at Tactic `#1`):
+  1. **[Tactic #1] Persuade Target** — Target: Ped #16 (Civilian) at Tile (63, 69, 0) (1-tile Persuadertron range)
+  2. **[Tactic #2] Eliminate Faction** — Target: Player Squad → *Falls back to Tactic #0 (Eliminate Faction (Target: Player Squad))*
+
+### 5.3 Raw AI Tactics Pool (Slots 0–127)
+
+| Slot | Chain Role | Faction Owner | Tactic Type | Parameters & Target Details | Next | Flags |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
-| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Objective Sweep | Target: Player Squad | Terminal | Active |
-| #1 | Root (Active at Start) | Wildcard (Global) | Evacuate | Evacuation coordinates: (1474, 0, 0) | Tactic #2 | Active |
-| #2 | Child (after Tactic #1) | Wildcard (Global) | Objective Sweep | Target: Player Squad | End | Active |
+| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Terminal | Active |
+| #1 | Chain Root | Wildcard (Global) | Persuade Target | Target: Ped #16 (Civilian) at Tile (63, 69, 0) (1-tile Persuadertron range) | Tactic #2 | Active |
+| #2 | Child (after #1) | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Tactic #0 (Fallback) | Active |
 
-* **Wildcard Resolution Note**: Unclaimed faction-specific roots (`1..7`) are assigned first; any remaining active hostile faction sequentially claims unclaimed Wildcard (`255`) roots in slot order `1..127` (Pass 1), wrapping around to reuse earlier Wildcard roots (Pass 2) before ever falling back to `Tactic #0`.
+* **Resolution Note**: Squads `1..7` sequentially claim unclaimed explicit (`1..7`) then Wildcard (`255`) chain roots in slots `1..127` (skipping self-targeted Eliminate Faction roots), advance through incomplete root chains while grouped, and fall back to `Tactic #0` when no slot `1..127` chain applies or a chain completes.
 
 ---
 

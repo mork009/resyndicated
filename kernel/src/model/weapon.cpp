@@ -363,6 +363,19 @@ bool WeaponInstance::consumeAmmoForEnergyShield(uint32_t elapsed) {
     return ammo_remaining_ == 0;
 }
 
+bool WeaponInstance::rechargeEnergyShield(uint32_t elapsed) {
+    if (!isInstanceOf(Weapon::EnergyShield) || activated_ || ammo_remaining_ <= 0 ||
+        ammo_remaining_ >= pWeaponClass_->ammoCapacity()) {
+        return false;
+    }
+    if (shieldTimer_.update(elapsed)) {
+        ammo_remaining_ = std::min(pWeaponClass_->ammoCapacity(),
+                                   ammo_remaining_ + pWeaponClass_->ammoPerShot());
+        return true;
+    }
+    return false;
+}
+
 void WeaponInstance::draw(const Point2D &screenPos) {
     animationPlayer_->draw(addOffs(screenPos), 0);
 }

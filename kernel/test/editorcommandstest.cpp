@@ -23,6 +23,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "editor_commands.h"
+#include "ai_tactics_dialog.h"
 #include "testcase.h"
 #include "rs-engine/appcontext.h"
 #include "rs-engine/system/system.h"
@@ -36,6 +37,7 @@
 #include "rs-kernel/model/vehicle.h"
 #include "rs-kernel/model/weapon.h"
 #include "rs-kernel/model/leveldata.h"
+#include "rs-kernel/ia/actions.h"
 
 TEST_CASE("Editor Commands for Vehicles and Routes", "[editor][commands][vehicle]") {
     rs_eng::AppContext ctx;
@@ -339,7 +341,7 @@ TEST_CASE("Editor Commands for Vehicles and Routes", "[editor][commands][vehicle
         rs_knl::TilePoint spawnPos(15, 25, 2);
         rs_win_editor::SpawnPedCommand spawnCmd(
             m, rs_knl::PedInstance::kPedTypeAgent, spawnPos, 96, 1,
-            false, 0, 0x10, 0, true, 1);
+            0x10, 0, true, 1);
         REQUIRE(spawnCmd.execute());
         CHECK(m->countPlayerAgents() == 4);
         CHECK(m->findNextFreePlayerSlot() == -1);
@@ -395,7 +397,7 @@ TEST_CASE("Editor Commands for Vehicles and Routes", "[editor][commands][vehicle
         // Re-spawn player agent 0 at origPos (tz=2) using SpawnPedCommand
         rs_win_editor::SpawnPedCommand spawnCmd(
             m, rs_knl::PedInstance::kPedTypeAgent, origPos, origDir, 1,
-            false, 0, 0x10, 0, true, 0);
+            0x10, 0, true, 0);
         REQUIRE(spawnCmd.execute());
         CHECK(m->countPlayerAgents() == 4);
 
@@ -410,7 +412,7 @@ TEST_CASE("Editor Commands for Vehicles and Routes", "[editor][commands][vehicle
         misMgr.destroyMission();
     }
 
-    SECTION("ModifyPedRouteCommand properly manages loop reset without duplicating it") {
+    SECTION("ModifyPedRouteCommand properly manages route end semantics without duplicate Reset steps") {
         LevelData::LevelDataAll ld;
         REQUIRE(misMgr.load_level_data(1, ld));
         rs_knl::Mission *m = misMgr.create_mission(ld);
@@ -420,9 +422,9 @@ TEST_CASE("Editor Commands for Vehicles and Routes", "[editor][commands][vehicle
         rs_knl::PedInstance *pCiv = m->ped(4);
         REQUIRE(pCiv != nullptr);
         pCiv->clearScriptSteps();
-        pCiv->setScriptLooping(false);
+        pCiv->setScriptReleaseToWander(false);
 
-        // Step 1: Initial spawn waypoint and loop = true
+        // Step 1: Initial spawn waypoint with loop = true (original format: auto-loops without Type 9 Reset)
         rs_knl::ScriptStep wp1;
         wp1.type = LevelData::kScenarioTypeGoto;
         wp1.targetPos = pCiv->position();
@@ -430,29 +432,32 @@ TEST_CASE("Editor Commands for Vehicles and Routes", "[editor][commands][vehicle
         std::vector<rs_knl::ScriptStep> steps1 = { wp1 };
         rs_win_editor::ModifyPedRouteCommand cmd1(m, pCiv, {}, steps1, false, true);
         REQUIRE(cmd1.execute());
-        REQUIRE(pCiv->scriptSteps().size() == 2);
+        REQUIRE(pCiv->scriptSteps().size() == 1);
         CHECK(pCiv->scriptSteps()[0].type == LevelData::kScenarioTypeGoto);
-        CHECK(pCiv->scriptSteps()[1].type == LevelData::kScenarioTypeReset);
         CHECK(pCiv->isScriptLooping() == true);
+        CHECK(pCiv->isScriptReleaseToWander() == false);
 
-        // Step 2: Add Waypoint 2. Even if oldSteps/newSteps contained Reset, command sanitizes it
+        // Step 2: Add Waypoint 2 while keeping loop = true. Even if oldSteps/newSteps contained Reset, command sanitizes it
         rs_knl::ScriptStep wp2;
         wp2.type = LevelData::kScenarioTypeGoto;
         wp2.targetPos = rs_knl::TilePoint(pCiv->tileX() + 2, pCiv->tileY(), pCiv->tileZ());
 
-        auto oldSteps2 = pCiv->scriptSteps(); // contains [0] wp1, [1] Reset
+        rs_knl::ScriptStep strayReset;
+        strayReset.type = LevelData::kScenarioTypeReset;
+        auto oldSteps2 = pCiv->scriptSteps();
         auto newSteps2 = oldSteps2;
-        newSteps2.push_back(wp2); // simulates appending after Reset
+        newSteps2.push_back(strayReset);
+        newSteps2.push_back(wp2);
 
         rs_win_editor::ModifyPedRouteCommand cmd2(m, pCiv, oldSteps2, newSteps2, true, true);
         REQUIRE(cmd2.execute());
 
-        // Must have exactly 3 steps: wp1, wp2, Reset (no intermediate reset!)
-        REQUIRE(pCiv->scriptSteps().size() == 3);
+        // Must have exactly 2 steps: wp1, wp2 (no intermediate or trailing Reset when looping!)
+        REQUIRE(pCiv->scriptSteps().size() == 2);
         CHECK(pCiv->scriptSteps()[0].type == LevelData::kScenarioTypeGoto);
         CHECK(pCiv->scriptSteps()[1].type == LevelData::kScenarioTypeGoto);
-        CHECK(pCiv->scriptSteps()[2].type == LevelData::kScenarioTypeReset);
         CHECK(pCiv->isScriptLooping() == true);
+        CHECK(pCiv->isScriptReleaseToWander() == false);
 
         // Step 3: Add Waypoint 3
         rs_knl::ScriptStep wp3;
@@ -466,28 +471,34 @@ TEST_CASE("Editor Commands for Vehicles and Routes", "[editor][commands][vehicle
         rs_win_editor::ModifyPedRouteCommand cmd3(m, pCiv, oldSteps3, newSteps3, true, true);
         REQUIRE(cmd3.execute());
 
-        REQUIRE(pCiv->scriptSteps().size() == 4);
+        REQUIRE(pCiv->scriptSteps().size() == 3);
         CHECK(pCiv->scriptSteps()[0].type == LevelData::kScenarioTypeGoto);
         CHECK(pCiv->scriptSteps()[1].type == LevelData::kScenarioTypeGoto);
         CHECK(pCiv->scriptSteps()[2].type == LevelData::kScenarioTypeGoto);
-        CHECK(pCiv->scriptSteps()[3].type == LevelData::kScenarioTypeReset);
         CHECK(pCiv->isScriptLooping() == true);
 
         // Undo Step 3
         REQUIRE(cmd3.undo());
+        REQUIRE(pCiv->scriptSteps().size() == 2);
+        CHECK(pCiv->scriptSteps()[0].type == LevelData::kScenarioTypeGoto);
+        CHECK(pCiv->scriptSteps()[1].type == LevelData::kScenarioTypeGoto);
+
+        // Toggle route end to Release to Wander (loop = false) -> appends trailing Type 9
+        auto stepsRelease = pCiv->scriptSteps();
+        rs_win_editor::ModifyPedRouteCommand cmdRelease(m, pCiv, stepsRelease, stepsRelease, true, false);
+        REQUIRE(cmdRelease.execute());
         REQUIRE(pCiv->scriptSteps().size() == 3);
         CHECK(pCiv->scriptSteps()[0].type == LevelData::kScenarioTypeGoto);
         CHECK(pCiv->scriptSteps()[1].type == LevelData::kScenarioTypeGoto);
         CHECK(pCiv->scriptSteps()[2].type == LevelData::kScenarioTypeReset);
-
-        // Toggle loop to false
-        auto stepsNoLoop = pCiv->scriptSteps();
-        rs_win_editor::ModifyPedRouteCommand cmdNoLoop(m, pCiv, stepsNoLoop, stepsNoLoop, true, false);
-        REQUIRE(cmdNoLoop.execute());
-        REQUIRE(pCiv->scriptSteps().size() == 2);
-        CHECK(pCiv->scriptSteps()[0].type == LevelData::kScenarioTypeGoto);
-        CHECK(pCiv->scriptSteps()[1].type == LevelData::kScenarioTypeGoto);
         CHECK(pCiv->isScriptLooping() == false);
+        CHECK(pCiv->isScriptReleaseToWander() == true);
+
+        // Undo back to Loop Route
+        REQUIRE(cmdRelease.undo());
+        REQUIRE(pCiv->scriptSteps().size() == 2);
+        CHECK(pCiv->isScriptLooping() == true);
+        CHECK(pCiv->isScriptReleaseToWander() == false);
 
         misMgr.destroyMission();
     }
@@ -513,27 +524,39 @@ TEST_CASE("Editor Commands for Vehicles and Routes", "[editor][commands][vehicle
         wp2.type = LevelData::kScenarioTypeGoto;
         wp2.targetPos = rs_knl::TilePoint(35, 30, 1, 128, 128);
 
-        rs_knl::ScriptStep resetStep;
-        resetStep.type = LevelData::kScenarioTypeReset;
-
         pCiv->clearScriptSteps();
         pCiv->addScriptStep(wp1);
         pCiv->addScriptStep(wp2);
-        pCiv->addScriptStep(resetStep);
-        pCiv->setScriptLooping(true);
+        pCiv->setScriptReleaseToWander(false);
 
         rs_knl::MissionManager::buildScriptedActionsForPed(m, pCiv);
 
-        // Verify that defaultAction() still starts at WP1
+        // Verify that defaultAction() still starts at WP1 and ends in ResetScriptedAction (loop)
         rs_knl::MovementAction *act1 = pCiv->defaultAction();
         REQUIRE(act1 != nullptr);
         CHECK(dynamic_cast<rs_knl::WalkAction*>(act1) != nullptr);
+
+        rs_knl::MovementAction *tail = act1;
+        while (tail->next() != nullptr) {
+            tail = tail->next();
+        }
+        CHECK(dynamic_cast<rs_knl::ResetScriptedAction*>(tail) != nullptr);
 
         // Verify that currentAction on mission start is set to WP2 (the next waypoint),
         // skipping redundant movement to spawn where the ped already is
         rs_knl::MovementAction *curAct = pCiv->currentAction();
         REQUIRE(curAct != nullptr);
         CHECK(curAct == act1->next());
+
+        // Switching to Release to Wander builds a ReleaseToWanderAction at the end
+        pCiv->setScriptReleaseToWander(true);
+        rs_knl::MissionManager::buildScriptedActionsForPed(m, pCiv);
+        rs_knl::MovementAction *tailWander = pCiv->defaultAction();
+        REQUIRE(tailWander != nullptr);
+        while (tailWander->next() != nullptr) {
+            tailWander = tailWander->next();
+        }
+        CHECK(dynamic_cast<rs_knl::ReleaseToWanderAction*>(tailWander) != nullptr);
 
         // Verify that WalkAction at spawn succeeds immediately
         rs_knl::WalkAction immediateWalk(rs_knl::TilePoint(30, 30, 1, 128, 128));
@@ -691,4 +714,37 @@ TEST_CASE("Editor Commands for Ground Weapons", "[editor][commands][weapon]") {
 
         misMgr.destroyMission();
     }
+}
+
+TEST_CASE("AiTacticsDialog resolveInitialFactionForAgent selects Global fallback when applicable", "[editor][aitactics]") {
+    rs_knl::Mission mission;
+    mission.initDefaultTactics();
+
+    // 1. No tactics (or only hidden Tactic[0] default active): stays on the agent's faction
+    mission.tactics().entries[0].faction_id = LevelData::kAIFactionWildcard;
+    mission.tactics().entries[0].mode = LevelData::kAITacticModeEliminateFaction;
+    mission.tactics().entries[0].sub_filter = 0;
+    CHECK(rs_win_editor::AiTacticsDialog::resolveInitialFactionForAgent(&mission, LevelData::kAIFactionBlue) ==
+          LevelData::kAIFactionBlue);
+
+    // 2. Enabled Global (Wildcard 255) chain only -> falls back to Global (255) for any faction
+    int tWild = mission.addTactic(LevelData::kAIFactionWildcard, LevelData::kAITacticModeWaitProximity, 200, 0, 0, 0);
+    REQUIRE(tWild > 0);
+    CHECK(rs_win_editor::AiTacticsDialog::resolveInitialFactionForAgent(&mission, LevelData::kAIFactionBlue) ==
+          LevelData::kAIFactionWildcard);
+    CHECK(rs_win_editor::AiTacticsDialog::resolveInitialFactionForAgent(&mission, LevelData::kAIFactionOrange) ==
+          LevelData::kAIFactionWildcard);
+
+    // 3. Adding a Faction 1 specific chain opens Faction 1 for Faction 1 agents, while Faction 2 still opens Global (255)
+    int tF1 = mission.addTactic(LevelData::kAIFactionBlue, LevelData::kAITacticModeEliminateFaction, 0, 0, 0, 0);
+    REQUIRE(tF1 > 0);
+    CHECK(rs_win_editor::AiTacticsDialog::resolveInitialFactionForAgent(&mission, LevelData::kAIFactionBlue) ==
+          LevelData::kAIFactionBlue);
+    CHECK(rs_win_editor::AiTacticsDialog::resolveInitialFactionForAgent(&mission, LevelData::kAIFactionOrange) ==
+          LevelData::kAIFactionWildcard);
+
+    // 4. Disabling the Global chain restores Faction 2 opening Faction 2 directly
+    mission.tactics().entries[tWild].sub_filter |= LevelData::kAITacticFlagDisabled;
+    CHECK(rs_win_editor::AiTacticsDialog::resolveInitialFactionForAgent(&mission, LevelData::kAIFactionOrange) ==
+          LevelData::kAIFactionOrange);
 }

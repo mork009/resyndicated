@@ -99,7 +99,9 @@ Map * MapManager::getMapFromPath(const std::string &mapFilePath, const LevelData
     }
 
     maps_[mapNum] = createMap(mapNum, mapData, mapInfo);
-    patchMap(mapNum);
+    if (applyPatches_) {
+        patchMap(mapNum);
+    }
     delete[] mapData;
 
     return maps_[mapNum];
@@ -141,7 +143,9 @@ Map * MapManager::getMap(const LevelData::MapInfos &mapInfo) {
     }
 
     maps_[mapNum] = createMap(mapNum, mapData, mapInfo);
-    patchMap(mapNum);
+    if (applyPatches_) {
+        patchMap(mapNum);
+    }
 
     delete[] mapData;
 

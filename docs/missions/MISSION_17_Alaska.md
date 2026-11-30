@@ -90,7 +90,7 @@ A FRONTAL ATTACK USING THE VEHICLE PROVIDED TO GET THROUGH THE BLAST DOORS WOULD
 | Ped #10 | Guard | 8 HP | (73, 51, 5) | None | Standing (Equipped: Gauss Gun (#2)) | None (Stationary) |
 | Ped #11 | Guard | 8 HP | (49, 50, 5) | None | Standing (Equipped: Uzi (#3)) | None (Stationary) |
 | Ped #12 | Guard | 8 HP | (49, 27, 5) | None | Standing (Equipped: Minigun (#4)) | None (Stationary) |
-| Ped #13 | Enemy Agent (Faction 1: Blue) | 16 HP (Default) | (57, 36, 1) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #0 (Objective Sweep -> Player Squad) |
+| Ped #13 | Enemy Agent (Faction 1: Blue) | 16 HP (Default) | (57, 36, 1) | None | Stationary Sentry (Unarmed) | Faction 1 AI Tactics: Tactic #0 (Eliminate Faction -> Player Squad) |
 | Ped #14 | Guard | 8 HP | (76, 27, 5) | None | Standing (Equipped: Minigun (#5)) | None (Stationary) |
 | Ped #15 | Guard | 8 HP | (69, 29, 5) | None | Standing (Equipped: Minigun (#6)) | None (Stationary) |
 | Ped #16 | Guard | 8 HP | (52, 27, 5) | None | Standing (Equipped: Minigun (#7)) | None (Stationary) |
@@ -104,30 +104,42 @@ A FRONTAL ATTACK USING THE VEHICLE PROVIDED TO GET THROUGH THE BLAST DOORS WOULD
 | Ped #24 | Guard | 8 HP (Default) | (55, 35, 1) | None | Standing (Equipped: Flamer (#12)) | Walk to position (55, 35, 12); Proximity Ambush Trigger at (67, 36, 2) [Triggers when player agent enters 6-tile radius]; Walk to position (61, 35, 3) (+1 more) |
 | Ped #25 | Guard | 8 HP (Default) | (58, 35, 1) | None | Standing (Equipped: Flamer (#11)) | Walk to position (58, 35, 12); Proximity Ambush Trigger at (67, 36, 2) [Triggers when player agent enters 6-tile radius]; Walk to position (61, 35, 3) (+1 more) |
 
-* **Note on Enemy Agent Loadouts & Behavior**: NPC weapon assignments are loaded statically from mission level data and are not scaled or randomized by player research progress. Enemy agents without a pre-assigned weapon in level data automatically receive a default loaded Pistol at mission start. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
+* **Note on Enemy Agent Loadouts & Behavior**: Enemy syndicate agents in header-controlled squads (`1 .. num_squads - 1`, up to `peds_per_squad` per squad) receive their primary weapon, cyberware tier, and optional Time Bomb or Persuadertron from **Global Faction Properties** (Section 5.1). Agents outside those slots retain their static level-data inventory with no automatic Pistol fallback. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
 
 ---
 
-## 5. Enemy Faction AI Tactics
+## 5. Enemy Faction Properties
 
-**AI Header Config**: `num_squads = 1`, `peds_per_squad = 4`, `max_rush_factions = 0`
+### 5.1 Global Faction Properties
 
-### 5.1 Active Faction Deployments & Effective Resolution
+| Property | Value | Raw Field |
+| :--- | :--- | :--- |
+| **Active Corporate Squads** | 1 total (Player only) | `num_squads = 1` |
+| **Agents per Squad** | 4 | `peds_per_squad = 4` |
+| **Enemy Cyberware** | Tier 0: Unaugmented (No Cyberware) | `cyber_tier = 0` |
+| **Enemy Weapon** | Research-Scaled (Pistol < Long Range < Shotgun < Uzi < Minigun) | `wpn = 0` |
+| **Equip Time Bomb** | No | `has_time_bomb = 0` |
+| **Equip Persuadertron** | No | `has_persuadertron = 0` |
+| **AI Eval Cadence** | 0 ticks (every tick) | `ai_tick_interval = 0` |
+| **Enemy Targets** | None (`0x00`) | `enemy_target_mask = 0x00` |
+| **Default Fallback (`Tactic #0`)** | Eliminate Faction (Target: Player Squad) | `mode = 3, faction_id = 255, param1 = 0` |
 
-#### Faction 1 (Blue Syndicate) (1 agents: Ped #13)
+### 5.2 Faction-Specific Properties (Execution Chains)
+
+#### Faction 1 (Blue Syndicate) (1 agent(s): Ped #13)
 
 * **Idle Movement State**: 1 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #0 *(Tactic #0 Fallback (Wildcard))*
-* **Execution Chain**:
-  1. **Tactic #0** [Wildcard / Objective Sweep]: Target: Player Squad
+* **Loadout Scope**: Static Level Data (outside `num_squads`)
+* **Initial Runtime Assignment**: Tactic #0 *(Tactic #0 Fallback (Wildcard))*
+* **Configured Chains**: None (inherits `Tactic #0 Fallback (Wildcard)`: **Tactic #0 — Eliminate Faction**: Target: Player Squad)
 
-### 5.2 Mission AI Tactics Pool
+### 5.3 Raw AI Tactics Pool (Slots 0–127)
 
-| Tactic # | Chain Role | Faction Owner | Mode | Target / Trigger Details | Next Tactic | Flags |
+| Slot | Chain Role | Faction Owner | Tactic Type | Parameters & Target Details | Next | Flags |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
-| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Objective Sweep | Target: Player Squad | Terminal | Active |
+| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Terminal | Active |
 
-* **Fallback Resolution Note**: Any active hostile faction without a matching faction-specific root (`1..7`) in slots `1..127` falls back to `Tactic #0` (when enabled).
+* **Resolution Note**: Squads `1..7` sequentially claim unclaimed explicit (`1..7`) then Wildcard (`255`) chain roots in slots `1..127` (skipping self-targeted Eliminate Faction roots), advance through incomplete root chains while grouped, and fall back to `Tactic #0` when no slot `1..127` chain applies or a chain completes.
 
 ---
 

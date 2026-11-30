@@ -1882,26 +1882,50 @@ TEST_CASE("Mission1AmbushAndOpponentBehaviorTest", "[Mission1AmbushAndOpponentBe
     pAgent->deselectWeapon();
     CHECK(!pAgent->isArmed());
 
-    // Position agent at (88, 40, 2) - behind the wall, out of line-of-sight
+    // Position agent at (88, 40, 2) - outside the bridge trigger box [80..84]x[38..43]
     pAgent->setPosition(88, 40, 2, 128, 128, 0);
 
     // Tick mission: Ped 11 executes Step 0 (Goto 71,40) and enters TriggerAction (Step 1)
     for (int t = 0; t < 10; ++t) {
         pPed11->executeAction(100, pMission);
     }
-    // Should NOT have engaged combat yet because agent is behind the wall
+    CHECK(!pPed11->isScriptReleasedToWander());
     CHECK(!pPed11->behaviour().hasHostileEngaged());
 
-    // Now move agent into the open line-of-sight corridor at (84, 40, 2), still unarmed!
+    // Now move agent into the bridge trigger box (84, 40, 2) — 13 tiles from Ped 11 (outside sight range)
     pAgent->setPosition(84, 40, 2, 128, 128, 0);
 
-    // Tick Ped 11: TriggerAction should evaluate line-of-sight and trigger combat engagement
-    for (int t = 0; t < 10; ++t) {
+    // Tick Ped 11: TriggerAction fires and hands off through Scenario Type 9 (ReleaseToWanderAction),
+    // releasing Ped 11 into free-roam wandering along initial orientation without forcing combat at 13 tiles.
+    for (int t = 0; t < 45; ++t) {
+        pPed11->executeAction(100, pMission);
+        pPed11->behaviour().execute(100, pMission);
+    }
+    CHECK(pPed11->isScriptReleasedToWander());
+    CHECK((pPed11->initialLevelState() & LevelData::kPeopleStateWalking) != 0);
+    CHECK(!pPed11->behaviour().hasHostileEngaged());
+    CHECK((pPed11->tileX() != 71 || pPed11->tileY() != 40 ||
+           pPed11->position().ox != 64 || pPed11->position().oy != 64));
+
+    // Move unarmed player agent inside Guard sight range (~4 tiles with clear LOS around the southern wall)
+    pAgent->setPosition(74, 42, 2, 128, 128, 0);
+    for (int t = 0; t < 15; ++t) {
+        pPed11->behaviour().execute(100, pMission);
         pPed11->executeAction(100, pMission);
     }
-    // Ambush triggered! Ped 11 should have drawn a weapon and engaged in hostile combat even though agent is unarmed
+    // Guard engages unarmed player agent within sight range!
     CHECK(pPed11->behaviour().hasHostileEngaged());
     CHECK(pPed11->isArmed());
+
+    // Pull player agent well outside compound/range: short combat attention timer expires and Ped 11 returns to wandering
+    pAgent->setPosition(88, 40, 2, 128, 128, 0);
+    for (int t = 0; t < 60; ++t) {
+        pPed11->behaviour().execute(100, pMission);
+        pPed11->executeAction(100, pMission);
+    }
+    CHECK(!pPed11->behaviour().hasHostileEngaged());
+    CHECK(!pPed11->isArmed());
+    CHECK(pPed11->isCurrentActionFromSource(rs_knl::Action::kActionDefault));
 
     delete pMission;
 }
@@ -3536,6 +3560,7 @@ TEST_CASE("Mission 2 Ped Actions Factions and Hunter Behavior", "[Mission2]") {
     REQUIRE(pMission != nullptr);
     pMission->buildNavigationGraph();
     misMgr.setMission(pMission);
+    pMission->start(weaponMgr);
 
     // Verify Player agents faction
     for (size_t i = 0; i < pMission->getSquad()->size(); ++i) {
@@ -3580,19 +3605,31 @@ TEST_CASE("Mission 2 Ped Actions Factions and Hunter Behavior", "[Mission2]") {
         pMission->handleTick(100, 100);
     }
 
-    // 1. Blue faction (peds 8..15) are hunters:
-    // They should auto-equip weapons, engage the player agents, and move towards them
+    // 1. Blue faction (peds 8..15) are hunters targeting Player Squad:
+    // They should march toward Player Squad with weapons holstered while out of range,
+    // and must NOT target nearby Police despite enemy_target_mask == 0x03 (Police | Player),
+    // because enemy_target_mask only governs retaliation-when-hit and line-of-fire obstruction.
     int blueAgentsMoved = 0;
     for (size_t i = 0; i < pMission->numPeds(); ++i) {
         auto *p = pMission->ped(i);
         if (p->id() >= 8 && p->id() <= 15) {
             CHECK(p->getBestRankedWeaponWithAmmo() != nullptr);
-            CHECK(p->selectedWeapon() == nullptr); // Holstered while distant
+            auto *pHos = p->behaviour().getComponent<rs_knl::PlayerHostileBehaviourComponent>();
+            REQUIRE(pHos != nullptr);
+            if (pHos->target() != nullptr) {
+                CHECK(pHos->target()->isOurAgent());
+            }
+            if (p->selectedWeapon() != nullptr) {
+                CHECK(pHos->status() == rs_knl::PlayerHostileBehaviourComponent::kHostileStatusFollowAndShoot);
+            }
             int sx = startPositions[i].x;
             int sy = startPositions[i].y;
             if (p->position().tx != sx || p->position().ty != sy) {
                 blueAgentsMoved++;
             }
+        } else if (p->type() == rs_knl::PedInstance::kPedTypePolice) {
+            CHECK(p->isAlive());
+            CHECK_FALSE(p->isDead());
         }
     }
     // Hostile hunters should have navigated towards player agents
@@ -4005,15 +4042,15 @@ TEST_CASE("Exported GAMEXX.DAT populates type, inventory links, and DOS spatial 
     auto &tactic1 = pMission->tactics().entries[1];
     std::memset(&tactic1, 0, sizeof(tactic1));
     tactic1.faction_id = 1;
-    tactic1.mode = LevelData::kAITacticModeRivalSweep;
+    tactic1.mode = LevelData::kAITacticModeEliminateFaction;
     tactic1.sub_mode = LevelData::kAIFactionPlayer;
     rs_utl::WRITE_LE_UINT16(tactic1.param1, LevelData::kAIFactionPlayer);
 
-    // Also add a Seek & Destroy tactic targeting Faction 2 and verify mode 1 is preserved verbatim (not silently rewritten)
+    // Also add an Agent Command tactic and verify mode 1 is preserved verbatim (not silently rewritten)
     auto &tactic2 = pMission->tactics().entries[2];
     std::memset(&tactic2, 0, sizeof(tactic2));
     tactic2.faction_id = 1;
-    tactic2.mode = LevelData::kAITacticModeSeekDestroy;
+    tactic2.mode = LevelData::kAITacticModeAgentCommand;
     tactic2.sub_mode = 2;
 
     std::filesystem::path tempDir = std::filesystem::temp_directory_path() / "synd_dos_spatial_test";
@@ -4117,9 +4154,9 @@ TEST_CASE("Exported GAMEXX.DAT populates type, inventory links, and DOS spatial 
     // 5. AI Tactics header & mode preservation (no silent mode rewrite on export)
     CHECK(exportedData.tactics.header.num_squads >= 2);
     CHECK(exportedData.tactics.header.peds_per_squad == 8);
-    CHECK(exportedData.tactics.entries[1].mode == LevelData::kAITacticModeRivalSweep);
+    CHECK(exportedData.tactics.entries[1].mode == LevelData::kAITacticModeEliminateFaction);
     CHECK(rs_utl::READ_LE_UINT16(exportedData.tactics.entries[1].param1) == LevelData::kAIFactionPlayer);
-    CHECK(exportedData.tactics.entries[2].mode == LevelData::kAITacticModeSeekDestroy);
+    CHECK(exportedData.tactics.entries[2].mode == LevelData::kAITacticModeAgentCommand);
     CHECK(exportedData.tactics.entries[2].sub_mode == 2);
 
     // 6. Reloading in MissionManager also reconstructs the added agent cleanly
@@ -4128,6 +4165,400 @@ TEST_CASE("Exported GAMEXX.DAT populates type, inventory links, and DOS spatial 
     CHECK(pReloaded->numPeds() == origPedCount + 1);
     misMgr.destroyMission();
     std::filesystem::remove_all(tempDir);
+}
+
+TEST_CASE("Mission::start equips enemy squads via DOS AIMissionHeader parity", "[kernel][mission][weapons]") {
+    rs_eng::AppContext appCtx;
+    auto pSys = rs_eng::System::createSystem();
+    initTestDataFolders();
+    rs_eng::AnimationManager animMgr;
+    rs_eng::OriginalFilesAnimationLoader animLoader;
+    animLoader.loadAnimations(animMgr);
+    rs_knl::ModManager modMgr;
+    modMgr.reset();
+    rs_knl::WeaponManager weaponMgr;
+    weaponMgr.reset();
+    rs_knl::AgentManager agentMgr;
+    agentMgr.setModManager(&modMgr);
+    agentMgr.setWeaponManager(&weaponMgr);
+    agentMgr.reset();
+    rs_eng::TileManager tileMgr;
+    REQUIRE(tileMgr.loadTiles());
+    rs_knl::MissionManager misMgr(&tileMgr);
+
+    LevelData::LevelDataAll baseLevel;
+    REQUIRE(misMgr.load_level_data(2, baseLevel));
+
+    // 1. Research-scaled mode (wpn == 0): uses DOS ladder Pistol < LongRange < Shotgun < Uzi < Minigun
+    {
+        LevelData::LevelDataAll scaledData = baseLevel;
+        scaledData.tactics.header.num_squads = 5;
+        scaledData.tactics.header.peds_per_squad = 8;
+        scaledData.tactics.header.wpn = 0;
+        scaledData.tactics.header.has_time_bomb = 0;
+        scaledData.tactics.header.has_persuadertron = 0;
+
+        rs_knl::Mission *pMission = misMgr.create_mission(scaledData);
+        REQUIRE(pMission != nullptr);
+        misMgr.setMission(pMission);
+
+        auto headerAgents = pMission->collectHeaderControlledEnemyAgents();
+        REQUIRE_FALSE(headerAgents.empty());
+        // create_mission must not inject a static Pistol before Mission::start
+        CHECK(headerAgents[0]->numWeapons() == 0);
+
+        // Default WeaponManager starts with Pistol & Shotgun enabled; unlocking LongRange must still pick Shotgun
+        weaponMgr.enableWeapon(rs_knl::Weapon::LongRange);
+        pMission->start(weaponMgr);
+        REQUIRE(headerAgents[0]->numWeapons() == 1);
+        CHECK(headerAgents[0]->weapon(0)->type() == rs_knl::Weapon::Shotgun);
+
+        // Unlock Uzi -> replaces previous primary weapon on header agents with Uzi
+        weaponMgr.enableWeapon(rs_knl::Weapon::Uzi);
+        pMission->start(weaponMgr);
+        REQUIRE(headerAgents[0]->numWeapons() == 1);
+        CHECK(headerAgents[0]->weapon(0)->type() == rs_knl::Weapon::Uzi);
+
+        // Unlock Minigun -> picks Minigun
+        weaponMgr.enableWeapon(rs_knl::Weapon::Minigun);
+        pMission->start(weaponMgr);
+        REQUIRE(headerAgents[0]->numWeapons() == 1);
+        CHECK(headerAgents[0]->weapon(0)->type() == rs_knl::Weapon::Minigun);
+
+        misMgr.destroyMission();
+    }
+
+    // 2. Fixed AIMissionHeader loadout (wpn=5 Uzi, has_time_bomb=1, has_persuadertron=1, cyber_tier=2, peds_per_squad=2)
+    {
+        LevelData::LevelDataAll fixedData = baseLevel;
+        fixedData.tactics.header.num_squads = 5;
+        fixedData.tactics.header.peds_per_squad = 2;
+        fixedData.tactics.header.cyber_tier = 2;
+        fixedData.tactics.header.has_time_bomb = 1;
+        fixedData.tactics.header.has_persuadertron = 1;
+        fixedData.tactics.header.wpn = 5; // Bullfrog sub_type 0x05 == Uzi
+
+        rs_knl::Mission *pMission = misMgr.create_mission(fixedData);
+        REQUIRE(pMission != nullptr);
+        misMgr.setMission(pMission);
+        pMission->start(weaponMgr);
+
+        CHECK(pMission->techLevel() == 2);
+
+        int fac1Equipped = 0;
+        int fac1Unequipped = 0;
+        for (size_t i = 0; i < pMission->numPeds(); ++i) {
+            auto *p = pMission->ped(i);
+            if (!p || p->type() != rs_knl::PedInstance::kPedTypeAgent || p->isOurAgent()) continue;
+            if (p->factionId() == 1) {
+                if (pMission->isHeaderControlledEnemyAgent(p)) {
+                    fac1Equipped++;
+                    CHECK(p->cyberwareTier() == 2);
+                    CHECK(p->getModsInfoBitmask() == 0x1554);
+                    CHECK(p->hasWeapon(rs_knl::Weapon::Uzi));
+                    CHECK(p->hasWeapon(rs_knl::Weapon::TimeBomb));
+                    CHECK(p->hasWeapon(rs_knl::Weapon::Persuadatron));
+                } else {
+                    fac1Unequipped++;
+                    CHECK(p->cyberwareTier() == 0);
+                    CHECK(p->numWeapons() == 0);
+                }
+            }
+        }
+        CHECK(fac1Equipped == 2);
+        CHECK(fac1Unequipped > 0);
+
+        misMgr.destroyMission();
+    }
+
+    // 3. num_squads == 1 (only Player Squad): zero enemy squads touched, no Pistol fallback
+    {
+        weaponMgr.destroy();
+        LevelData::LevelDataAll noEnemySquadData = baseLevel;
+        noEnemySquadData.tactics.header.num_squads = 1;
+        noEnemySquadData.tactics.header.peds_per_squad = 8;
+        noEnemySquadData.tactics.header.wpn = 5;
+        noEnemySquadData.tactics.header.has_time_bomb = 1;
+
+        rs_knl::Mission *pMission = misMgr.create_mission(noEnemySquadData);
+        REQUIRE(pMission != nullptr);
+        misMgr.setMission(pMission);
+        CHECK(pMission->collectHeaderControlledEnemyAgents().empty());
+
+        pMission->start(weaponMgr);
+        for (size_t i = pMission->getSquad()->size(); i < pMission->numPeds(); ++i) {
+            auto *p = pMission->ped(i);
+            if (p && p->type() == rs_knl::PedInstance::kPedTypeAgent && !p->isOurAgent()) {
+                CHECK(p->numWeapons() == 0);
+            }
+        }
+
+        misMgr.destroyMission();
+    }
+
+    // 4. Fixed wpn == 7 equips Laser in Vanilla Syndicate
+    {
+        LevelData::LevelDataAll laserData = baseLevel;
+        laserData.tactics.header.num_squads = 5;
+        laserData.tactics.header.peds_per_squad = 8;
+        laserData.tactics.header.wpn = 7;
+
+        rs_knl::Mission *pMission = misMgr.create_mission(laserData);
+        REQUIRE(pMission != nullptr);
+        misMgr.setMission(pMission);
+        pMission->start(weaponMgr);
+
+        auto headerAgents = pMission->collectHeaderControlledEnemyAgents();
+        REQUIRE_FALSE(headerAgents.empty());
+        CHECK(headerAgents[0]->hasWeapon(rs_knl::Weapon::Laser));
+
+        misMgr.destroyMission();
+    }
+
+    // 5. American Revolt GAME05.DAT (wpn == 7, cyber_tier == 3, has_time_bomb == 1) assigns random heavy weapon [3..9]
+    {
+        const std::filesystem::path arDir = "synd/DATADISK/DATA";
+        if (std::filesystem::exists(arDir) && rs_utl::File::hasAmericanRevoltData(arDir)) {
+            struct RestoreDataGuard {
+                ~RestoreDataGuard() { initTestDataFolders(); }
+            } restoreGuard;
+            rs_utl::File::setOriginalDataFolder(arDir.string());
+
+            LevelData::LevelDataAll arData;
+            REQUIRE(misMgr.load_level_data(5, arData));
+            CHECK(arData.tactics.header.wpn == 7);
+            CHECK(arData.tactics.header.cyber_tier == 3);
+            CHECK(arData.tactics.header.has_time_bomb == 1);
+
+            rs_knl::Mission *pMission = misMgr.create_mission(arData);
+            REQUIRE(pMission != nullptr);
+            misMgr.setMission(pMission);
+            pMission->start(weaponMgr);
+
+            auto headerAgents = pMission->collectHeaderControlledEnemyAgents();
+            REQUIRE_FALSE(headerAgents.empty());
+            for (auto *ag : headerAgents) {
+                CHECK(ag->cyberwareTier() == 3);
+                CHECK(ag->hasWeapon(rs_knl::Weapon::TimeBomb));
+                REQUIRE(ag->numWeapons() >= 1);
+                auto wt = ag->weapon(0)->type();
+                bool inRange = (wt == rs_knl::Weapon::GaussGun || wt == rs_knl::Weapon::Shotgun ||
+                                wt == rs_knl::Weapon::Uzi || wt == rs_knl::Weapon::Minigun ||
+                                wt == rs_knl::Weapon::Laser || wt == rs_knl::Weapon::Flamer ||
+                                wt == rs_knl::Weapon::LongRange);
+                CHECK(inRange);
+            }
+
+            misMgr.destroyMission();
+        }
+    }
+
+    // 6. exportMissionToBinary round-trips AIMissionHeader loadout fields and leaves unkn1[0]/mods_info zeroed
+    {
+        LevelData::LevelDataAll exportSrc = baseLevel;
+        exportSrc.tactics.header.num_squads = 5;
+        exportSrc.tactics.header.peds_per_squad = 4;
+        exportSrc.tactics.header.cyber_tier = 3;
+        exportSrc.tactics.header.has_time_bomb = 1;
+        exportSrc.tactics.header.has_persuadertron = 1;
+        exportSrc.tactics.header.wpn = 6; // Minigun
+
+        rs_knl::Mission *pMission = misMgr.create_mission(exportSrc);
+        REQUIRE(pMission != nullptr);
+        misMgr.setMission(pMission);
+
+        auto tmpDir = std::filesystem::temp_directory_path() / "resynd_test_header_roundtrip";
+        std::filesystem::create_directories(tmpDir);
+        auto outGame = (tmpDir / "game02.dat").string();
+        REQUIRE(rs_knl::MissionManager::exportMissionToBinary(pMission, 2, outGame));
+
+        LevelData::LevelDataAll reloaded{};
+        REQUIRE(misMgr.load_level_data(2, reloaded, outGame));
+        CHECK(reloaded.mapinfos.unkn1[0] == 0);
+        CHECK(reloaded.tactics.header.peds_per_squad == 8);
+        CHECK(reloaded.tactics.header.cyber_tier == 3);
+        CHECK(reloaded.tactics.header.has_time_bomb == 1);
+        CHECK(reloaded.tactics.header.has_persuadertron == 1);
+        CHECK(reloaded.tactics.header.wpn == 6);
+        CHECK(rs_utl::READ_LE_UINT16(reloaded.people[8].mods_info) == 0);
+
+        misMgr.destroyMission();
+        std::filesystem::remove_all(tmpDir);
+    }
+}
+
+TEST_CASE("DOS export compatibility, Cars.unkn5 train linkage, and Scenarios 0x03/0x04/0x0B/0x0C", "[MissionManager]") {
+    rs_eng::AppContext appCtx;
+    auto pSys = rs_eng::System::createSystem();
+    initTestDataFolders();
+    rs_eng::AnimationManager animMgr;
+    rs_eng::OriginalFilesAnimationLoader animLoader;
+    animLoader.loadAnimations(animMgr);
+    rs_knl::ModManager modMgr;
+    modMgr.reset();
+    rs_knl::WeaponManager weaponMgr;
+    weaponMgr.reset();
+    rs_knl::AgentManager agentMgr;
+    agentMgr.setModManager(&modMgr);
+    agentMgr.setWeaponManager(&weaponMgr);
+    agentMgr.reset();
+    rs_eng::TileManager tileMgr;
+    REQUIRE(tileMgr.loadTiles());
+    rs_knl::MissionManager misMgr(&tileMgr);
+
+    // 1. Export writes People.unkn14[2..3], Cars.speed, Statics.unkn20, AIMissionHeader unkn2/unkn6
+    LevelData::LevelDataAll baseLevel;
+    REQUIRE(misMgr.load_level_data(22, baseLevel)); // Siberia has trains, cars, statics
+    baseLevel.tactics.header.ai_tick_interval = 12;
+    baseLevel.tactics.header.enemy_target_mask = LevelData::kAITargetPlayer | LevelData::kAITargetPolice;
+
+    rs_knl::Mission *pMission = misMgr.create_mission(baseLevel);
+    REQUIRE(pMission != nullptr);
+    misMgr.setMission(pMission);
+
+    // Verify Siberia trains linked properly via Cars.unkn5
+    int headCount = 0;
+    int linkedBodies = 0;
+    for (size_t vi = 0; vi < pMission->numVehicles(); ++vi) {
+        if (auto *pHead = dynamic_cast<rs_knl::TrainHead *>(pMission->vehicle(vi))) {
+            headCount++;
+            rs_knl::TrainBody *curr = pHead->getNext();
+            while (curr) {
+                linkedBodies++;
+                curr = curr->getNext();
+            }
+        }
+    }
+    CHECK(headCount >= 1);
+    CHECK(linkedBodies >= 4);
+
+    // Add one ground weapon and configure Scenarios 0x03, 0x04, 0x0B, 0x0C on an existing non-agent ped
+    rs_knl::PedInstance *pTestPed = nullptr;
+    rs_knl::PedInstance *pOtherPed = nullptr;
+    int otherPedVecIdx = -1;
+    for (size_t pi = 0; pi < pMission->numPeds(); ++pi) {
+        auto *p = pMission->ped(pi);
+        if (!p || p->isOurAgent()) continue;
+        if (!pTestPed && !p->inVehicle()) {
+            pTestPed = p;
+        } else if (pTestPed && !pOtherPed) {
+            pOtherPed = p;
+            otherPedVecIdx = static_cast<int>(pi);
+            break;
+        }
+    }
+    REQUIRE(pTestPed != nullptr);
+    REQUIRE(pOtherPed != nullptr);
+
+    rs_knl::WeaponInstance *pGroundWpn = pMission->spawnGroundWeapon(rs_knl::Weapon::Pistol, pTestPed->position());
+    REQUIRE(pGroundWpn != nullptr);
+    int groundWpnIdx = static_cast<int>(pMission->numWeaponsOnGround()) - 1;
+
+    std::vector<rs_knl::ScriptStep> steps;
+    {
+        rs_knl::ScriptStep s3;
+        s3.type = LevelData::kScenarioTypeUseObject;
+        s3.targetEntityId = groundWpnIdx;
+        steps.push_back(s3);
+
+        rs_knl::ScriptStep s4;
+        s4.type = LevelData::kScenarioTypeFollowPed;
+        s4.targetEntityId = otherPedVecIdx;
+        steps.push_back(s4);
+
+        rs_knl::ScriptStep s11;
+        s11.type = LevelData::kScenarioTypeHold;
+        s11.param = 400;
+        steps.push_back(s11);
+
+        rs_knl::ScriptStep s12;
+        s12.type = LevelData::kScenarioTypeExplosion;
+        s12.targetPos = rs_knl::TilePoint(20, 20, 2);
+        steps.push_back(s12);
+    }
+    pTestPed->setScriptSteps(steps);
+    rs_knl::MissionManager::buildScriptedActionsForPed(pMission, pTestPed);
+
+    auto tmpDir = std::filesystem::temp_directory_path() / "resynd_test_dos_compat";
+    std::filesystem::create_directories(tmpDir);
+    auto outGame = (tmpDir / "game22.dat").string();
+    REQUIRE(rs_knl::MissionManager::exportMissionToBinary(pMission, 22, outGame));
+
+    LevelData::LevelDataAll reloaded{};
+    REQUIRE(misMgr.load_level_data(22, reloaded, outGame));
+
+    CHECK(reloaded.tactics.header.ai_tick_interval == 12);
+    CHECK(reloaded.tactics.header.enemy_target_mask == (LevelData::kAITargetPlayer | LevelData::kAITargetPolice));
+
+    // Squad agents unkn14[2..3] == 32
+    CHECK(reloaded.people[0].unkn14[2] == 32);
+    CHECK(reloaded.people[0].unkn14[3] == 32);
+
+    // Vehicles have DOS speeds & train carriages have Cars.unkn5 parent linkage
+    bool checkedTrainSpeed = false;
+    bool checkedCarriageLink = false;
+    for (size_t i = 0; i < 64; ++i) {
+        if (reloaded.cars[i].type == 0x02) {
+            if (reloaded.cars[i].sub_type == rs_knl::Vehicle::kVehicleTypeTrainHead) {
+                CHECK(reloaded.cars[i].speed == 160);
+                checkedTrainSpeed = true;
+            } else if (reloaded.cars[i].sub_type == rs_knl::Vehicle::kVehicleTypeTrainBody) {
+                CHECK(reloaded.cars[i].speed == 0);
+                uint16_t parentOff = rs_utl::READ_LE_UINT16(reloaded.cars[i].unkn5 + 2);
+                CHECK(parentOff >= 0x5C02);
+                CHECK(parentOff < 0x6682);
+                checkedCarriageLink = true;
+            }
+        }
+    }
+    CHECK(checkedTrainSpeed);
+    CHECK(checkedCarriageLink);
+
+    // Statics have non-zero DOS unkn20 HP defaults (except sub_type 0x0B)
+    bool checkedStatic = false;
+    for (size_t i = 0; i < 400; ++i) {
+        if (reloaded.statics[i].desc != 0 && reloaded.statics[i].sub_type != 0x0B) {
+            CHECK(rs_utl::READ_LE_UINT32(reloaded.statics[i].unkn20) > 0);
+            checkedStatic = true;
+            break;
+        }
+    }
+    CHECK(checkedStatic);
+
+    // Reloaded mission preserves Scenarios 0x03/0x04/0x0B/0x0C and executes explosion trigger safely
+    uint16_t reloadedPedId = pTestPed->id();
+    misMgr.destroyMission();
+
+    rs_knl::Mission *pReloadedMission = misMgr.create_mission(reloaded);
+    REQUIRE(pReloadedMission != nullptr);
+    misMgr.setMission(pReloadedMission);
+
+    rs_knl::PedInstance *pReloadedPed = nullptr;
+    for (size_t pi = 0; pi < pReloadedMission->numPeds(); ++pi) {
+        if (pReloadedMission->ped(pi) && pReloadedMission->ped(pi)->id() == reloadedPedId) {
+            pReloadedPed = pReloadedMission->ped(pi);
+            break;
+        }
+    }
+    REQUIRE(pReloadedPed != nullptr);
+    REQUIRE(pReloadedPed->scriptSteps().size() >= 4);
+    CHECK(pReloadedPed->scriptSteps()[0].type == LevelData::kScenarioTypeUseObject);
+    CHECK(pReloadedPed->scriptSteps()[0].targetEntityId == groundWpnIdx);
+    CHECK(pReloadedPed->scriptSteps()[1].type == LevelData::kScenarioTypeFollowPed);
+    CHECK(pReloadedPed->scriptSteps()[2].type == LevelData::kScenarioTypeHold);
+    CHECK(pReloadedPed->scriptSteps()[3].type == LevelData::kScenarioTypeExplosion);
+    CHECK(pReloadedPed->scriptSteps()[3].targetPos.tx == 20);
+    CHECK(pReloadedPed->scriptSteps()[3].targetPos.ty == 20);
+
+    // TriggerExplosionAction directly spawns explosion SFX without crashing
+    size_t sfxBefore = pReloadedMission->numSfxObjects();
+    rs_knl::TriggerExplosionAction expAct(rs_knl::TilePoint(20, 20, 2));
+    expAct.execute(50, pReloadedMission, pReloadedPed);
+    CHECK(expAct.isFinished());
+    CHECK(pReloadedMission->numSfxObjects() > sfxBefore);
+
+    misMgr.destroyMission();
+    std::filesystem::remove_all(tmpDir);
 }
 
 

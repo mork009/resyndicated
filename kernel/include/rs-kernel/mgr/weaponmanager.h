@@ -56,6 +56,10 @@ public:
     void reset();
     //! Cheating mode to enable all weapons
     void cheatEnableAllWeapons();
+    //! Reset available weapons to campaign-start defaults without recreating Weapon definitions
+    void resetAvailableWeapons();
+    //! Apply playtest research level (0=None/Shotgun, 1=Mid-Level/Uzi, 2=Maximum/Minigun)
+    void applyResearchLevel(int level);
     //! Enable weapon of given type
     void enableWeapon(Weapon::WeaponType wt);
     //! Returns the list of currently available weapons

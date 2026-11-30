@@ -75,62 +75,62 @@ MESSAGE ENDS.
 
 | Ped Index | Type | Health | Spawn Tile (X, Y, Z) | Assigned Vehicle | Initial State & Weapons | Scripted Actions / AI |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Ped #8 | Enemy Agent (Faction 1: Blue) | 16 HP | (99, 59, 3) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #9 | Enemy Agent (Faction 1: Blue) | 16 HP | (96, 64, 3) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #10 | Enemy Agent (Faction 1: Blue) | 16 HP | (85, 52, 3) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #11 | Enemy Agent (Faction 1: Blue) | 16 HP | (79, 60, 3) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #12 | Enemy Agent (Faction 1: Blue) | 16 HP | (76, 52, 3) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #13 | Enemy Agent (Faction 1: Blue) | 16 HP | (82, 45, 3) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #14 | Enemy Agent (Faction 1: Blue) | 16 HP | (82, 35, 3) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #15 | Enemy Agent (Faction 1: Blue) | 16 HP | (90, 49, 3) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #16 | Enemy Agent (Faction 2: Orange) | 16 HP | (88, 45, 3) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #17 | Enemy Agent (Faction 2: Orange) | 16 HP | (74, 33, 3) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #18 | Enemy Agent (Faction 2: Orange) | 16 HP | (63, 31, 3) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #19 | Enemy Agent (Faction 2: Orange) | 16 HP | (59, 37, 3) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #20 | Enemy Agent (Faction 2: Orange) | 16 HP | (61, 53, 3) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #21 | Enemy Agent (Faction 2: Orange) | 16 HP | (69, 45, 3) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #22 | Enemy Agent (Faction 2: Orange) | 16 HP | (70, 36, 3) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #23 | Enemy Agent (Faction 2: Orange) | 16 HP | (60, 34, 3) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #24 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (33, 20, 2) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #25 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (35, 25, 2) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #26 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (25, 31, 2) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #27 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (26, 48, 3) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #28 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (37, 45, 3) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #29 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (28, 22, 2) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #30 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (20, 22, 2) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #31 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (29, 68, 5) | None | Stationary Sentry (Default: Pistol) | Faction 3 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #32 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (41, 74, 5) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #33 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (76, 59, 3) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #34 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (67, 61, 3) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #35 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (96, 59, 3) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #36 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (82, 41, 3) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #37 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (72, 38, 3) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #38 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (56, 29, 3) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #39 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (51, 21, 3) | None | Stationary Sentry (Default: Pistol) | Faction 4 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #40 | Enemy Agent (Faction 5: Purple) | 16 HP | (59, 16, 3) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #41 | Enemy Agent (Faction 5: Purple) | 16 HP | (39, 15, 2) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #42 | Enemy Agent (Faction 5: Purple) | 16 HP | (20, 34, 2) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #43 | Enemy Agent (Faction 5: Purple) | 16 HP | (24, 29, 2) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #44 | Enemy Agent (Faction 5: Purple) | 16 HP | (52, 54, 3) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #45 | Enemy Agent (Faction 5: Purple) | 16 HP | (56, 41, 3) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #46 | Enemy Agent (Faction 5: Purple) | 16 HP | (54, 33, 3) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #47 | Enemy Agent (Faction 5: Purple) | 16 HP | (44, 21, 3) | None | Stationary Sentry (Default: Pistol) | Faction 5 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #48 | Enemy Agent (Faction 6: Grey) | 16 HP | (68, 24, 3) | None | Stationary Sentry (Default: Pistol) | Faction 6 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #49 | Enemy Agent (Faction 6: Grey) | 16 HP | (70, 37, 3) | None | Stationary Sentry (Default: Pistol) | Faction 6 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #50 | Enemy Agent (Faction 6: Grey) | 16 HP | (85, 60, 3) | None | Stationary Sentry (Default: Pistol) | Faction 6 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #51 | Enemy Agent (Faction 6: Grey) | 16 HP | (95, 52, 3) | None | Stationary Sentry (Default: Pistol) | Faction 6 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #52 | Enemy Agent (Faction 6: Grey) | 16 HP | (98, 62, 3) | None | Stationary Sentry (Default: Pistol) | Faction 6 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #53 | Enemy Agent (Faction 6: Grey) | 16 HP | (98, 52, 3) | None | Stationary Sentry (Default: Pistol) | Faction 6 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #54 | Enemy Agent (Faction 6: Grey) | 16 HP | (59, 29, 3) | None | Stationary Sentry (Default: Pistol) | Faction 6 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #55 | Enemy Agent (Faction 6: Grey) | 16 HP | (55, 37, 3) | None | Stationary Sentry (Default: Pistol) | Faction 6 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #56 | Enemy Agent (Faction 7: Cyan) | 16 HP | (55, 54, 3) | None | Stationary Sentry (Default: Pistol) | Faction 7 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #57 | Enemy Agent (Faction 7: Cyan) | 16 HP | (42, 38, 3) | None | Stationary Sentry (Default: Pistol) | Faction 7 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #58 | Enemy Agent (Faction 7: Cyan) | 16 HP | (40, 19, 2) | None | Stationary Sentry (Default: Pistol) | Faction 7 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #59 | Enemy Agent (Faction 7: Cyan) | 16 HP | (57, 21, 3) | None | Stationary Sentry (Default: Pistol) | Faction 7 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #60 | Enemy Agent (Faction 7: Cyan) | 16 HP | (68, 30, 3) | None | Stationary Sentry (Default: Pistol) | Faction 7 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #61 | Enemy Agent (Faction 7: Cyan) | 16 HP | (67, 38, 3) | None | Stationary Sentry (Default: Pistol) | Faction 7 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #62 | Enemy Agent (Faction 7: Cyan) | 16 HP | (40, 52, 2) | None | Stationary Sentry (Default: Pistol) | Faction 7 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #63 | Enemy Agent (Faction 7: Cyan) | 16 HP | (36, 56, 2) | None | Stationary Sentry (Default: Pistol) | Faction 7 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
+| Ped #8 | Enemy Agent (Faction 1: Blue) | 16 HP | (99, 59, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #9 | Enemy Agent (Faction 1: Blue) | 16 HP | (96, 64, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #10 | Enemy Agent (Faction 1: Blue) | 16 HP | (85, 52, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #11 | Enemy Agent (Faction 1: Blue) | 16 HP | (79, 60, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #12 | Enemy Agent (Faction 1: Blue) | 16 HP | (76, 52, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #13 | Enemy Agent (Faction 1: Blue) | 16 HP | (82, 45, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #14 | Enemy Agent (Faction 1: Blue) | 16 HP | (82, 35, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #15 | Enemy Agent (Faction 1: Blue) | 16 HP | (90, 49, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #16 | Enemy Agent (Faction 2: Orange) | 16 HP | (88, 45, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 2 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #17 | Enemy Agent (Faction 2: Orange) | 16 HP | (74, 33, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 2 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #18 | Enemy Agent (Faction 2: Orange) | 16 HP | (63, 31, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 2 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #19 | Enemy Agent (Faction 2: Orange) | 16 HP | (59, 37, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 2 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #20 | Enemy Agent (Faction 2: Orange) | 16 HP | (61, 53, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 2 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #21 | Enemy Agent (Faction 2: Orange) | 16 HP | (69, 45, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 2 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #22 | Enemy Agent (Faction 2: Orange) | 16 HP | (70, 36, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 2 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #23 | Enemy Agent (Faction 2: Orange) | 16 HP | (60, 34, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 2 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #24 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (33, 20, 2) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 3 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #25 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (35, 25, 2) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 3 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #26 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (25, 31, 2) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 3 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #27 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (26, 48, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 3 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #28 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (37, 45, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 3 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #29 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (28, 22, 2) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 3 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #30 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (20, 22, 2) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 3 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #31 | Enemy Agent (Faction 3: Yellow A) | 16 HP | (29, 68, 5) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 3 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #32 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (41, 74, 5) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 4 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #33 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (76, 59, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 4 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #34 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (67, 61, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 4 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #35 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (96, 59, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 4 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #36 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (82, 41, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 4 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #37 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (72, 38, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 4 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #38 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (56, 29, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 4 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #39 | Enemy Agent (Faction 4: Yellow B) | 16 HP | (51, 21, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 4 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #40 | Enemy Agent (Faction 5: Purple) | 16 HP | (59, 16, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 5 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #41 | Enemy Agent (Faction 5: Purple) | 16 HP | (39, 15, 2) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 5 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #42 | Enemy Agent (Faction 5: Purple) | 16 HP | (20, 34, 2) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 5 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #43 | Enemy Agent (Faction 5: Purple) | 16 HP | (24, 29, 2) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 5 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #44 | Enemy Agent (Faction 5: Purple) | 16 HP | (52, 54, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 5 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #45 | Enemy Agent (Faction 5: Purple) | 16 HP | (56, 41, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 5 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #46 | Enemy Agent (Faction 5: Purple) | 16 HP | (54, 33, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 5 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #47 | Enemy Agent (Faction 5: Purple) | 16 HP | (44, 21, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 5 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #48 | Enemy Agent (Faction 6: Grey) | 16 HP | (68, 24, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 6 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #49 | Enemy Agent (Faction 6: Grey) | 16 HP | (70, 37, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 6 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #50 | Enemy Agent (Faction 6: Grey) | 16 HP | (85, 60, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 6 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #51 | Enemy Agent (Faction 6: Grey) | 16 HP | (95, 52, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 6 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #52 | Enemy Agent (Faction 6: Grey) | 16 HP | (98, 62, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 6 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #53 | Enemy Agent (Faction 6: Grey) | 16 HP | (98, 52, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 6 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #54 | Enemy Agent (Faction 6: Grey) | 16 HP | (59, 29, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 6 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #55 | Enemy Agent (Faction 6: Grey) | 16 HP | (55, 37, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 6 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #56 | Enemy Agent (Faction 7: Cyan) | 16 HP | (55, 54, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 7 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #57 | Enemy Agent (Faction 7: Cyan) | 16 HP | (42, 38, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 7 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #58 | Enemy Agent (Faction 7: Cyan) | 16 HP | (40, 19, 2) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 7 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #59 | Enemy Agent (Faction 7: Cyan) | 16 HP | (57, 21, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 7 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #60 | Enemy Agent (Faction 7: Cyan) | 16 HP | (68, 30, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 7 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #61 | Enemy Agent (Faction 7: Cyan) | 16 HP | (67, 38, 3) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 7 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #62 | Enemy Agent (Faction 7: Cyan) | 16 HP | (40, 52, 2) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 7 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #63 | Enemy Agent (Faction 7: Cyan) | 16 HP | (36, 56, 2) | None | Stationary Sentry (Header Loadout: Minigun, Cyber V3) | Faction 7 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
 | Ped #64 | Guard | 16 HP | (49, 51, 9) | None | Standing (Equipped: Gauss Gun (#0), Gauss Gun (#1), Gauss Gun (#2)) | Reset / Loop Scripted Action Queue |
 | Ped #65 | Guard | 16 HP | (49, 51, 6) | None | Standing (Equipped: Minigun (#3)) | Reset / Loop Scripted Action Queue |
 | Ped #66 | Guard | 16 HP | (49, 44, 9) | None | Standing (Equipped: Gauss Gun (#4), Gauss Gun (#5), Gauss Gun (#6)) | Reset / Loop Scripted Action Queue |
@@ -141,73 +141,90 @@ MESSAGE ENDS.
 | Ped #71 | Guard | 16 HP | (81, 27, 3) | None | Standing (Equipped: Gauss Gun (#15), Long Range Rifle (#16)) | Reset / Loop Scripted Action Queue |
 | Ped #72 | Guard | 16 HP | (80, 31, 3) | None | Standing (Equipped: Minigun (#13)) | Reset / Loop Scripted Action Queue |
 
-* **Note on Enemy Agent Loadouts & Behavior**: NPC weapon assignments are loaded statically from mission level data and are not scaled or randomized by player research progress. Enemy agents without a pre-assigned weapon in level data automatically receive a default loaded Pistol at mission start. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
+* **Note on Enemy Agent Loadouts & Behavior**: Enemy syndicate agents in header-controlled squads (`1 .. num_squads - 1`, up to `peds_per_squad` per squad) receive their primary weapon, cyberware tier, and optional Time Bomb or Persuadertron from **Global Faction Properties** (Section 5.1). Agents outside those slots retain their static level-data inventory with no automatic Pistol fallback. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
 
 ---
 
-## 5. Enemy Faction AI Tactics
+## 5. Enemy Faction Properties
 
-**AI Header Config**: `num_squads = 8`, `peds_per_squad = 8`, `max_rush_factions = 6`
+### 5.1 Global Faction Properties
 
-### 5.1 Active Faction Deployments & Effective Resolution
+| Property | Value | Raw Field |
+| :--- | :--- | :--- |
+| **Active Corporate Squads** | 8 total (Player + 7 rival squad(s)) | `num_squads = 8` |
+| **Agents per Squad** | 8 | `peds_per_squad = 8` |
+| **Enemy Cyberware** | Tier 3: Apex Cybernetics (V3) | `cyber_tier = 3` |
+| **Enemy Weapon** | Minigun | `wpn = 6` |
+| **Equip Time Bomb** | No | `has_time_bomb = 0` |
+| **Equip Persuadertron** | No | `has_persuadertron = 0` |
+| **AI Eval Cadence** | 0 ticks (every tick) | `ai_tick_interval = 0` |
+| **Enemy Targets** | Player (`0x02`) | `enemy_target_mask = 0x02` |
+| **Default Fallback (`Tactic #0`)** | Eliminate Faction (Target: Player Squad) | `mode = 3, faction_id = 255, param1 = 0` |
 
-#### Faction 1 (Blue Syndicate) (8 agents: Peds #8–#15)
+### 5.2 Faction-Specific Properties (Execution Chains)
 
-* **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #1 *(Wildcard (Generic Pool - Sequential Claim))*
-* **Execution Chain**:
-  1. **Tactic #1** [Wildcard / Objective Sweep]: Target: Player Squad
-
-#### Faction 2 (Orange Syndicate) (8 agents: Peds #16–#23)
-
-* **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #1 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
-* **Execution Chain**:
-  1. **Tactic #1** [Wildcard / Objective Sweep]: Target: Player Squad
-
-#### Faction 3 (Yellow Syndicate A) (8 agents: Peds #24–#31)
+#### Faction 1 (Blue Syndicate) (8 agent(s): Peds #8–#15)
 
 * **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #1 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
-* **Execution Chain**:
-  1. **Tactic #1** [Wildcard / Objective Sweep]: Target: Player Squad
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #1 *(Wildcard (Generic Pool - Sequential Claim))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Sequential Claim)`: **Tactic #1 — Eliminate Faction**: Target: Player Squad)
 
-#### Faction 4 (Yellow Syndicate B) (8 agents: Peds #32–#39)
-
-* **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #1 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
-* **Execution Chain**:
-  1. **Tactic #1** [Wildcard / Objective Sweep]: Target: Player Squad
-
-#### Faction 5 (Purple Syndicate) (8 agents: Peds #40–#47)
+#### Faction 2 (Orange Syndicate) (8 agent(s): Peds #16–#23)
 
 * **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #1 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
-* **Execution Chain**:
-  1. **Tactic #1** [Wildcard / Objective Sweep]: Target: Player Squad
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #1 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Wrap-Around Reuse)`: **Tactic #1 — Eliminate Faction**: Target: Player Squad)
 
-#### Faction 6 (Grey Syndicate) (8 agents: Peds #48–#55)
-
-* **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #1 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
-* **Execution Chain**:
-  1. **Tactic #1** [Wildcard / Objective Sweep]: Target: Player Squad
-
-#### Faction 7 (Cyan Syndicate) (8 agents: Peds #56–#63)
+#### Faction 3 (Yellow Syndicate A) (8 agent(s): Peds #24–#31)
 
 * **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #1 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
-* **Execution Chain**:
-  1. **Tactic #1** [Wildcard / Objective Sweep]: Target: Player Squad
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #1 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Wrap-Around Reuse)`: **Tactic #1 — Eliminate Faction**: Target: Player Squad)
 
-### 5.2 Mission AI Tactics Pool
+#### Faction 4 (Yellow Syndicate B) (8 agent(s): Peds #32–#39)
 
-| Tactic # | Chain Role | Faction Owner | Mode | Target / Trigger Details | Next Tactic | Flags |
+* **Idle Movement State**: 8 Stationary Sentry
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #1 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Wrap-Around Reuse)`: **Tactic #1 — Eliminate Faction**: Target: Player Squad)
+
+#### Faction 5 (Purple Syndicate) (8 agent(s): Peds #40–#47)
+
+* **Idle Movement State**: 8 Stationary Sentry
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #1 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Wrap-Around Reuse)`: **Tactic #1 — Eliminate Faction**: Target: Player Squad)
+
+#### Faction 6 (Grey Syndicate) (8 agent(s): Peds #48–#55)
+
+* **Idle Movement State**: 8 Stationary Sentry
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #1 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Wrap-Around Reuse)`: **Tactic #1 — Eliminate Faction**: Target: Player Squad)
+
+#### Faction 7 (Cyan Syndicate) (8 agent(s): Peds #56–#63)
+
+* **Idle Movement State**: 8 Stationary Sentry
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #1 *(Wildcard (Generic Pool - Wrap-Around Reuse))*
+* **Configured Chains**: None (inherits `Wildcard (Generic Pool - Wrap-Around Reuse)`: **Tactic #1 — Eliminate Faction**: Target: Player Squad)
+
+#### Wildcard (Global / All Hostile Factions) (Shared Pool)
+
+* **Chain 1** (starts at Tactic `#1`):
+  1. **[Tactic #1] Eliminate Faction** — Target: Player Squad → *Falls back to Tactic #0 (Eliminate Faction (Target: Player Squad))*
+
+### 5.3 Raw AI Tactics Pool (Slots 0–127)
+
+| Slot | Chain Role | Faction Owner | Tactic Type | Parameters & Target Details | Next | Flags |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
-| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Objective Sweep | Target: Player Squad | Terminal | Active |
-| #1 | Root (Active at Start) | Wildcard (Global) | Objective Sweep | Target: Player Squad | End | Active |
+| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Terminal | Active |
+| #1 | Chain Root | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Tactic #0 (Fallback) | Active |
 
-* **Wildcard Resolution Note**: Unclaimed faction-specific roots (`1..7`) are assigned first; any remaining active hostile faction sequentially claims unclaimed Wildcard (`255`) roots in slot order `1..127` (Pass 1), wrapping around to reuse earlier Wildcard roots (Pass 2) before ever falling back to `Tactic #0`.
+* **Resolution Note**: Squads `1..7` sequentially claim unclaimed explicit (`1..7`) then Wildcard (`255`) chain roots in slots `1..127` (skipping self-targeted Eliminate Faction roots), advance through incomplete root chains while grouped, and fall back to `Tactic #0` when no slot `1..127` chain applies or a chain completes.
 
 ---
 

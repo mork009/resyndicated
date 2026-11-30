@@ -38,6 +38,7 @@ add_executable(test-kernel
     triadtest.cpp
     missionvalidatortest.cpp
     aitacticstest.cpp
+    ../../editor/core/briefing_io.cpp
     ../../editor/core/mission_validator.cpp)
 
 if(WIN32)

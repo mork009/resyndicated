@@ -72,6 +72,8 @@ public:
         kActTypeHit,
         //! Action of resetting scripted action
         kActTypeReset,
+        //! Action of releasing an on-foot ped from scenario script into wandering patrol
+        kActTypeReleaseToWander,
         //! Special action for switching source of actions
         kActTypeSwitch,
         //! Action of shooting
@@ -303,6 +305,7 @@ public:
     WalkToDirectionAction();
 
     void setMaxDistanceToWalk(int distance) { maxDistanceToWalk_ = distance; }
+    void setWanderDrift(bool enable) { wanderDrift_ = enable; }
     //! Suspend action
     bool suspend(PedInstance *pPed);
 protected:
@@ -318,6 +321,9 @@ protected:
     int distWalked_;
     int maxDistanceToWalk_;
     uint32_t blockedElapsed_{0};
+    bool wanderDrift_{false};
+    uint32_t wanderDriftAccumMs_{0};
+    uint32_t wanderRngState_{0};
 };
 
 /*!
@@ -366,6 +372,19 @@ protected:
                     [[maybe_unused]] PedInstance *pPed) override { return true; }
 private:
     ActionSource sourceToReset_;
+};
+
+/*!
+ * Releases an on-foot scripted ped into free-roam wandering patrol,
+ * matching Scenario Type 9 (State 0x1D) in the original engine.
+ */
+class ReleaseToWanderAction : public MovementAction {
+public:
+    ReleaseToWanderAction() : MovementAction(kActTypeReleaseToWander, false, true) {}
+protected:
+    bool doExecute([[maybe_unused]] uint32_t elapsed,
+                    [[maybe_unused]] Mission *pMission,
+                    [[maybe_unused]] PedInstance *pPed) override { return true; }
 };
 
 /*!
@@ -447,6 +466,8 @@ protected:
     WorldPoint targetLastPosW_;
     /*! The distance.*/
     int followDistance_;
+    /*! Direction/bounce tracking for Guard direct-bearing pursuit.*/
+    DirMoveType moveDirdesc_;
 };
 
 /*!
@@ -572,6 +593,37 @@ protected:
     WaitEnum waitType_;
     /*! Duration of waiting.*/
     rs_utl::Timer waitTimer_;
+};
+
+/*!
+ * Scenario 0x04: Wait at current location until the target pedestrian reaches the same tile (or dies).
+ */
+class WaitForPedRendezvousAction : public MovementAction {
+public:
+    explicit WaitForPedRendezvousAction(PedInstance *pTarget);
+
+protected:
+    void doStart(Mission *pMission, PedInstance *pPed) override;
+    bool doExecute(uint32_t elapsed, Mission *pMission, PedInstance *pPed) override;
+
+private:
+    PedInstance *pTarget_;
+    bool arrived_{false};
+    rs_utl::Timer postArrivalTimer_;
+};
+
+/*!
+ * Scenario 0x0C (American Revolt): Trigger an explosion at the target tile (or ped position).
+ */
+class TriggerExplosionAction : public MovementAction {
+public:
+    explicit TriggerExplosionAction(const TilePoint &targetPos);
+
+protected:
+    bool doExecute(uint32_t elapsed, Mission *pMission, PedInstance *pPed) override;
+
+private:
+    TilePoint targetPos_;
 };
 
 /*!

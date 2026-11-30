@@ -72,16 +72,24 @@ TEST_CASE("MissionValidator Collective Baseline & Boundary Tests", "[editor][val
                 }
             }
             INFO("Mission " << mId << " reported " << report.issues.size() << " issue(s)");
-            CHECK(report.passed());
             CHECK(report.errorCount == 0);
-            CHECK(report.warningCount == 0);
-            CHECK(report.issues.empty());
+            if (mId == 36) {
+                // Original GAME36.DAT configures Mode 9 (Persuade Target) with hdr.has_persuadertron == 0
+                for (const auto &iss : report.issues) {
+                    CHECK(iss.severity == rs_win_editor::ValidationSeverity::Warning);
+                    CHECK(iss.message.find("Equip Persuadertron") != std::string::npos);
+                }
+            } else {
+                CHECK(report.passed());
+                CHECK(report.warningCount == 0);
+                CHECK(report.issues.empty());
+            }
 
             misMgr.destroyMission();
         }
     }
 
-    SECTION("Custom Mission 99 Delay Timer and Cybernetic Speed Scaling") {
+    SECTION("Custom Mission 99 Timed Wait and Cybernetic Speed Scaling") {
         if (std::filesystem::exists("synd/SYNDICAT/DATA/custom/game99.dat")) {
             auto ldPtr = std::make_unique<LevelData::LevelDataAll>();
             bool loaded = misMgr.load_level_data(99, *ldPtr, "synd/SYNDICAT/DATA/custom/game99.dat");
@@ -92,12 +100,12 @@ TEST_CASE("MissionValidator Collective Baseline & Boundary Tests", "[editor][val
             misMgr.setMission(m);
             m->buildNavigationGraph();
 
-            // Verify mission properties: Tier 3 enemy cybernetics (if game99 is currently configured with Delay Timer)
+            // Verify mission properties: Tier 3 enemy cybernetics
             int rootBlue = m->getRootTacticIndex(1);
-            if (m->techLevel() == 3 && rootBlue > 0 && m->tactics().entries[rootBlue].mode == LevelData::kAITacticModeDelayTimer) {
+            if (m->techLevel() == 3 && rootBlue > 0 && m->tactics().entries[rootBlue].mode == LevelData::kAITacticModeWaitProximity) {
                 CHECK(m->techLevel() == 3);
                 const auto &rootTactic = m->tactics().entries[rootBlue];
-                CHECK(rootTactic.mode == LevelData::kAITacticModeDelayTimer);
+                CHECK(rootTactic.mode == LevelData::kAITacticModeWaitProximity);
                 CHECK(rs_utl::READ_LE_UINT16(rootTactic.param1) == 50);
 
                 // Simulate ticks 0 to 60 (100ms per tick)
@@ -746,6 +754,110 @@ TEST_CASE("MissionValidator Vehicle Dependencies and Route Step Validation", "[e
     v->setDriver(nullptr);
     v->setHealth(origHealth);
     ped->clearScriptSteps();
+
+    misMgr.destroyMission();
+}
+
+TEST_CASE("MissionValidator flags AI Tactics consistency warnings", "[editor][validator][aitactics]") {
+    rs_eng::AppContext ctx;
+    auto pSys = rs_eng::System::createSystem();
+    initTestDataFolders();
+    rs_eng::AnimationManager animMgr;
+    rs_eng::OriginalFilesAnimationLoader animLoader;
+    animLoader.loadAnimations(animMgr);
+    rs_knl::ModManager modMgr;
+    modMgr.reset();
+    rs_knl::WeaponManager weaponMgr;
+    weaponMgr.reset();
+    rs_knl::AgentManager agentMgr;
+    agentMgr.setModManager(&modMgr);
+    agentMgr.setWeaponManager(&weaponMgr);
+    agentMgr.reset();
+    rs_eng::TileManager tileMgr;
+    REQUIRE(tileMgr.loadTiles());
+    rs_knl::MissionManager misMgr(&tileMgr);
+
+    auto ldPtr = std::make_unique<LevelData::LevelDataAll>();
+    REQUIRE(misMgr.load_level_data(1, *ldPtr));
+    rs_knl::Mission *m = misMgr.create_mission(*ldPtr);
+    REQUIRE(m != nullptr);
+
+    m->clearTactics(-1);
+    m->tactics().header.has_time_bomb = 0;
+    m->tactics().header.has_persuadertron = 0;
+    m->tactics().header.cyber_tier = 0;
+
+    // 1. Unsupported Mode 4 (Blue Chain 1, Step 1)
+    m->addTactic(LevelData::kAIFactionBlue, 4, 0, 0, 0, 0);
+    // 2. Two-step Blue Chain 2: Step 1 = Wait/Proximity, Step 2 = Exit Vehicle without preceding Board Vehicle
+    int nWait = m->addTactic(LevelData::kAIFactionBlue, LevelData::kAITacticModeWaitProximity, 200, 10, 0, 0);
+    int nExit = m->addTactic(LevelData::kAIFactionBlue, LevelData::kAITacticModeAgentCommand, 0, 0, 0, nWait);
+    m->tactics().entries[nExit].sub_mode = LevelData::kAITacticCmdExitVehicle;
+    // 3. Plant Time Bomb without hdr.has_time_bomb
+    m->addTactic(LevelData::kAIFactionBlue, LevelData::kAITacticModePlantTimeBomb, 0, 0, 0, 0);
+    // 4. Persuade Target without has_persuadertron & invalid ped
+    m->addTactic(LevelData::kAIFactionBlue, LevelData::kAITacticModePersuadePed, 2 + 250 * 92, 0, 0, 0);
+    // 5. Self-Destruct with cyber_tier == 0 and non-zero next_tactic
+    int nSelf = m->addTactic(LevelData::kAIFactionBlue, LevelData::kAITacticModeSelfDestruct, 0, 0, 0, 0);
+    m->addTactic(LevelData::kAIFactionBlue, LevelData::kAITacticModeEliminateFaction, 0, 0, 0, nSelf);
+    // 6. Destroy Vehicle targeting missing vehicle
+    m->addTactic(LevelData::kAIFactionBlue, LevelData::kAITacticModeDestroyVehicle, 0x5C02 + 60 * 42, 0, 0, 0);
+    // 7. Split Squad (p1=0) when Orange faction only has 1 root chain (Orange Chain 1, Step 1)
+    m->addTactic(LevelData::kAIFactionOrange, LevelData::kAITacticModeSquadSplitRegroup, 0, 0, 0, 0);
+    // 8. Board Vehicle -> Exit Vehicle -> Exit Vehicle (duplicate exit) -> Plant Time Bomb (ok) vs Board -> Plant Time Bomb (in vehicle)
+    if (m->numVehicles() > 0) {
+        int nBoard3 = m->addTactic(LevelData::kAIFactionYellow1, LevelData::kAITacticModeAgentCommand, 0x5C02, 0, 0, 0);
+        m->tactics().entries[nBoard3].sub_mode = LevelData::kAITacticCmdBoardVehicle;
+        int nExit3a = m->addTactic(LevelData::kAIFactionYellow1, LevelData::kAITacticModeAgentCommand, 0, 0, 0, nBoard3);
+        m->tactics().entries[nExit3a].sub_mode = LevelData::kAITacticCmdExitVehicle;
+        int nExit3b = m->addTactic(LevelData::kAIFactionYellow1, LevelData::kAITacticModeAgentCommand, 0, 0, 0, nExit3a);
+        m->tactics().entries[nExit3b].sub_mode = LevelData::kAITacticCmdExitVehicle;
+
+        int nBoard4 = m->addTactic(LevelData::kAIFactionYellow2, LevelData::kAITacticModeAgentCommand, 0x5C02, 0, 0, 0);
+        m->tactics().entries[nBoard4].sub_mode = LevelData::kAITacticCmdBoardVehicle;
+        m->addTactic(LevelData::kAIFactionYellow2, LevelData::kAITacticModePlantTimeBomb, 0, 0, 0, nBoard4);
+    }
+    // 9. Self-targeted Eliminate Faction & Regroup Squad without Split Squad (Yellow2 Chain 2 & 3)
+    m->addTactic(LevelData::kAIFactionYellow2, LevelData::kAITacticModeEliminateFaction, LevelData::kAIFactionYellow2, 0, 0, 0);
+    m->addTactic(LevelData::kAIFactionYellow2, LevelData::kAITacticModeSquadSplitRegroup, 1, 0, 0, 0);
+
+    auto report = rs_win_editor::MissionValidator::validate(m);
+    auto blockReport = rs_win_editor::MissionValidator::validateAITacticsBlock(*m, m->tactics());
+    CHECK(report.issues.size() == blockReport.issues.size());
+    CHECK(report.hasWarnings());
+
+    auto hasWarningWith = [&](const std::string &descSubstr, const std::string &msgSubstr) {
+        for (const auto &iss : report.issues) {
+            if (iss.severity == rs_win_editor::ValidationSeverity::Warning &&
+                iss.entityDesc.find(descSubstr) != std::string::npos &&
+                iss.message.find(msgSubstr) != std::string::npos) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    for (const auto &iss : report.issues) {
+        CHECK(iss.entityDesc.find("AI Tactic #") == std::string::npos);
+        CHECK(iss.message.find("Next Step #") == std::string::npos);
+    }
+
+    CHECK(hasWarningWith("Faction 1 (Chain 1, Step 1)", "Unsupported Mode #4"));
+    CHECK(hasWarningWith("Faction 1 (Chain 2, Step 2)", "no preceding Board Vehicle"));
+    CHECK(hasWarningWith("Faction 1 (Chain 3, Step 1)", "requires Equip Time Bomb"));
+    CHECK(hasWarningWith("Faction 1 (Chain 4, Step 1)", "requires Equip Persuadertron"));
+    CHECK(hasWarningWith("Faction 1 (Chain 4, Step 1)", "Persuade Target references invalid or missing Pedestrian"));
+    CHECK(hasWarningWith("Faction 1 (Chain 5, Step 1)", "requires Enemy Cyberware Tier >= V1"));
+    CHECK(hasWarningWith("Faction 1 (Chain 5, Step 1)", "Self-Destruct is terminal; subsequent step(s) in this chain will never be reached."));
+    CHECK(hasWarningWith("Faction 1 (Chain 6, Step 1)", "Destroy Vehicle references invalid or missing Vehicle"));
+    CHECK(hasWarningWith("Faction 2 (Chain 1, Step 1)", "requires at least 2 enabled root chains"));
+    if (m->numVehicles() > 0) {
+        CHECK_FALSE(hasWarningWith("Faction 3 (Chain 1, Step 2)", "no preceding Board Vehicle"));
+        CHECK(hasWarningWith("Faction 3 (Chain 1, Step 3)", "no preceding Board Vehicle"));
+        CHECK(hasWarningWith("Faction 4 (Chain 1, Step 2)", "inside a vehicle"));
+    }
+    CHECK(hasWarningWith("Faction 4 (Chain 2, Step 1)", "targets its own faction"));
+    CHECK(hasWarningWith("Faction 4 (Chain 3, Step 1)", "no matching Split Squad"));
 
     misMgr.destroyMission();
 }

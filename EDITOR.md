@@ -147,7 +147,7 @@ Every *Syndicate* mission consists of three compressed binary files linked by **
 2. `mapYY.dat`: Stores the 3D isometric city tilemap (typically 128×128 tiles across 12 playable height layers). Each mission points to a Map ID, so multiple missions can share a single city layout or each use its own custom map.
 3. `missXX.dat` (plus optional `miss1XX.dat` French, `miss2XX.dat` Italian, `miss3XX.dat` German): Stores briefing text, intel costs, and enhancement prices.
 
-Saving uses standard RNC compression, keeping exported missions compatible with both ReSyndicated and original DOS *Syndicate*.
+Saving uses standard RNC compression, keeping exported missions compatible with both ReSyndicated and original *Syndicate*.
 
 > **Protect Your Original Files**: Always keep a backup of your original *Syndicate* `DATA` directory. Saving directly onto campaign mission numbers (`01`–`50`) inside your main `DATA` folder overwrites original campaign files.
 
@@ -172,9 +172,11 @@ Saving uses standard RNC compression, keeping exported missions compatible with 
 
 * **Language & Multi-Language Briefings (`English`, `French`, `Italian`, `German`)**: Edit the **Base Mission Briefing** plus **Level 1–3 Intelligence Intel Texts**. Switching to a language whose briefing file does not exist yet offers to copy your English text as a starting point or use a blank template.
 * **Intel & Enhancement Costs**: Set `Info 1..3 ($)` and `Enh 1..3 ($)` (default `100`, `250`, `400`) charged on the in-game briefing screen.
-* **Mission Cybernetics Tech Level (`0`–`3`)**: Sets the baseline cyberware version (**Tier 0 Unaugmented**, **Tier 1 V1**, **Tier 2 V2**, or **Tier 3 V3**) inherited by all Enemy Agents that do not have a per-agent override enabled:
-  * **Tier 0**: On untouched original campaign missions (`01`–`50`), the game applies world-map progression dynamically; on custom or edited maps, Tier 0 leaves inheriting enemy agents unaugmented.
-  * **Tier 1 / 2 / 3**: Equips inheriting enemy agents with full V1 / V2 / V3 Legs, Arms, Chest, Heart, Eyes, and Brain mods.
+* **Global Enemy Squad Loadout (`Mission -> Enemy Faction Properties... -> Global Faction Properties`)**: Configures cybernetics and standard gear across rival corporate syndicate squads in the mission:
+  * **Enemy Cyberware (`0`–`3`)**: Sets the cyberware tier (**Tier 0 Unaugmented**, **Tier 1 V1**, **Tier 2 V2**, or **Tier 3 V3**) applied to equipped Enemy Agents across rival squads. Tier 1–3 install all matching V1–V3 Legs, Arms, Chest, Heart, Eyes, and Brain mods.
+  * **Enemy Weapon**: Sets the primary weapon assigned to rival syndicate agents (`Research-Scaled` dynamically picks the highest unlocked firearm matching original *Syndicate* progression, or pick a fixed weapon; in *American Revolt*, `Random Heavy` assigns each agent a random heavy weapon from Gauss Gun through Long Range).
+  * **Equip Time Bomb / Equip Persuadertron**: Optionally equips Time Bombs and Persuadertrons on enemy squad agents (required for the **Plant Time Bomb** and **Persuade Target** faction tactics).
+  * **AI Eval Cadence & Enemy Targets**: Configures how frequently enemy tactics re-evaluate (`50ms` per tick) and which entity types (`Player`, `Rivals`, `Police`, `Guards`, `Civilians`, `Criminals`) enemy agents will **retaliate against when attacked** or **fire through when obstructing their line of fire** (primary faction tactics still hunt their assigned faction regardless of this filter).
 * **Environment Palette Behavior**: Mission files do not embed palette numbers inside `gameXX.dat`. Campaign Mission IDs `01`–`50` automatically load their authentic territory palette (for example, Industrial or Snow), while custom missions (`51`–`99`) default to Palette 1 (Temperate Urban).
 
 ---
@@ -219,7 +221,7 @@ ReSyndicated preserves the original mission format's capacity limits (enforced d
 
 ### Inspector Workflow (`Placement Template` vs. `Selected Entity`)
 
-* **Nothing selected**: The Entity panel configures **Placement Template** defaults (orientation, health, movement mode, faction, cyberware, weapons, driver) applied to every new entity placed with `Place (P)`.
+* **Nothing selected**: The Entity panel configures **Placement Template** defaults (orientation, health, movement mode, faction, weapons for non-agents, driver) applied to every new entity placed with `Place (P)`.
 * **Entity selected**: Changes preview immediately on the map while **Apply Changes** and **Cancel** become active. Click **Apply Changes** to commit edits to the Undo stack, or **Cancel** to revert. Attempting to switch tools or select another entity before applying prompts you to Apply, Discard, or Stay.
 * **Preview Box Controls**: Rotate (`↺` / `↻`) entity facing or toggle live animation playback (`▶`/`||`).
 
@@ -258,20 +260,12 @@ Enemy Syndicate agents belong to **7 rival corporate squads of up to 8 agents ea
 
 * **Automatic Slot Management**: When you change an Enemy Agent's faction in the Inspector, the editor automatically assigns it to an open slot for that corporate squad. If a civilian, guard, or police officer happens to occupy one of those slots (common in original Bullfrog missions), the editor transparently relocates that non-agent into general civilian slots without breaking objectives or routes.
 
-#### 3. Enemy Cyberware Inheritance vs. Override
+#### 3. Enemy Squad Cyberware & Loadout Rules
 
-In the Enemy Agent Inspector, **Cyberware** can be set to:
+* **Rival Syndicate Agents**: Enemy Agents automatically inherit their cyberware tier, primary weapon, optional Energy Shield, and optional Persuadertron from `Mission -> Mission Properties...` (applied per rival squad up to the configured **Agents / Squad** limit). Individual per-agent weapon or cyberware overrides are not used for enemy squad agents.
+* **Non-Agent NPCs (`Guards`, `Police`, `Criminals`, `Civilians`)**: Weapons selected in the **Weapons Grid** (up to 8 items) are saved directly with that character and equipped on mission start. Unarmed non-agents do not receive a fallback Pistol.
 
-* **Inherit Mission Tier**: Uses whatever tech level (`0`–`3`) is set in `Mission -> Mission Properties...`.
-* **Override Tier**: Pins that specific agent to Tier 0 (Unaugmented), Tier 1 (V1), Tier 2 (V2), or Tier 3 (V3) regardless of the mission's default tech level (useful for bosses or elite defenders).
-
-#### 4. Enemy Weapons & Fallback Rules
-
-* Weapons selected in an NPC's **Weapons Grid** (up to 8 items) are saved into the mission and equipped verbatim on mission start.
-* **Empty Inventory Fallback**: If an Enemy Agent has **no** weapons assigned, the game will not leave them unarmed—they automatically receive a fallback **Pistol** (and in dynamic campaign missions without static loadouts, may equip top unlocked firearms or Time Bombs matching the player's research).
-* **Guaranteeing Loadouts**: Explicitly assign weapons in the **Weapons Grid** whenever you want enemies to carry specific gear such as Lasers, Gauss Guns, Miniguns, or Flamers.
-
-#### 5. Movement Mode & Dead / Destroyed State
+#### 4. Movement Mode & Dead / Destroyed State
 
 * **Wandering Patrol**: Unscripted live NPCs wander streets randomly (Police roam intersections; Civilians walk until startled; unengaged Enemy Agents patrol).
 * **Stationary Sentry**: Unscripted live NPCs hold their exact position until a hostile enters range/sight or triggers them (ideal for compound guards and ambush agents).
@@ -310,7 +304,7 @@ In the Enemy Agent Inspector, **Cyberware** can be set to:
 
 Routes control scripted paths and actions for **Civilians, Police, Guards, Criminals, and driven Vehicles (including Trains)**.
 
-> **Important**: **Enemy Agents do not use Waypoint Routes** (the editor disables the Route Tool for Enemy Agents). Use **AI Tactics** (`Mission -> AI Tactics...`) to control Enemy Syndicate squads instead.
+> **Important**: **Enemy Agents do not use Waypoint Routes** (the editor disables the Route Tool for Enemy Agents). Use **Enemy Faction Properties** (`Mission -> Enemy Faction Properties...`) to control Enemy Syndicate squads instead.
 
 ### Creating & Editing a Route
 
@@ -356,17 +350,18 @@ Routes control scripted paths and actions for **Civilians, Police, Guards, Crimi
 
 ## 8. Enemy Factions & the AI Tactics System
 
-While non-agent NPCs use Waypoint Routes, **Enemy Syndicate Factions (`1`–`7`)** are controlled by **AI Tactics** (`Mission -> AI Tactics...`, or **Edit Faction AI Tactics...** in an Enemy Agent's Inspector).
+While non-agent NPCs use Waypoint Routes, **Enemy Syndicate Factions (`1`–`7`)** are controlled by **Enemy Faction Properties** (`Mission -> Enemy Faction Properties...`, or **Edit Faction Properties...** in an Enemy Agent's Inspector), organized into **Global Faction Properties** (mission-wide cyberware tier, primary weapon, optional Time Bomb / Persuadertron, AI Eval Cadence, and Enemy Targets retaliation/line-of-fire filter) and **Faction-Specific Properties** (multi-chain tactic authoring).
 
-### Chains, Root Nodes & Reserved `Tactic 0`
+### Multi-Chain Authoring, Root Steps & Reserved `Tactic 0`
 
-* Each mission supports up to **127 authored tactic nodes** (slots `1`–`127`), plus a special reserved fallback slot (**`Tactic 0`**).
-* For any faction (`1`–`7` or **Wildcard**), tactics can be linked into sequential chains:
-  * **`🚩` Root Node**: Starting directive evaluated at mission start.
-  * **`↳` Child Node**: Linked step triggered when a preceding node advances to its **Next Tactic**.
-  * **`[End of Chain / Halt]`**: Setting **Next Tactic** to `[End of Chain / Halt]` has an important nuance:
-    * On **modified original campaign missions**, `Tactic 0` is usually active as a global sweep targeting the player—so advancing off the end of a chain transitions the squad into **`Tactic 0`** (global hunt).
-    * On **new or blank custom maps**, `Tactic 0` starts disabled, so advancing off the end halts. When authoring custom maps, explicitly link triggers or delay timers to a downstream **Seek & Destroy**, **Rival Sweep**, or **Objective Sweep** child node!
+* Each mission supports up to **127 authored tactic steps**, plus a reserved fallback step (**`Tactic 0`**).
+* Factions (`1`–`7` or **Wildcard**) organize tactics into ordered, linear execution chains shown cleanly without global slot numbers (`Chain 1: 🚩 [First Step]` followed by indented `↳ [Child Step]` entries; the Inspector header and Mission Validator reference the selected step locally as `Chain N, Step M`):
+  * **`+ New Chain`**: Starts an independent **🚩 Chain Start** step (`Chain 1`, `Chain 2`, etc.) evaluated at mission start or claimed sequentially when a squad splits.
+  * **`+ Add Step`**: Appends or inserts an indented **↳ Child Step** right after the selected step; chain links are maintained automatically. (Disabled until at least one chain exists for the selected faction.)
+  * **`▲ Up` / `▼ Down`**: Reorders steps strictly within their own chain without crossing between chains.
+  * **`- Delete`**: Removes the selected step and splices the remaining steps in the chain together automatically.
+  * **Save Validation & Prerequisite Auto-Equip**: Clicking **Save** first checks whether any enabled `Plant Time Bomb`, `Persuade Target`, or `Self-Destruct` tactic lacks `Equip Time Bomb`, `Equip Persuadertron`, or `Enemy Cyberware >= V1`, offering **Equip & Save**, **Save Anyway**, or **Cancel**; it then runs all `MissionValidator` AI tactic chain checks (`Exit Vehicle` without preceding `Board Vehicle`, `Plant Time Bomb` while inside a vehicle, `Regroup` without `Split`, self-targeted `Eliminate Faction`, `Split Squad` with `< 2` chains, `Self-Destruct` with trailing steps, missing targets, and legacy Mode `4` steps) before committing changes.
+  * **End of Chain Behavior**: When an execution chain finishes its last step, split agents advance to the next unclaimed root chain (if any remain); otherwise, the squad falls back to **`Tactic 0`** when `Tactic 0` is enabled (typically a global sweep targeting the player on campaign missions), or halts on blank custom maps where `Tactic 0` is disabled.
 
 ### Faction-Specific (`1`–`7`) vs. Wildcard Assignment
 
@@ -377,29 +372,36 @@ At mission start, the game assigns each hostile faction (`1` through `7`) its st
    * If none exists, claims the first **unclaimed** enabled **Wildcard** root (`Global / All Hostile Factions`).
    * *Design Tip*: Placing two Wildcard roots lets the first hostile faction claim the first Wildcard chain and the second faction claim the second chain—great for giving generic squads staggered timing or varied roles!
 2. **Pass 2 (Shared Reuse)**: If every matching root was already claimed by earlier squads, remaining squads reuse the first matching faction or Wildcard root.
-3. **Fallback (`Tactic 0`)**: Used only if no matching root exists in slots `1`–`127` and `Tactic 0` is enabled.
-4. **No Matching Tactics**: Enemy agents hold their posts as local sentries—*except* in **Combat Sweep** missions (**Combat Sweep: Enemy Agents** or **Police Sweep**), where original *Syndicate* activates **Faction 1 (Blue)** as hunters and *American Revolt* activates **all rival squads**.
+3. **Fallback (`Tactic 0`) — Default Campaign Behavior**: When a faction has no faction-specific or Wildcard tactics, it falls back to reserved **`Tactic 0`** if enabled. On original campaign missions, `Tactic 0` is preconfigured as `Eliminate Faction: Player's Squad`, so factions with no tactics automatically rush the player after the initial 3-second startup delay.
+4. **No Matching Tactics & Disabled `Tactic 0`**: On brand-new missions created from scratch (`File -> New Mission...`), `Tactic 0` is empty/disabled, so enemy agents without tactics hold their posts as local sentries—*except* in **Combat Sweep** missions (**Combat Sweep: Enemy Agents** or **Police Sweep**), where **Faction 1 (Blue)** (and in *American Revolt*, **all rival squads**) activates as hunters.
 
-### AI Tactic Modes — Settings & Exact In-Game Behavior
+### Supported Tactic Types — Settings & Exact In-Game Behavior
 
-| Mode        | Name                                                                   | Editor Settings                                                       | Exact In-Game Behavior & Nuances                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-|:-----------:|:---------------------------------------------------------------------- |:--------------------------------------------------------------------- |:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1**       | **Seek & Destroy**                                                     | Target Faction                                                        | **Global Hunter**: Hunts across the entire map with unlimited sight range and `100%` Adrenaline. **Important:** In-game, `Seek & Destroy` always targets the **Player Squad** regardless of the Target Faction dropdown—use **Rival Sweep** or **Objective Sweep** to fight other AI factions!                                                                                                                                                                                                                                                                                                                                   |
-| **2**       | **Rival Sweep**                                                        | Target Faction (`Player` or `Faction 1–7`)                            | **Global Hunter + Auto-Advance**: Hunts the chosen faction (`Player` or a rival syndicate) across the map. If targeting a rival syndicate, once every agent in that rival faction is eliminated, the squad automatically advances to its **Next Tactic**.                                                                                                                                                                                                                                                                                                                                                                        |
-| **3**       | **Objective Sweep**                                                    | Target Faction (`Player`, `Faction 1–7`, or `Wildcard`)               | **Global Hunter + Self-Sweep Inhibit**: Sweeps the chosen faction unconditionally across the map (advances once a rival target faction is wiped out). **Self-Sweep Inhibit**: Setting a faction to sweep *itself* disables hunting so the squad behaves as stationary defensive sentries.                                                                                                                                                                                                                                                                                                                                        |
-| **4**       | **Stationary Guard**                                                   | Guard Radius, Target Faction, **Target Armed Required**               | **Defensive Sentry**: Holds ground and shoots hostiles within perception-adjusted weapon range and clear line of sight. Respects **Target Armed Required** (ignores unarmed/holstered player agents until they draw a weapon). Does not advance to **Next Tactic**. *(Note: Guard Radius and Target Faction UI fields are stored for compatibility; the engine uses weapon/perception range against the Player.)*                                                                                                                                                                                                                |
-| **5**       | **Weapon Ambush**                                                      | Hold Range, Target Faction, **Target Armed Required**                 | **Hold Fire Until Range + Advance**: Waits until a player agent enters lethal weapon range with clear line of sight (respecting **Target Armed Required**), opens fire, and immediately advances the squad to **Next Tactic** (for example, triggering a full counterattack).                                                                                                                                                                                                                                                                                                                                                    |
-| **7**       | **Proximity Tripwire**                                                 | Timer (`1.35s` stages), Perimeter (`tiles`, `0 = 12`), Target Faction | **Perimeter Sensor -> Advance**: Watches for the target faction of the downstream sweep node (default: Player). Advances to **Next Tactic** as soon as the perimeter is breached—or, if linked to a **Next Tactic**, also advances when the countdown finishes (`Timer × 1.35s`, defaulting to `13.5s` if `Timer = 0`). Terminal tripwires wait indefinitely until breached. **Anchor Rule**: Against **Player**, *every* living agent in the squad checks the radius; against a **Rival Faction**, distance is measured to that rival's squad leader. *(Note: The Armed checkbox has no runtime effect on Proximity Tripwire.)* |
-| **10**      | **Delay Timer**                                                        | Duration (`0.1s` ticks; e.g. `100` = `10.0s`)                         | **Timed Hold -> Advance**: Stops squad movement right at mission start (skipping the normal `3.0s` startup delay) and advances to **Next Tactic** once the timer expires. Ideal for timed reinforcements and staggered waves.                                                                                                                                                                                                                                                                                                                                                                                                    |
-| **6, 8, 9** | **Patrol / Search (`6`)**, **Board Vehicle (`8`)**, **Evacuate (`9`)** | Target Coordinates or Target Vehicle                                  | **Stored Data Only (Not Executed in Gameplay)**: Retained for compatibility with Bullfrog's mission format, but enemy squads ignore these modes at runtime and act as passive sentries. Use the **Route Tool (`R`)** on Guards/Civilians for patrols, vehicles, and escapes instead.                                                                                                                                                                                                                                                                                                                                             |
+| Tactic Type | Raw Encoding | Editor Settings | Exact In-Game Behavior & Nuances |
+|:---|:---:|:---|:---|
+| **Eliminate Faction** | Mode `3` | Target Faction (`Player` or `Faction 1–7`) | **Global Hunter + Weakest-Target Priority + Self-Sweep Inhibit**: Hunts the weakest living agent (lowest weapon weight × Chest armor × health score) in the chosen faction (`0` = Player Squad, `1–7` = Rival Squad) across the map, advancing once the target faction is wiped out. Targeting the squad's own faction suppresses hunting. |
+| **Wait / Proximity Trigger** | Mode `7` | Wait Behavior (`Proximity Only` vs `Timed + Proximity`), Timer (`1–100`) | **All-Living-Player 15-Tile Perimeter & Optional Cadence-Scaled Timer**: Watches the Player Squad and advances only once **all living player agents** are within `15` tiles of an operative, OR when its timer expires. When set to `1–100`, counts down `Timer × max(1, AI Eval Cadence) × ~0.096s` on **both** chained and terminal steps (`next = 0` advances to the next chain or **`Tactic 0`**); `Proximity Only` (`200`) waits indefinitely. |
+| **Move / Drive to Location** | Mode `1`, Op `3` | World `X, Y, Z` + **Pick Coords** | Walks (or drives the currently ridden car or train engine) directly to the world coordinates, then advances. |
+| **Follow / Escort Target** | Mode `1`, Op `4` | Ped/Vehicle Entity + **Pick Ped / Vehicle** | Approaches or escorts the designated pedestrian or vehicle until reaching proximity, then advances. |
+| **Board Vehicle** | Mode `1`, Op `9` | Target Vehicle + **Pick Vehicle** | Walks to and enters the selected vehicle (or moves to its wreck if destroyed), then advances per-agent immediately upon boarding. |
+| **Exit Vehicle** | Mode `1`, Op `25` | None | Disembarks the current vehicle (if riding) onto a walkable tile and immediately advances. |
+| **Plant Time Bomb** | Mode `2` | None *(requires **Equip Time Bomb**)* | While on foot, drops and arms a carried Time Bomb at the agent's current location and advances. Skips planting (and advances) if the agent is inside a vehicle—add **Exit Vehicle** first if boarding beforehand. |
+| **Assassinate Target** | Mode `8` | Target Pedestrian + **Pick Ped** | Hunts and fires upon the designated pedestrian target across the map, advancing once the target is dead or absent. |
+| **Persuade Target** | Mode `9` | Target Pedestrian + **Pick Ped** *(requires **Equip Persuadertron**)* | Walks within 1 tile of the designated pedestrian, equips the Persuadertron so normal persuasion runs, and advances once persuaded by that agent (or if the target dies). |
+| **Destroy Vehicle** | Mode `10` | Target Vehicle + **Pick Vehicle** | Approaches within `0.9 × weapon range` with clear line of sight and shoots the selected vehicle until it is destroyed, then advances. |
+| **Boost IPA Level** | Mode `1`, Op `12/13/14/20` | IPA Attribute (`Adrenaline`, `Intelligence`, `Perception`, or `All`), Level(s) (`0..255`) | Immediately scales and sets the chosen IPA gauge (`param2`), or all three gauges independently (`param1` = Adrenaline, `param2` = Intelligence, `param3` = Perception, `0..255` raw mapped to `0..100%`), then advances. *(Legacy Op `11` Holster Weapon is also supported at runtime.)* |
+| **Split / Regroup Squad** | Mode `5` | Squad Control Mode (`Split 0` / `Regroup 1`) | **Split (`0`)** switches the faction to per-agent execution and assigns each surviving agent the next unclaimed root chain; **Regroup (`1`)** reunites agents onto synchronized squad-wide execution on the next step. |
+| **Self-Destruct** | Mode `6` | None *(terminal; requires Chest V1–V3)* | Requires `Enemy Cyberware >= V1` (Chest mod): detonates V1–V3 blast radius, destroys any ridden vehicle, and kills the agent. Without Chest cyberware, aborts safely without detonating. |
+
+*(Note: Unsupported Mode `4` nodes from legacy data are shown read-only in the inspector so raw bytes stay intact, and agents holding Mode `4` remain stationary.)*
 
 ### Critical AI Tactics Design Tips & Pitfalls
 
-1. **Squad-Wide Sync**: Tactics always apply to the **entire faction**. When a single sentry trips a **Proximity Tripwire** or **Weapon Ambush**, *every* surviving agent in that faction switches to the next tactic together, surges to `100%` Adrenaline, and charges.
-2. **3-Second Startup Delay**: All modes except **Delay Timer (`10`)** wait `3.0` seconds after mission start before moving.
-3. **Rival March & Holstering**: When hunting another AI faction (`1`–`7`), operatives march toward the opposing squad leader with weapons holstered until closing within ~1 tile of weapon range.
-4. **Chained Tripwire Timers**: Linking a **Proximity Tripwire (`7`)** to a **Next Tactic** automatically arms a fallback countdown (`13.5` seconds when Timer is `0`). If you want a chained squad to wait much longer before timing out, increase **Timer** (up to `65,535` stages).
-5. **Re-Enabling Disabled Campaign Nodes**: Opening and saving any disabled slot in the AI Tactics dialog clears its hidden disabled state so it becomes active.
+1. **Squad-Wide vs. Split Sync**: By default, tactics synchronize across the entire faction. Use **Split / Regroup Squad (`Split`)** alongside multiple **+ New Chain** roots when you want surviving agents in a faction to diverge onto independent paths, and place **Regroup** when they should synchronize again.
+2. **3-Second Startup Delay**: All factions wait `3.0` seconds after mission start before initial tactical execution begins.
+3. **Target Weakest & Holstering**: When sweeping an enemy faction, operatives prioritize the weakest target first and keep weapons holstered whenever distance exceeds `weapon_range + 256` world units (~1 tile outside range).
+4. **Timed Wait vs. Proximity-Only**: In **Wait / Proximity Trigger**, choosing **Proximity Only** sets `param1 = 200` (no countdown timeout), while **Timed + Proximity** accepts `1–100` eval cycles (scaled by **AI Eval Cadence** — e.g. `~0.1s` per unit when Cadence is `0`, `~1.34s` per unit when Cadence is `14`). Even a single-step (terminal) Wait step falls back to **`Tactic 0`** when its timer expires.
+5. **Re-Enabling Disabled Campaign Nodes**: Selecting and editing any disabled slot in **Enemy Faction Properties** clears its disabled flag so it becomes active.
 
 ---
 
@@ -447,8 +449,9 @@ Validation runs on demand from the menu, warns before saving if issues exist, an
   * Non-player characters or static objects placed over empty void.
   * Enemy agents temporarily outside their faction's slot block (automatically repaired when saving).
   * Vehicles embedded in walls, or initially destroyed vehicles with a live driver assigned.
-  * `0` objectives configured, `0` walkable tiles on the map, or `Persuade` / `Protect` / `Use Vehicle` objectives without an `Evacuate` objective.
+  * `0` objectives configured or `0` walkable tiles on the map.
   * `Board Vehicle` steps targeting an initially destroyed vehicle.
+  * AI Tactic consistency warnings (`Exit Vehicle` without preceding `Board Vehicle` or initial vehicle rider, `Plant Time Bomb` while inside a vehicle or without **Equip Time Bomb**, `Persuade Target` without **Equip Persuadertron**, `Self-Destruct` without cyberware tier >= V1 or followed by subsequent steps in the chain, `Split Squad` with fewer than 2 enabled root chains, `Regroup` without `Split`, self-targeted `Eliminate Faction`, missing target entity references on `Board/Destroy Vehicle`, `Assassinate/Persuade Target`, or `Follow/Escort`, and unsupported Mode 4 entries).
 
 ### Sandboxed Playtesting (`F5` & `Mission -> Playtest Configuration...`)
 
@@ -458,5 +461,5 @@ In **Mission -> Playtest Configuration...**, you can configure:
 
 * **Squad & Gear**: Active squad size (`1`–`4` agents), per-agent cyberware (`None`, `V1`–`V3`, or quick `All V1`/`V2`/`V3`), up to 8 starting weapons per agent, and presets (`Pistol Only`, `Heavy Assault`, `Stealth & Persuade`, `Copy to All Agents`).
   * *Note*: **Air Raid Com** requires at least `$50,000` in **Starting Funds** to call an airstrike in-game, and expansion items require *American Revolt* data files.
-* **Syndicate Identity**: `Company Name` (up to 16 characters—supports built-in debug cheats like `COOPER TEAM` or `DO IT AGAIN`), `Starting Funds`, `Faction Color`, and `Logo` (`1`–`40`).
+* **Syndicate Identity**: `Company Name` (up to 16 characters—supports built-in debug cheats like `COOPER TEAM` or `DO IT AGAIN`), `Starting Funds`, `Faction Color`, `Logo` (`1`–`40`), and `Research Level` (`None (Shotgun)`, `Mid-Level (Uzi)`, `Maximum (Minigun)` — used exclusively when enemy squads use **Research-Scaled** weapons in Mission Properties).
 * **Launch & Debug Options**: `Window Scale` (`1x`–`4x`) or `Fullscreen`, `Map Zoom` (`1.0x`–`3.0x`), `No Sound`, debug log flags (`ALL`, `GAME`, `KERNEL`, or custom), and visual overlays (`Show Coordinates`, `Show Agent Paths`, `Show Stats`).

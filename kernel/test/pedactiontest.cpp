@@ -807,3 +807,102 @@ TEST_CASE("PoliceVariableDisengagementCooldown", "[ped][police][cooldown]") {
         CHECK(pCop->isCurrentActionFromSource(rs_knl::Action::kActionDefault));
     }
 }
+
+TEST_CASE("PoliceDirectBearingPursuitAndAttentionTimer", "[ped][police][cooldown]") {
+    rs_eng::AppContext appCtx;
+    rs_eng::AnimationManager animMgr;
+    MemoryTileManager tileMgr;
+    rs_knl::MissionManager misMgr(&tileMgr);
+    ConfigFile config;
+    initWeaponConfigFile(config);
+    rs_knl::Weapon pistolDef(rs_knl::Weapon::Pistol, config);
+
+    rs_knl::Map map(&tileMgr, 1);
+    const int kMaxX = 20, kMaxY = 12, kMaxZ = 5;
+    std::vector<rs_eng::Tile *> tiles(kMaxX * kMaxY * kMaxZ,
+        tileMgr.getTile(rs_eng::TileManager::kIndexTransparentTile));
+    for (int ty = 0; ty < kMaxY; ++ty) {
+        for (int tx = 0; tx < kMaxX; ++tx) {
+            tiles[(ty * kMaxX + tx) * kMaxZ + 0] = tileMgr.getTile(225);
+        }
+    }
+    map.setTiles(kMaxX, kMaxY, kMaxZ, tiles.data());
+
+    rs_knl::Mission mission;
+    REQUIRE(mission.init(&map));
+    misMgr.setMission(&mission);
+
+    // Armed Player Agent at (9, 5, 1) — 6 tiles (1536 units) east of officer, beyond pistol followDistance (853)
+    auto *pAgent = new rs_knl::PedInstance(0, &map, rs_knl::PedInstance::kPedTypeAgent, true, 178);
+    pAgent->setStartHealth(16, true);
+    pAgent->setPosition(rs_knl::TilePoint(9, 5, 1, 128, 128, 0));
+    pAgent->addWeapon(new rs_knl::WeaponInstance(&pistolDef, 0, nullptr));
+    pAgent->selectWeapon((size_t)0);
+    mission.addPed(pAgent);
+    mission.addArmedPed(pAgent);
+
+    // Police officer at (3, 5, 1) with neutral Intelligence (100/100 -> ~3000ms attention timer)
+    auto *pCop = new rs_knl::PedInstance(64, &map, rs_knl::PedInstance::kPedTypePolice, false, 128);
+    pCop->setStartHealth(1, true);
+    pCop->setSightRange(1500);
+    pCop->initAllLevelsForIPAType(IPAStim::Adrenaline, 128, 128, 128);
+    pCop->initAllLevelsForIPAType(IPAStim::Intelligence, 128, 128, 128);
+    pCop->initAllLevelsForIPAType(IPAStim::Perception, 208, 80, 208);
+    pCop->setPosition(rs_knl::TilePoint(3, 5, 1, 128, 128, 0));
+    pCop->addWeapon(new rs_knl::WeaponInstance(&pistolDef, 0, nullptr));
+    pCop->addToDefaultActions(new rs_knl::WalkToDirectionAction());
+    pCop->addMovementAction(pCop->defaultAction(), false);
+    pCop->behaviour().addComponent(new rs_knl::PoliceBehaviourComponent());
+    mission.addPed(pCop);
+    REQUIRE(mission.buildNavigationGraph());
+
+    // Trigger initial Police engagement (WaitBeforeShootingAction)
+    pCop->behaviour().execute(250, &mission);
+    REQUIRE(pCop->isCurrentActionFromSource(rs_knl::Action::kActionAlt));
+
+    // Finish WaitBeforeShootingAction (2000ms) and advance into FollowToShootAction
+    for (int i = 0; i < 22; ++i) {
+        pCop->behaviour().execute(100, &mission);
+        pCop->executeAction(100, &mission);
+    }
+    REQUIRE(pCop->isCurrentActionFromSource(rs_knl::Action::kActionAlt));
+    REQUIRE(pCop->currentAction() != nullptr);
+    CHECK(pCop->currentAction()->type() == rs_knl::Action::kActTypeFollowToShoot);
+
+    // Step direct-bearing pursuit while agent stays at (9, 5, 1): Police do NOT populate A* destPath
+    // and move closer eastward toward the target.
+    const int startX = pCop->position().tx * 256 + pCop->position().ox;
+    for (int i = 0; i < 5; ++i) {
+        pCop->behaviour().execute(100, &mission);
+        pCop->executeAction(100, &mission);
+    }
+    const int movedX = pCop->position().tx * 256 + pCop->position().ox;
+    CHECK(pCop->destPath().empty());
+    CHECK(movedX > startX);
+
+    SECTION("Police disengage and holster after combat attention expires when target pulls away") {
+        // Move armed agent 12 tiles further east, beyond pistol range / close engagement
+        pAgent->setPosition(rs_knl::TilePoint(18, 5, 1, 128, 128, 0));
+
+        // Advance past max Police attention timer (<= 4500ms)
+        for (int i = 0; i < 50; ++i) {
+            pCop->behaviour().execute(100, &mission);
+            pCop->executeAction(100, &mission);
+        }
+        CHECK(pCop->isCurrentActionFromSource(rs_knl::Action::kActionDefault));
+        CHECK(pCop->selectedWeapon() == nullptr);
+    }
+
+    SECTION("Police disengage immediately when vertical elevation difference reaches 2+ floors (dz >= 256)") {
+        // Move armed agent onto floor Z=3 (dz = 256 units above cop on Z=1)
+        pAgent->setPosition(rs_knl::TilePoint(7, 5, 3, 128, 128, 0));
+
+        pCop->behaviour().execute(100, &mission);
+        CHECK(pCop->isCurrentActionFromSource(rs_knl::Action::kActionDefault));
+        CHECK(pCop->selectedWeapon() == nullptr);
+
+        // Next scout tick does NOT ping-pong re-engage across dz >= 256
+        pCop->behaviour().execute(250, &mission);
+        CHECK(pCop->isCurrentActionFromSource(rs_knl::Action::kActionDefault));
+    }
+}

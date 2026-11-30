@@ -41,6 +41,20 @@ class AiTacticsDialog {
 public:
     static bool show(HWND hParent, WinMapViewport *pViewport, rs_knl::Mission *pMission,
                      EditorCommandStack *pCommandStack, int preselectedFaction = -1);
+
+    //! Resolves which faction tab to preselect when clicking Enemy Faction Properties for an agent:
+    //! opens Global (255) if agentFactionId lacks a faction-specific chain and falls back to an
+    //! enabled Global chain in slots 1..127; otherwise opens agentFactionId itself.
+    static int resolveInitialFactionForAgent(const rs_knl::Mission *pMission, int agentFactionId) {
+        if (pMission && agentFactionId >= 1 && agentFactionId <= 7) {
+            int rootIdx = pMission->getRootTacticIndex(static_cast<uint8_t>(agentFactionId));
+            if (rootIdx > 0 && rootIdx < 128 &&
+                pMission->tactics().entries[rootIdx].faction_id == LevelData::kAIFactionWildcard) {
+                return LevelData::kAIFactionWildcard;
+            }
+        }
+        return agentFactionId;
+    }
 };
 
 } // namespace rs_win_editor

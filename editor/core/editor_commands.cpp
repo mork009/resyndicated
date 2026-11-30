@@ -30,6 +30,20 @@
 
 namespace rs_win_editor {
 
+uint8_t getEmptyTileIdForCell(rs_knl::Map *pMap, int tx, int ty, int tz) {
+    if (!pMap || tz <= 0) {
+        return 0;
+    }
+    int dataMaxZ = pMap->maxTz() - 1;
+    if (tz + 1 < dataMaxZ) {
+        int above = pMap->getTileIdAt(tx, ty, tz + 1);
+        if (above >= 0 && above <= 4) {
+            return static_cast<uint8_t>(above);
+        }
+    }
+    return 3;
+}
+
 // --- PaintTileCommand ---
 
 PaintTileCommand::PaintTileCommand(rs_knl::Map *pMap, int tx, int ty, int tz, uint8_t oldTile, uint8_t newTile)
@@ -106,7 +120,7 @@ MoveTileCommand::MoveTileCommand(rs_knl::Map *pMap, int srcX, int srcY, int srcZ
 bool MoveTileCommand::execute() {
     if (!pMap_) return false;
     if (!copyOnly_) {
-        pMap_->setTileAt(srcX_, srcY_, srcZ_, 0);
+        pMap_->setTileAt(srcX_, srcY_, srcZ_, getEmptyTileIdForCell(pMap_, srcX_, srcY_, srcZ_));
     }
     pMap_->setTileAt(dstX_, dstY_, dstZ_, srcTileId_);
     return true;
@@ -132,11 +146,9 @@ std::string MoveTileCommand::description() const {
 
 SpawnPedCommand::SpawnPedCommand(rs_knl::Mission *pMission, rs_knl::PedInstance::PedType type,
                                  const rs_knl::TilePoint &pos, uint8_t orientation, uint16_t baseAnim,
-                                 bool cyberwareOverridden, int cyberwareTier,
                                  uint8_t movementMode, int factionId,
                                  bool isOurAgent, int squadSlot)
     : pMission_(pMission), type_(type), pos_(pos), orientation_(orientation), baseAnim_(baseAnim),
-      cyberwareOverridden_(cyberwareOverridden), cyberwareTier_(cyberwareTier),
       movementMode_(movementMode), factionId_(factionId),
       isOurAgent_(isOurAgent), squadSlot_(squadSlot) {}
 
@@ -157,14 +169,11 @@ bool SpawnPedCommand::execute() {
             }
 
             if (pSpawnedPed_->type() == rs_knl::PedInstance::kPedTypeAgent && !pSpawnedPed_->isOurAgent()) {
-                pSpawnedPed_->setCyberwareOverridden(cyberwareOverridden_);
-                if (cyberwareOverridden_) {
-                    pSpawnedPed_->applyCyberwareTier(cyberwareTier_);
-                } else if (pMission_) {
-                    pSpawnedPed_->applyCyberwareTier(pMission_->techLevel());
-                }
                 if (factionId_ >= 0) {
                     pSpawnedPed_->setFactionId(factionId_);
+                }
+                if (pMission_->isHeaderControlledEnemyAgent(pSpawnedPed_)) {
+                    pSpawnedPed_->applyCyberwareTier(pMission_->techLevel());
                 }
             }
         }
@@ -667,7 +676,9 @@ ModifyPedRouteCommand::ModifyPedRouteCommand(rs_knl::Mission *pMission, rs_knl::
 bool ModifyPedRouteCommand::execute() {
     if (!pPed_) return false;
     pPed_->setScriptSteps(newSteps_);
-    pPed_->setScriptLooping(newLoop_);
+    if (!newSteps_.empty()) {
+        pPed_->setScriptLooping(newLoop_);
+    }
     if (!newSteps_.empty() && !oldSteps_.empty() &&
         (newSteps_[0].targetPos.tx != oldSteps_[0].targetPos.tx ||
          newSteps_[0].targetPos.ty != oldSteps_[0].targetPos.ty ||
@@ -686,7 +697,9 @@ bool ModifyPedRouteCommand::execute() {
 bool ModifyPedRouteCommand::undo() {
     if (!pPed_) return false;
     pPed_->setScriptSteps(oldSteps_);
-    pPed_->setScriptLooping(oldLoop_);
+    if (!oldSteps_.empty()) {
+        pPed_->setScriptLooping(oldLoop_);
+    }
     if (!newSteps_.empty() && !oldSteps_.empty() &&
         (newSteps_[0].targetPos.tx != oldSteps_[0].targetPos.tx ||
          newSteps_[0].targetPos.ty != oldSteps_[0].targetPos.ty ||
@@ -745,18 +758,15 @@ void ModifyEntityAttributesCommand::apply(const Attrs &attrs, bool isUndo) {
 
         pPed->setInitialLevelState(attrs.movementMode);
         if (pPed->type() == rs_knl::PedInstance::kPedTypeAgent && !pPed->isOurAgent()) {
-            pPed->setCyberwareOverridden(attrs.cyberwareOverridden);
-            if (attrs.cyberwareOverridden) {
-                pPed->applyCyberwareTier(attrs.cyberwareTier);
-            } else if (pMission_) {
-                pPed->applyCyberwareTier(pMission_->techLevel());
-            }
             if (attrs.factionId >= 1 && attrs.factionId <= 7 && attrs.factionId != pPed->factionId()) {
                 if (pMission_) {
                     pMission_->allocateFactionSlot(attrs.factionId, pPed);
                 }
             }
             pPed->setFactionId(attrs.factionId);
+            if (pMission_ && pMission_->isHeaderControlledEnemyAgent(pPed)) {
+                pPed->applyCyberwareTier(pMission_->techLevel());
+            }
         }
 
         if (pMission_ && pPed->scriptSteps().empty()) {
@@ -772,18 +782,20 @@ void ModifyEntityAttributesCommand::apply(const Attrs &attrs, bool isUndo) {
             pMission_->setSquadSpawnPoint(slot, pPed->position(), attrs.direction);
         }
 
-        // Sync weapons
-        while (pPed->numWeapons() > 0) {
-            rs_knl::WeaponInstance *w = pPed->removeWeaponAtIndex(0);
-            delete w;
-        }
-        for (auto wt : attrs.weapons) {
-            rs_knl::Weapon *pDef = g_weaponMgr.getWeapon(wt);
-            if (pDef) {
-                rs_knl::WeaponInstance *wi = rs_knl::WeaponInstance::createInstance(pDef);
-                if (wi) {
-                    wi->setOwner(pPed);
-                    pPed->addWeapon(wi);
+        // Sync static weapons for non-agent NPCs (Guards, Police, Criminals, Civilians)
+        if (pPed->type() != rs_knl::PedInstance::kPedTypeAgent) {
+            while (pPed->numWeapons() > 0) {
+                rs_knl::WeaponInstance *w = pPed->removeWeaponAtIndex(0);
+                delete w;
+            }
+            for (auto wt : attrs.weapons) {
+                rs_knl::Weapon *pDef = g_weaponMgr.getWeapon(wt);
+                if (pDef) {
+                    rs_knl::WeaponInstance *wi = rs_knl::WeaponInstance::createInstance(pDef);
+                    if (wi) {
+                        wi->setOwner(pPed);
+                        pPed->addWeapon(wi);
+                    }
                 }
             }
         }
@@ -1013,20 +1025,34 @@ EditAITacticsCommand::EditAITacticsCommand(
     const LevelData::AITacticsBlock &newTactics)
     : pMission_(pMission), oldTactics_(oldTactics), newTactics_(newTactics) {}
 
+static void syncMissionCyberwareFromTactics(rs_knl::Mission *pMission, const LevelData::AITacticsBlock &tactics) {
+    if (!pMission) return;
+    int tier = std::clamp<int>(tactics.header.cyber_tier, 0, 3);
+    pMission->setTechLevel(tier);
+    for (size_t i = 0; i < pMission->numPeds(); ++i) {
+        auto *pPed = pMission->ped(i);
+        if (pPed && pPed->type() == rs_knl::PedInstance::kPedTypeAgent && !pPed->isOurAgent()) {
+            pPed->applyCyberwareTier(pMission->isHeaderControlledEnemyAgent(pPed) ? tier : 0);
+        }
+    }
+}
+
 bool EditAITacticsCommand::execute() {
     if (!pMission_) return false;
     pMission_->tactics() = newTactics_;
+    syncMissionCyberwareFromTactics(pMission_, newTactics_);
     return true;
 }
 
 bool EditAITacticsCommand::undo() {
     if (!pMission_) return false;
     pMission_->tactics() = oldTactics_;
+    syncMissionCyberwareFromTactics(pMission_, oldTactics_);
     return true;
 }
 
 std::string EditAITacticsCommand::description() const {
-    return "Edit AI Tactics";
+    return "Edit Enemy Faction Properties";
 }
 
 // --- EditorCommandStack ---

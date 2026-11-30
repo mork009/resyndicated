@@ -29,6 +29,34 @@
 #include "testcase.h"
 #include "rs-utils/io/file.h"
 
+namespace {
+std::string searchUpwardForSubdir(const std::filesystem::path &subdir, const char *markerUpper, const char *markerLower) {
+    auto checkBase = [&](std::filesystem::path cur) -> std::string {
+        for (int i = 0; i < 6; ++i) {
+            std::filesystem::path cand = cur / subdir;
+            if (std::filesystem::exists(cand / markerUpper) || std::filesystem::exists(cand / markerLower)) {
+                return cand.lexically_normal().string();
+            }
+            if (!cur.has_parent_path() || cur == cur.parent_path()) break;
+            cur = cur.parent_path();
+        }
+        return "";
+    };
+    if (std::string found = checkBase(std::filesystem::current_path()); !found.empty()) {
+        return found;
+    }
+    return checkBase(rs_utl::File::getExecutableDirectory());
+}
+} // namespace
+
+std::string getTestVanillaDataFolder() {
+    return searchUpwardForSubdir(std::filesystem::path("test") / "SYNDICAT" / "DATA", "GAME01.DAT", "game01.dat");
+}
+
+std::string getTestDatadiskDataFolder() {
+    return searchUpwardForSubdir(std::filesystem::path("test") / "DATADISK" / "DATA", "GAME01.DAT", "game01.dat");
+}
+
 std::string getTestDataFolder() {
     // 1. Check environment variable override
     const char *envDir = std::getenv("RESYND_DATA_DIR");
@@ -36,50 +64,23 @@ std::string getTestDataFolder() {
         return std::filesystem::path(envDir).lexically_normal().string();
     }
 
-    // 2. Search upwards from current working directory
-    std::filesystem::path cur = std::filesystem::current_path();
-    for (int i = 0; i < 6; ++i) {
-        if (std::filesystem::exists(cur / "synd" / "SYNDICAT" / "DATA" / "GAME01.DAT") ||
-            std::filesystem::exists(cur / "synd" / "SYNDICAT" / "DATA" / "game01.dat")) {
-            return (cur / "synd" / "SYNDICAT" / "DATA").lexically_normal().string();
-        }
-        if (std::filesystem::exists(cur / "synd" / "DATADISK" / "DATA" / "GAME01.DAT") ||
-            std::filesystem::exists(cur / "synd" / "DATADISK" / "DATA" / "game01.dat")) {
-            return (cur / "synd" / "DATADISK" / "DATA").lexically_normal().string();
-        }
-        if (std::filesystem::exists(cur / "synd" / "data" / "GAME01.DAT") ||
-            std::filesystem::exists(cur / "synd" / "data" / "game01.dat")) {
-            return (cur / "synd" / "data").lexically_normal().string();
-        }
-        if (std::filesystem::exists(cur / "data" / "GAME01.DAT") ||
-            std::filesystem::exists(cur / "data" / "game01.dat")) {
-            return (cur / "data").lexically_normal().string();
-        }
-        if (!cur.has_parent_path() || cur == cur.parent_path()) break;
-        cur = cur.parent_path();
+    // 2. Prefer isolated pristine original data in ./test before ./synd or ./data
+    if (std::string p = getTestVanillaDataFolder(); !p.empty()) {
+        return p;
+    }
+    if (std::string p = getTestDatadiskDataFolder(); !p.empty()) {
+        return p;
     }
 
-    // 3. Search upwards from executable directory
-    std::filesystem::path exeP = rs_utl::File::getExecutableDirectory();
-    for (int i = 0; i < 6; ++i) {
-        if (std::filesystem::exists(exeP / "synd" / "SYNDICAT" / "DATA" / "GAME01.DAT") ||
-            std::filesystem::exists(exeP / "synd" / "SYNDICAT" / "DATA" / "game01.dat")) {
-            return (exeP / "synd" / "SYNDICAT" / "DATA").lexically_normal().string();
+    // 3. Search upwards from current working directory and executable directory for ./synd or ./data
+    for (const auto &sub : {
+             std::filesystem::path("synd") / "SYNDICAT" / "DATA",
+             std::filesystem::path("synd") / "DATADISK" / "DATA",
+             std::filesystem::path("synd") / "data",
+             std::filesystem::path("data") }) {
+        if (std::string p = searchUpwardForSubdir(sub, "GAME01.DAT", "game01.dat"); !p.empty()) {
+            return p;
         }
-        if (std::filesystem::exists(exeP / "synd" / "DATADISK" / "DATA" / "GAME01.DAT") ||
-            std::filesystem::exists(exeP / "synd" / "DATADISK" / "DATA" / "game01.dat")) {
-            return (exeP / "synd" / "DATADISK" / "DATA").lexically_normal().string();
-        }
-        if (std::filesystem::exists(exeP / "synd" / "data" / "GAME01.DAT") ||
-            std::filesystem::exists(exeP / "synd" / "data" / "game01.dat")) {
-            return (exeP / "synd" / "data").lexically_normal().string();
-        }
-        if (std::filesystem::exists(exeP / "data" / "GAME01.DAT") ||
-            std::filesystem::exists(exeP / "data" / "game01.dat")) {
-            return (exeP / "data").lexically_normal().string();
-        }
-        if (!exeP.has_parent_path() || exeP == exeP.parent_path()) break;
-        exeP = exeP.parent_path();
     }
 
     // 4. Check CMake compile definition

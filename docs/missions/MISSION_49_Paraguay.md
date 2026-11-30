@@ -57,22 +57,22 @@ A SINGLE AGENT WITH A PERSUADERTRON WOULD BE ABLE TO GET THROUGH THE CITY WITH T
 
 | Ped Index | Type | Health | Spawn Tile (X, Y, Z) | Assigned Vehicle | Initial State & Weapons | Scripted Actions / AI |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Ped #8 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 47, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #9 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 47, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #10 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 47, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #11 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 48, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #12 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 48, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #13 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 49, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #14 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 49, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #15 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 49, 0) | None | Stationary Sentry (Default: Pistol) | Faction 1 AI Tactics: Tactic #1 (Objective Sweep -> Player Squad) |
-| Ped #16 | Enemy Agent (Faction 2: Orange) | 16 HP | (19, 11, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Weapon Ambush) |
-| Ped #17 | Enemy Agent (Faction 2: Orange) | 16 HP | (21, 26, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Weapon Ambush) |
-| Ped #18 | Enemy Agent (Faction 2: Orange) | 16 HP | (8, 27, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Weapon Ambush) |
-| Ped #19 | Enemy Agent (Faction 2: Orange) | 16 HP | (11, 12, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Weapon Ambush) |
-| Ped #20 | Enemy Agent (Faction 2: Orange) | 16 HP | (32, 54, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Weapon Ambush) |
-| Ped #21 | Enemy Agent (Faction 2: Orange) | 16 HP | (22, 44, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Weapon Ambush) |
-| Ped #22 | Enemy Agent (Faction 2: Orange) | 16 HP | (21, 9, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Weapon Ambush) |
-| Ped #23 | Enemy Agent (Faction 2: Orange) | 16 HP | (24, 7, 0) | None | Stationary Sentry (Default: Pistol) | Faction 2 AI Tactics: Tactic #2 (Weapon Ambush) |
+| Ped #8 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 47, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #9 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 47, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #10 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 47, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #11 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 48, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #12 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 48, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #13 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 49, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #14 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 49, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #15 | Enemy Agent (Faction 1: Blue) | 16 HP | (7, 49, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 1 AI Tactics: Tactic #1 (Eliminate Faction -> Player Squad) |
+| Ped #16 | Enemy Agent (Faction 2: Orange) | 16 HP | (19, 11, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 2 AI Tactics: Tactic #2 (Split / Regroup Squad) |
+| Ped #17 | Enemy Agent (Faction 2: Orange) | 16 HP | (21, 26, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 2 AI Tactics: Tactic #2 (Split / Regroup Squad) |
+| Ped #18 | Enemy Agent (Faction 2: Orange) | 16 HP | (8, 27, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 2 AI Tactics: Tactic #2 (Split / Regroup Squad) |
+| Ped #19 | Enemy Agent (Faction 2: Orange) | 16 HP | (11, 12, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 2 AI Tactics: Tactic #2 (Split / Regroup Squad) |
+| Ped #20 | Enemy Agent (Faction 2: Orange) | 16 HP | (32, 54, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 2 AI Tactics: Tactic #2 (Split / Regroup Squad) |
+| Ped #21 | Enemy Agent (Faction 2: Orange) | 16 HP | (22, 44, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 2 AI Tactics: Tactic #2 (Split / Regroup Squad) |
+| Ped #22 | Enemy Agent (Faction 2: Orange) | 16 HP | (21, 9, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 2 AI Tactics: Tactic #2 (Split / Regroup Squad) |
+| Ped #23 | Enemy Agent (Faction 2: Orange) | 16 HP | (24, 7, 0) | None | Stationary Sentry (Header Loadout: Uzi, Time Bomb) | Faction 2 AI Tactics: Tactic #2 (Split / Regroup Squad) |
 | Ped #26 | Police Officer | 6 HP (Default) | (29, 85, 0) | None | Walking (Equipped: Uzi (#2)) | None (Wandering) |
 | Ped #27 | Police Officer | 6 HP (Default) | (74, 57, 0) | None | Walking (Equipped: Uzi (#3)) | None (Wandering) |
 | Ped #28 | Police Officer | 6 HP (Default) | (13, 20, 0) | None | Walking (Equipped: Uzi (#4)) | None (Wandering) |
@@ -107,8 +107,8 @@ A SINGLE AGENT WITH A PERSUADERTRON WOULD BE ABLE TO GET THROUGH THE CITY WITH T
 | Ped #70 | Police Officer | 6 HP (Default) | (115, 90, 25) | None | Walking (Equipped: Uzi (#46)) | None (Wandering) |
 | Ped #72 | Police Officer | 6 HP (Default) | (19, 35, 0) | None | Walking (Equipped: Uzi (#48)) | None (Wandering) |
 | Ped #73 | Police Officer | 6 HP (Default) | (107, 17, 0) | None | Walking (Equipped: Uzi (#49)) | None (Wandering) |
-| Ped #177 | Enemy Agent (Faction 22) | 16 HP (Default) | (116, 85, 29) | None | Wandering Patrol (Default: Pistol) | Faction 22 AI Tactics: Defensive Sentry (No active tactic) |
-| Ped #178 | Enemy Agent (Faction 22) | 16 HP (Default) | (74, 40, 0) | None | Stationary Sentry (Default: Pistol) | Faction 22 AI Tactics: Defensive Sentry (No active tactic) |
+| Ped #177 | Enemy Agent (Faction 22) | 16 HP (Default) | (116, 85, 29) | None | Wandering Patrol (Unarmed) | Faction 22 AI Tactics: Defensive Sentry (No active tactic) |
+| Ped #178 | Enemy Agent (Faction 22) | 16 HP (Default) | (74, 40, 0) | None | Stationary Sentry (Unarmed) | Faction 22 AI Tactics: Defensive Sentry (No active tactic) |
 | Ped #179 | Guard | 8 HP (Default) | (77, 42, 3) | None | Standing (Equipped: Minigun (#50)) | Proximity Ambush Trigger at (81, 42, 2) [Triggers when player agent enters 6-tile radius]; Walk to position (81, 42, 2); Reset / Loop Scripted Action Queue |
 | Ped #180 | Guard | 8 HP (Default) | (72, 45, 0) | None | Standing (Equipped: Minigun (#51)) | None (Stationary) |
 | Ped #181 | Guard | 8 HP (Default) | (72, 42, 0) | None | Standing (Equipped: Minigun (#52)) | Walk to position (72, 42, 6); Proximity Ambush Trigger at (70, 45, 2) [Triggers when player agent enters 6-tile radius]; Walk to position (73, 44, 2) (+1 more) |
@@ -123,54 +123,74 @@ A SINGLE AGENT WITH A PERSUADERTRON WOULD BE ABLE TO GET THROUGH THE CITY WITH T
 | Ped #190 | Guard | 8 HP (Default) | (77, 36, 4) | None | Standing (Equipped: Long Range Rifle (#61)) | None (Stationary) |
 | Ped #191 | Guard | 8 HP (Default) | (80, 41, 4) | None | Standing (Equipped: Long Range Rifle (#63)) | None (Stationary) |
 
-* **Note on Enemy Agent Loadouts & Behavior**: NPC weapon assignments are loaded statically from mission level data and are not scaled or randomized by player research progress. Enemy agents without a pre-assigned weapon in level data automatically receive a default loaded Pistol at mission start. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
+* **Note on Enemy Agent Loadouts & Behavior**: Enemy syndicate agents in header-controlled squads (`1 .. num_squads - 1`, up to `peds_per_squad` per squad) receive their primary weapon, cyberware tier, and optional Time Bomb or Persuadertron from **Global Faction Properties** (Section 5.1). Agents outside those slots retain their static level-data inventory with no automatic Pistol fallback. Enemy agents do not use scenario waypoint scripts; ambient movement follows their idle state (Stationary Sentry vs. Wandering Patrol), while combat mobilization is governed by their Faction AI Tactics FSM (Section 5).
 
 ---
 
-## 5. Enemy Faction AI Tactics
+## 5. Enemy Faction Properties
 
-**AI Header Config**: `num_squads = 3`, `peds_per_squad = 8`, `max_rush_factions = 5`
+### 5.1 Global Faction Properties
 
-### 5.1 Active Faction Deployments & Effective Resolution
+| Property | Value | Raw Field |
+| :--- | :--- | :--- |
+| **Active Corporate Squads** | 3 total (Player + 2 rival squad(s)) | `num_squads = 3` |
+| **Agents per Squad** | 8 | `peds_per_squad = 8` |
+| **Enemy Cyberware** | Tier 0: Unaugmented (No Cyberware) | `cyber_tier = 0` |
+| **Enemy Weapon** | Uzi | `wpn = 5` |
+| **Equip Time Bomb** | Yes | `has_time_bomb = 1` |
+| **Equip Persuadertron** | No | `has_persuadertron = 0` |
+| **AI Eval Cadence** | 2 ticks (~0.19s/step) | `ai_tick_interval = 2` |
+| **Enemy Targets** | Player, Rivals, Police, Guards (`0x27`) | `enemy_target_mask = 0x27` |
+| **Default Fallback (`Tactic #0`)** | Eliminate Faction (Target: Player Squad) | `mode = 3, faction_id = 255, param1 = 0` |
 
-#### Faction 1 (Blue Syndicate) (8 agents: Peds #8–#15)
+### 5.2 Faction-Specific Properties (Execution Chains)
+
+#### Faction 1 (Blue Syndicate) (8 agent(s): Peds #8–#15)
 
 * **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #1 *(Faction-Specific Root)*
-* **Execution Chain**:
-  1. **Tactic #1** [Faction 1 / Objective Sweep]: Target: Player Squad
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #1 *(Faction-Specific Root)*
+* **Chain 1** (starts at Tactic `#1`):
+  1. **[Tactic #1] Eliminate Faction** — Target: Player Squad → *Falls back to Tactic #0 (Eliminate Faction (Target: Player Squad))*
 
-#### Faction 2 (Orange Syndicate) (8 agents: Peds #16–#23)
+#### Faction 2 (Orange Syndicate) (8 agent(s): Peds #16–#23)
 
 * **Idle Movement State**: 8 Stationary Sentry
-* **Assigned Root Tactic**: Tactic #2 *(Faction-Specific Root)*
-* **Execution Chain**:
-  1. **Tactic #2** [Faction 2 / Weapon Ambush]: Ambush hold range: equipped weapon range (advances on engagement)
-  2. **Tactic #0** [Wildcard / Objective Sweep]: Target: Player Squad
+* **Loadout Scope**: Header-Controlled Squad (first 8 agent(s) receive Section 5.1 loadout)
+* **Initial Runtime Assignment**: Tactic #2 *(Faction-Specific Root)*
+* **Chain 1** (starts at Tactic `#2`):
+  1. **[Tactic #2] Split / Regroup Squad** — Split squad (agents claim separate root chains) → *Falls back to Tactic #0 (Eliminate Faction (Target: Player Squad))*
+* **Chain 2** (starts at Tactic `#5`):
+  1. **[Tactic #5] Move / Drive to Location** — Tile (74, 46, 2) [world (19088, 11824, 256)]
+  2. **[Tactic #6] Plant Time Bomb** — Drop & arm carried Time Bomb while on foot (skips if in vehicle)
+  3. **[Tactic #7] Move / Drive to Location** — Tile (76, 54, 2) [world (19672, 14040, 256)]
+  4. **[Tactic #8] Eliminate Faction** — Target: Player Squad → *Falls back to Tactic #0 (Eliminate Faction (Target: Player Squad))*
+* **Chain 3** (starts at Tactic `#9`):
+  1. **[Tactic #9] Move / Drive to Location** — Tile (81, 12, 2) [world (20772, 3164, 256)]
+  2. **[Tactic #10] Eliminate Faction** — Target: Player Squad → *Falls back to Tactic #0 (Eliminate Faction (Target: Player Squad))*
+* **Chain 4** (starts at Tactic `#11`):
+  1. **[Tactic #11] Wait / Proximity Trigger** — Timed + Proximity — Timer = 50 (~9.6s at Eval Cadence 2) or all living player agents within 15 tiles
+  2. **[Tactic #3] Assassinate Target** — Target: Ped #178 (Enemy Agent (Faction 22)) at Tile (74, 40, 0)
+  3. **[Tactic #4] Eliminate Faction** — Target: Player Squad → *Falls back to Tactic #0 (Eliminate Faction (Target: Player Squad))*
 
-#### Faction 22 (2 agents: Peds #177–#178)
+### 5.3 Raw AI Tactics Pool (Slots 0–127)
 
-* **Idle Movement State**: 1 Stationary Sentry, 1 Wandering Patrol
-* **Assigned Root Tactic**: None (Remains local defensive sentry unless triggered in line of sight)
-
-### 5.2 Mission AI Tactics Pool
-
-| Tactic # | Chain Role | Faction Owner | Mode | Target / Trigger Details | Next Tactic | Flags |
+| Slot | Chain Role | Faction Owner | Tactic Type | Parameters & Target Details | Next | Flags |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
-| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Objective Sweep | Target: Player Squad | Terminal | Active |
-| #1 | Root (Active at Start) | Faction 1: Blue | Objective Sweep | Target: Player Squad | End | Active |
-| #2 | Root (Active at Start) | Faction 2: Orange | Weapon Ambush | Ambush hold range: equipped weapon range (advances on engagement) | Tactic #0 (Fallback) | Active |
-| #3 | Child (after Tactic #11) | Faction 2: Orange | Board Vehicle | Target vehicle index: #16378 | Tactic #4 | Active |
-| #4 | Child (after Tactic #3) | Faction 2: Orange | Objective Sweep | Target: Player Squad | End | Active |
-| #5 | Root (Active at Start) | Faction 2: Orange | Seek & Destroy | Target: Faction 3: Yellow A | Tactic #6 | Active |
-| #6 | Child (after Tactic #5) | Faction 2: Orange | Rival Sweep | Target: Player Squad | Tactic #7 | Active |
-| #7 | Child (after Tactic #6) | Faction 2: Orange | Seek & Destroy | Target: Faction 3: Yellow A | Tactic #8 | Active |
-| #8 | Child (after Tactic #7) | Faction 2: Orange | Objective Sweep | Target: Player Squad | End | Active |
-| #9 | Root (Active at Start) | Faction 2: Orange | Seek & Destroy | Target: Faction 3: Yellow A | Tactic #10 | Active |
-| #10 | Child (after Tactic #9) | Faction 2: Orange | Objective Sweep | Target: Player Squad | End | Active |
-| #11 | Root (Active at Start) | Faction 2: Orange | Proximity Tripwire | Watch Player Squad within 12 tiles (each sentry) OR 50 stages (~67.5s timer) | Tactic #3 | Active |
+| #0 | Global Fallback (Slot 0) | Wildcard (Global) | Eliminate Faction | Target: Player Squad | Terminal | Active |
+| #1 | Chain Root | Faction 1: Blue | Eliminate Faction | Target: Player Squad | Tactic #0 (Fallback) | Active |
+| #2 | Chain Root | Faction 2: Orange | Split / Regroup Squad | Split squad (agents claim separate root chains) | Tactic #0 (Fallback) | Active |
+| #3 | Child (after #11) | Faction 2: Orange | Assassinate Target | Target: Ped #178 (Enemy Agent (Faction 22)) at Tile (74, 40, 0) | Tactic #4 | Active |
+| #4 | Child (after #3) | Faction 2: Orange | Eliminate Faction | Target: Player Squad | Tactic #0 (Fallback) | Active |
+| #5 | Chain Root | Faction 2: Orange | Move / Drive to Location | Tile (74, 46, 2) [world (19088, 11824, 256)] | Tactic #6 | Active |
+| #6 | Child (after #5) | Faction 2: Orange | Plant Time Bomb | Drop & arm carried Time Bomb while on foot (skips if in vehicle) | Tactic #7 | Active |
+| #7 | Child (after #6) | Faction 2: Orange | Move / Drive to Location | Tile (76, 54, 2) [world (19672, 14040, 256)] | Tactic #8 | Active |
+| #8 | Child (after #7) | Faction 2: Orange | Eliminate Faction | Target: Player Squad | Tactic #0 (Fallback) | Active |
+| #9 | Chain Root | Faction 2: Orange | Move / Drive to Location | Tile (81, 12, 2) [world (20772, 3164, 256)] | Tactic #10 | Active |
+| #10 | Child (after #9) | Faction 2: Orange | Eliminate Faction | Target: Player Squad | Tactic #0 (Fallback) | Active |
+| #11 | Chain Root | Faction 2: Orange | Wait / Proximity Trigger | Timed + Proximity — Timer = 50 (~9.6s at Eval Cadence 2) or all living player agents within 15 tiles | Tactic #3 | Active |
 
-* **Fallback Resolution Note**: Any active hostile faction without a matching faction-specific root (`1..7`) in slots `1..127` falls back to `Tactic #0` (when enabled).
+* **Resolution Note**: Squads `1..7` sequentially claim unclaimed explicit (`1..7`) then Wildcard (`255`) chain roots in slots `1..127` (skipping self-targeted Eliminate Faction roots), advance through incomplete root chains while grouped, and fall back to `Tactic #0` when no slot `1..127` chain applies or a chain completes.
 
 ---
 

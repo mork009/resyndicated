@@ -743,6 +743,24 @@ bool GameController::loadSquadLoadoutFromFile(const std::string &path) {
         g_Session.setLogo(std::clamp(config.read<int>("logo_id"), 0, 39));
     }
 
+    if (config.keyExists("research_level")) {
+        std::string rVal = toLowerStr(config.read<std::string>("research_level"));
+        size_t first = rVal.find_first_not_of(" \t\r\n");
+        size_t last = rVal.find_last_not_of(" \t\r\n");
+        rVal = (first != std::string::npos) ? rVal.substr(first, last - first + 1) : "";
+        int researchLevel = 0;
+        if (rVal == "mid" || rVal == "mid-level" || rVal == "uzi" || rVal == "1") {
+            researchLevel = 1;
+        } else if (rVal == "max" || rVal == "maximum" || rVal == "minigun" || rVal == "full" || rVal == "2") {
+            researchLevel = 2;
+        } else if (rVal == "none" || rVal == "shotgun" || rVal == "starting" || rVal == "default" || rVal == "0") {
+            researchLevel = 0;
+        } else {
+            researchLevel = std::clamp(std::atoi(rVal.c_str()), 0, 2);
+        }
+        weaponMgr_.applyResearchLevel(researchLevel);
+    }
+
     int squadSize = rs_knl::Squad::kMaxSlot;
     if (config.keyExists("squad_size")) {
         squadSize = config.read<int>("squad_size");

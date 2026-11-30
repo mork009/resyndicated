@@ -338,6 +338,8 @@ public:
     Weapon::WeaponType getWeaponType() const { return type(); }
     int ammoRemaining() const { return ammo_remaining_; }
     void setAmmoRemaining(int ammo) { ammo_remaining_ = ammo; }
+    int rawSlot() const { return rawSlot_; }
+    void setRawSlot(int slot) { rawSlot_ = slot; }
 
     const char * name() { return pWeaponClass_->getName(); }
     int range() { return pWeaponClass_->range(); }
@@ -382,6 +384,7 @@ public:
     void fire(Mission *pMission, DamageToInflict &dmg, uint32_t elapsed);
 
     bool consumeAmmoForEnergyShield(uint32_t elapsed);
+    bool rechargeEnergyShield(uint32_t elapsed);
     ///@}
 
     /*!
@@ -417,6 +420,7 @@ protected:
     /*! Owner of the weapon.*/
     PedInstance *pOwner_;
     int ammo_remaining_;
+    int rawSlot_{-1};
     /*! used for timebomb sound effect.*/
     rs_utl::Timer bombSoundTimer;
     /*! Timer used for bomb explosion.*/

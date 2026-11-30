@@ -1283,22 +1283,6 @@ void WinArtPanel::createChildControls() {
     );
     applyComboBoxTheme(hInspectComboDriver_);
 
-    hInspectStaticCyberware_ = CreateWindowExW(
-        0, WC_STATICW, L"Cyberware:",
-        WS_CHILD,
-        0, 146, 70, 20,
-        hEntInspectPane_, nullptr, hInst, nullptr
-    );
-
-    hInspectComboCyberware_ = CreateWindowExW(
-        0, WC_COMBOBOXW, L"",
-        WS_CHILD | CBS_DROPDOWNLIST | WS_VSCROLL,
-        74, 146, 224, 180,
-        hEntInspectPane_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_INSPECT_CYBERWARE)),
-        hInst, nullptr
-    );
-    applyComboBoxTheme(hInspectComboCyberware_);
-
     hInspectStaticMoveMode_ = CreateWindowExW(
         0, WC_STATICW, L"Movement:",
         WS_CHILD,
@@ -1345,7 +1329,7 @@ void WinArtPanel::createChildControls() {
 
 
     hInspectBtnAiTactics_ = CreateWindowExW(
-        0, WC_BUTTONW, L"Edit Faction AI Tactics...",
+        0, WC_BUTTONW, L"Edit Enemy Faction Properties...",
         WS_CHILD | BS_OWNERDRAW | WS_TABSTOP,
         0, 172, 298, 24,
         hEntInspectPane_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_INSPECT_BTN_AI_TACTICS)),
@@ -1388,19 +1372,10 @@ void WinArtPanel::createChildControls() {
     hInspectBtnEditRoute_ = CreateWindowExW(
         0, WC_BUTTONW, L"Edit Route (R)",
         WS_CHILD | BS_OWNERDRAW,
-        0, 288, 105, 24,
+        0, 288, 220, 24,
         hEntInspectPane_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_INSPECT_BTN_ROUTE)),
         hInst, nullptr
     );
-
-    hInspectCheckLoop_ = CreateWindowExW(
-        0, WC_BUTTONW, L"Loop Route",
-        WS_CHILD | BS_AUTOCHECKBOX,
-        106, 289, 110, 22,
-        hEntInspectPane_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_INSPECT_CHECK_LOOP)),
-        hInst, nullptr
-    );
-    applyCheckBoxTheme(hInspectCheckLoop_);
 
     hInspectBtnClearRoute_ = CreateWindowExW(
         0, WC_BUTTONW, L"Clear",
@@ -1409,6 +1384,25 @@ void WinArtPanel::createChildControls() {
         hEntInspectPane_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_INSPECT_BTN_CLEAR_ROUTE)),
         hInst, nullptr
     );
+
+    hInspectStaticRouteEnd_ = CreateWindowExW(
+        0, WC_STATICW, L"Route End:",
+        WS_CHILD,
+        0, 316, 70, 20,
+        hEntInspectPane_, nullptr, hInst, nullptr
+    );
+
+    hInspectComboRouteEnd_ = CreateWindowExW(
+        0, WC_COMBOBOXW, L"",
+        WS_CHILD | CBS_DROPDOWNLIST | WS_VSCROLL,
+        74, 314, 224, 120,
+        hEntInspectPane_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_INSPECT_COMBO_ROUTE_END)),
+        hInst, nullptr
+    );
+    applyComboBoxTheme(hInspectComboRouteEnd_);
+    ComboBox_AddString(hInspectComboRouteEnd_, L"Loop Route");
+    ComboBox_AddString(hInspectComboRouteEnd_, L"Release to Wander");
+    ComboBox_SetCurSel(hInspectComboRouteEnd_, 0);
 
     // Ordered Scripted Actions List
     hInspectListActions_ = CreateWindowExW(
@@ -1656,7 +1650,17 @@ void WinArtPanel::updateTabVisibility(int tab) {
                         (!pSelectedEntity_ && pTemplateItem && pTemplateItem->kind == EntityKind::Actor &&
                          pTemplateItem->typeId == rs_knl::PedInstance::kPedTypeAgent && templateAgentType_ == 1);
     bool isAgent = isOurAgent || isEnemyAgent;
-    bool showWeapons = !isOurAgent && (isActor || (isVeh && hasEntity && pVeh && pVeh->getDriver()));
+    auto canAssignWeapons = [](rs_knl::PedInstance::PedType t) {
+        return t == rs_knl::PedInstance::kPedTypePolice ||
+               t == rs_knl::PedInstance::kPedTypeGuard ||
+               t == rs_knl::PedInstance::kPedTypeCriminal;
+    };
+    bool pedCanEditWeapons = (pPed && canAssignWeapons(pPed->type())) ||
+                             (!pSelectedEntity_ && pTemplateItem && pTemplateItem->kind == EntityKind::Actor &&
+                              canAssignWeapons(static_cast<rs_knl::PedInstance::PedType>(pTemplateItem->typeId)));
+    bool driverCanEditWeapons = (isVeh && hasEntity && pVeh && pVeh->getDriver() &&
+                                 canAssignWeapons(pVeh->getDriver()->type()));
+    bool showWeapons = pedCanEditWeapons || driverCanEditWeapons;
     bool showRoute = hasEntity && !isAgent && (isActor || (isVeh && !isTrainBody));
 
     show(hEditProperties_, false);
@@ -1679,10 +1683,8 @@ void WinArtPanel::updateTabVisibility(int tab) {
     show(hInspectBtnRotRight_, tab == 1 && !isEntitySearchActive_);
     show(hInspectStaticDriver_, isVeh && !isTrainBody);
     show(hInspectComboDriver_, isVeh && !isTrainBody);
-    show(hInspectStaticCyberware_, isEnemyAgent);
-    show(hInspectComboCyberware_, isEnemyAgent);
-    show(hInspectStaticMoveMode_, isActor && !isOurAgent);
-    show(hInspectComboMoveMode_, isActor && !isOurAgent);
+    show(hInspectStaticMoveMode_, isActor && !isAgent);
+    show(hInspectComboMoveMode_, isActor && !isAgent);
     show(hInspectStaticFaction_, isAgent);
     show(hInspectComboFaction_, isAgent);
 
@@ -1692,7 +1694,8 @@ void WinArtPanel::updateTabVisibility(int tab) {
     show(hInspectWeaponsGrid_, showWeapons);
     show(hInspectStaticRoute_, showRoute);
     show(hInspectBtnEditRoute_, showRoute);
-    show(hInspectCheckLoop_, showRoute);
+    show(hInspectStaticRouteEnd_, showRoute);
+    show(hInspectComboRouteEnd_, showRoute);
     show(hInspectBtnClearRoute_, showRoute);
     show(hInspectListActions_, showRoute);
     show(hInspectBtnAddAction_, showRoute);
@@ -1972,7 +1975,17 @@ void WinArtPanel::layoutEntInspectPane() {
     bool isAgent = isOurAgent || isEnemyAgent;
     bool isWeapon = (pSelectedEntity_ && dynamic_cast<rs_knl::WeaponInstance*>(pSelectedEntity_)) ||
                     (!pSelectedEntity_ && pTemplateItem && pTemplateItem->kind == EntityKind::Weapon);
-    bool showWeapons = !isOurAgent && !isWeapon && (isActor || (isVeh && hasEntity && pVeh && pVeh->getDriver()));
+    auto canAssignWeapons = [](rs_knl::PedInstance::PedType t) {
+        return t == rs_knl::PedInstance::kPedTypePolice ||
+               t == rs_knl::PedInstance::kPedTypeGuard ||
+               t == rs_knl::PedInstance::kPedTypeCriminal;
+    };
+    bool pedCanEditWeapons = (pPed && canAssignWeapons(pPed->type())) ||
+                             (!pSelectedEntity_ && pTemplateItem && pTemplateItem->kind == EntityKind::Actor &&
+                              canAssignWeapons(static_cast<rs_knl::PedInstance::PedType>(pTemplateItem->typeId)));
+    bool driverCanEditWeapons = (isVeh && hasEntity && pVeh && pVeh->getDriver() &&
+                                 canAssignWeapons(pVeh->getDriver()->type()));
+    bool showWeapons = !isWeapon && (pedCanEditWeapons || driverCanEditWeapons);
     bool showRoute = hasEntity && !isAgent && !isWeapon && (isActor || (isVeh && !isTrainBody));
 
     int curY = 4;
@@ -2088,7 +2101,7 @@ void WinArtPanel::layoutEntInspectPane() {
         if (hInspectComboOrient_) ShowWindow(hInspectComboOrient_, SW_HIDE);
     }
 
-    // Ensure all subsequent controls (Cyberware, Driver, Movement, Faction, etc.) start below the preview block and span full width
+    // Ensure all subsequent controls (Driver, Movement, Faction, etc.) start below the preview block and span full width
     curY = std::max(curY, previewBottomY + 4);
 
     // Row 4+: Entity-specific dropdowns, sequenced without gaps and wrapping around preview box
@@ -2096,28 +2109,22 @@ void WinArtPanel::layoutEntInspectPane() {
         placeRow(hInspectStaticFaction_, hInspectComboFaction_, 26, 180);
         if (hInspectStaticFaction_) ShowWindow(hInspectStaticFaction_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
         if (hInspectComboFaction_) ShowWindow(hInspectComboFaction_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
-        if (hInspectStaticCyberware_) ShowWindow(hInspectStaticCyberware_, SW_HIDE);
-        if (hInspectComboCyberware_) ShowWindow(hInspectComboCyberware_, SW_HIDE);
         if (hInspectStaticMoveMode_) ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
         if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, SW_HIDE);
         if (hInspectBtnAiTactics_) ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
         if (hInspectStaticDriver_) ShowWindow(hInspectStaticDriver_, SW_HIDE);
         if (hInspectComboDriver_) ShowWindow(hInspectComboDriver_, SW_HIDE);
     } else if (isEnemyAgent) {
-        placeRow(hInspectStaticCyberware_, hInspectComboCyberware_, 26, 180);
         placeRow(hInspectStaticFaction_, hInspectComboFaction_, 26, 180);
-        placeRow(hInspectStaticMoveMode_, hInspectComboMoveMode_, 26, 180);
         {
             int btnFldW = (isBesidePreview && curY < previewBottomY) ? (boxX - curFldX - 8) : std::max(20, paneW - curFldX - 8);
             SetWindowPos(hInspectBtnAiTactics_, nullptr, curFldX, curY - entInspectScrollY_, btnFldW, 24, kSetPosFlags);
             curY += 28;
         }
-        if (hInspectStaticCyberware_) ShowWindow(hInspectStaticCyberware_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
-        if (hInspectComboCyberware_) ShowWindow(hInspectComboCyberware_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
         if (hInspectStaticFaction_) ShowWindow(hInspectStaticFaction_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
         if (hInspectComboFaction_) ShowWindow(hInspectComboFaction_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
-        if (hInspectStaticMoveMode_) ShowWindow(hInspectStaticMoveMode_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
-        if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
+        if (hInspectStaticMoveMode_) ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
+        if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, SW_HIDE);
         if (hInspectBtnAiTactics_) ShowWindow(hInspectBtnAiTactics_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
         if (hInspectStaticDriver_) ShowWindow(hInspectStaticDriver_, SW_HIDE);
         if (hInspectComboDriver_) ShowWindow(hInspectComboDriver_, SW_HIDE);
@@ -2125,8 +2132,6 @@ void WinArtPanel::layoutEntInspectPane() {
         placeRow(hInspectStaticDriver_, hInspectComboDriver_, 26, 180);
         if (hInspectStaticDriver_) ShowWindow(hInspectStaticDriver_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
         if (hInspectComboDriver_) ShowWindow(hInspectComboDriver_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
-        if (hInspectStaticCyberware_) ShowWindow(hInspectStaticCyberware_, SW_HIDE);
-        if (hInspectComboCyberware_) ShowWindow(hInspectComboCyberware_, SW_HIDE);
         if (hInspectStaticFaction_) ShowWindow(hInspectStaticFaction_, SW_HIDE);
         if (hInspectComboFaction_) ShowWindow(hInspectComboFaction_, SW_HIDE);
         if (hInspectBtnAiTactics_) ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
@@ -2135,8 +2140,6 @@ void WinArtPanel::layoutEntInspectPane() {
     } else if (isVeh && isTrainBody) {
         if (hInspectStaticDriver_) ShowWindow(hInspectStaticDriver_, SW_HIDE);
         if (hInspectComboDriver_) ShowWindow(hInspectComboDriver_, SW_HIDE);
-        if (hInspectStaticCyberware_) ShowWindow(hInspectStaticCyberware_, SW_HIDE);
-        if (hInspectComboCyberware_) ShowWindow(hInspectComboCyberware_, SW_HIDE);
         if (hInspectStaticFaction_) ShowWindow(hInspectStaticFaction_, SW_HIDE);
         if (hInspectComboFaction_) ShowWindow(hInspectComboFaction_, SW_HIDE);
         if (hInspectBtnAiTactics_) ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
@@ -2148,16 +2151,12 @@ void WinArtPanel::layoutEntInspectPane() {
         if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
         if (hInspectStaticDriver_) ShowWindow(hInspectStaticDriver_, SW_HIDE);
         if (hInspectComboDriver_) ShowWindow(hInspectComboDriver_, SW_HIDE);
-        if (hInspectStaticCyberware_) ShowWindow(hInspectStaticCyberware_, SW_HIDE);
-        if (hInspectComboCyberware_) ShowWindow(hInspectComboCyberware_, SW_HIDE);
         if (hInspectStaticFaction_) ShowWindow(hInspectStaticFaction_, SW_HIDE);
         if (hInspectComboFaction_) ShowWindow(hInspectComboFaction_, SW_HIDE);
         if (hInspectBtnAiTactics_) ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
     } else {
         if (hInspectStaticDriver_) ShowWindow(hInspectStaticDriver_, SW_HIDE);
         if (hInspectComboDriver_) ShowWindow(hInspectComboDriver_, SW_HIDE);
-        if (hInspectStaticCyberware_) ShowWindow(hInspectStaticCyberware_, SW_HIDE);
-        if (hInspectComboCyberware_) ShowWindow(hInspectComboCyberware_, SW_HIDE);
         if (hInspectStaticFaction_) ShowWindow(hInspectStaticFaction_, SW_HIDE);
         if (hInspectComboFaction_) ShowWindow(hInspectComboFaction_, SW_HIDE);
         if (hInspectBtnAiTactics_) ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
@@ -2212,14 +2211,15 @@ void WinArtPanel::layoutEntInspectPane() {
         SetWindowPos(hInspectStaticRoute_, nullptr, 0, curY - entInspectScrollY_, paneW, 18, kSetPosFlags);
         curY += 20;
 
-        int rBtnW1 = 92;
         int clearW = 55;
         int clearX = paneW - clearW;
-        int checkX = rBtnW1 + 8;
-        int checkW = std::max(60, clearX - 6 - checkX);
-        SetWindowPos(hInspectBtnEditRoute_, nullptr, 0, curY - entInspectScrollY_, rBtnW1, 24, kSetPosFlags);
-        SetWindowPos(hInspectCheckLoop_, nullptr, checkX, curY + 1 - entInspectScrollY_, checkW, 22, kSetPosFlags);
+        int editW = std::max(80, clearX - 6);
+        SetWindowPos(hInspectBtnEditRoute_, nullptr, 0, curY - entInspectScrollY_, editW, 24, kSetPosFlags);
         SetWindowPos(hInspectBtnClearRoute_, nullptr, clearX, curY - entInspectScrollY_, clearW, 24, kSetPosFlags);
+        curY += 28;
+
+        SetWindowPos(hInspectStaticRouteEnd_, nullptr, 0, curY + 3 - entInspectScrollY_, 70, 18, kSetPosFlags);
+        SetWindowPos(hInspectComboRouteEnd_, nullptr, 74, curY - entInspectScrollY_, paneW - 74, 120, kSetPosFlags);
         curY += 28;
 
         int actListH = 80;
@@ -2236,7 +2236,8 @@ void WinArtPanel::layoutEntInspectPane() {
 
         if (hInspectStaticRoute_) ShowWindow(hInspectStaticRoute_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
         if (hInspectBtnEditRoute_) ShowWindow(hInspectBtnEditRoute_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
-        if (hInspectCheckLoop_) ShowWindow(hInspectCheckLoop_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
+        if (hInspectStaticRouteEnd_) ShowWindow(hInspectStaticRouteEnd_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
+        if (hInspectComboRouteEnd_) ShowWindow(hInspectComboRouteEnd_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
         if (hInspectBtnClearRoute_) ShowWindow(hInspectBtnClearRoute_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
         if (hInspectListActions_) ShowWindow(hInspectListActions_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
         if (hInspectBtnAddAction_) ShowWindow(hInspectBtnAddAction_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
@@ -2246,7 +2247,8 @@ void WinArtPanel::layoutEntInspectPane() {
     } else {
         if (hInspectStaticRoute_) ShowWindow(hInspectStaticRoute_, SW_HIDE);
         if (hInspectBtnEditRoute_) ShowWindow(hInspectBtnEditRoute_, SW_HIDE);
-        if (hInspectCheckLoop_) ShowWindow(hInspectCheckLoop_, SW_HIDE);
+        if (hInspectStaticRouteEnd_) ShowWindow(hInspectStaticRouteEnd_, SW_HIDE);
+        if (hInspectComboRouteEnd_) ShowWindow(hInspectComboRouteEnd_, SW_HIDE);
         if (hInspectBtnClearRoute_) ShowWindow(hInspectBtnClearRoute_, SW_HIDE);
         if (hInspectListActions_) ShowWindow(hInspectListActions_, SW_HIDE);
         if (hInspectBtnAddAction_) ShowWindow(hInspectBtnAddAction_, SW_HIDE);
@@ -2692,37 +2694,6 @@ void WinArtPanel::populateDriverCombo(rs_knl::Vehicle *pVeh) {
     }
 }
 
-static const wchar_t* getCyberwareTierName(int tier, bool isCampaign = false) {
-    switch (tier) {
-        case 0: return isCampaign ? L"Dynamic (World Progression)" : L"Unaugmented";
-        case 1: return L"Basic Cybernetics (V1)";
-        case 2: return L"Advanced Cybernetics (V2)";
-        case 3: return L"Apex Cybernetics (V3)";
-        default: return L"Unaugmented";
-    }
-}
-
-void WinArtPanel::populateCyberwareCombo(HWND hCombo, bool isOverridden, int overrideTier) {
-    if (!hCombo) return;
-    ComboBox_ResetContent(hCombo);
-
-    bool isCampaign = (activeMissionId_ >= 1 && activeMissionId_ <= 50);
-    int missionTier = pMission_ ? pMission_->techLevel() : 0;
-    std::wstring inheritLabel = (missionTier == 0 && isCampaign)
-        ? L"Inherit: Tier 0 (Dynamic - World Progression)"
-        : std::format(L"Inherit: Tier {} ({})", missionTier, getCyberwareTierName(missionTier, isCampaign));
-    ComboBox_AddString(hCombo, inheritLabel.c_str());
-
-    ComboBox_AddString(hCombo, L"Override: Tier 0 (Unaugmented)");
-    ComboBox_AddString(hCombo, L"Override: Tier 1 (Basic Cybernetics V1)");
-    ComboBox_AddString(hCombo, L"Override: Tier 2 (Advanced Cybernetics V2)");
-    ComboBox_AddString(hCombo, L"Override: Tier 3 (Apex Cybernetics V3)");
-
-    int sel = isOverridden ? (1 + std::clamp(overrideTier, 0, 3)) : 0;
-    ComboBox_SetCurSel(hCombo, sel);
-    SendMessageW(hCombo, CB_SETDROPPEDWIDTH, 320, 0);
-}
-
 void WinArtPanel::populateFactionCombo(bool isPlayerAgent, int factionId) {
     if (!hInspectComboFaction_) return;
     ComboBox_ResetContent(hInspectComboFaction_);
@@ -2880,6 +2851,31 @@ void WinArtPanel::refreshActionsList() {
                     line = std::format(L"#{:02} Board Vehicle #{} (Invalid / Deleted)", i + 1, st.targetEntityId);
                 }
                 break;
+            case LevelData::kScenarioTypeUseObject:
+                if (pMission_ && st.targetEntityId >= 0 && static_cast<size_t>(st.targetEntityId) < pMission_->numWeaponsOnGround()) {
+                    line = std::format(L"#{:02} Pick Up Ground Weapon #{}", i + 1, st.targetEntityId);
+                } else {
+                    line = std::format(L"#{:02} Use Object / Cycle Wait", i + 1);
+                }
+                break;
+            case LevelData::kScenarioTypeFollowPed:
+                if (pMission_ && st.targetEntityId >= 0 && static_cast<size_t>(st.targetEntityId) < pMission_->numPeds()) {
+                    rs_knl::PedInstance *pTarget = pMission_->ped(static_cast<size_t>(st.targetEntityId));
+                    line = std::format(L"#{:02} Rendezvous w/ Ped #{:03}", i + 1, pTarget ? pTarget->id() : st.targetEntityId);
+                } else {
+                    line = std::format(L"#{:02} Rendezvous w/ Ped", i + 1);
+                }
+                break;
+            case LevelData::kScenarioTypeHold:
+                line = std::format(L"#{:02} Hold Position", i + 1);
+                break;
+            case LevelData::kScenarioTypeExplosion:
+                if (st.targetPos.tx != 0 || st.targetPos.ty != 0) {
+                    line = std::format(L"#{:02} {} Explosion Trigger", i + 1, coord);
+                } else {
+                    line = std::format(L"#{:02} Explosion Trigger", i + 1);
+                }
+                break;
             default:
                 line = std::format(L"#{:02} Action 0x{:02X}", i + 1, st.type);
                 break;
@@ -2912,47 +2908,58 @@ void WinArtPanel::refreshRouteUI() {
 
     if (pRoutePed) {
         int wpCount = 0;
+        bool hasEscape = false;
         for (const auto &st : pRoutePed->scriptSteps()) {
             if (st.type == LevelData::kScenarioTypeGoto ||
                 st.type == LevelData::kScenarioTypeTrigger ||
                 st.type == LevelData::kScenarioTypeWait ||
-                st.type == 1 || st.type == 5 || st.type == 8) {
+                st.type == LevelData::kScenarioTypeExplosion ||
+                st.type == 1 || st.type == 5 || st.type == 8 || st.type == 12) {
                 wpCount++;
             }
+            if (st.type == LevelData::kScenarioTypeEscape || st.type == 7) {
+                hasEscape = true;
+            }
         }
+        bool isReleaseToWander = pRoutePed->isScriptReleaseToWander();
+        bool isVehEnd = isVeh ||
+            (WinMapViewport::getPedVehicleAtStep(pMission_, pRoutePed, pRoutePed->scriptSteps().size()) != nullptr);
+
         std::wstring routeSummary;
         if (wpCount > 0) {
+            const wchar_t *modeLabel = hasEscape ? L"Escape"
+                : (isReleaseToWander ? L"Release to Wander" : L"Looping");
             routeSummary = std::format(L"Route: {} Waypoint{} ({})",
                 wpCount,
                 (wpCount == 1) ? L"" : L"s",
-                pRoutePed->isScriptLooping() ? L"Looping" : L"One-way");
+                modeLabel);
         } else {
             routeSummary = L"Route: None (Stationary)";
         }
         SetWindowTextW(hInspectStaticRoute_, routeSummary.c_str());
-        Button_SetCheck(hInspectCheckLoop_, pRoutePed->isScriptLooping() ? BST_CHECKED : BST_UNCHECKED);
+        ComboBox_SetCurSel(hInspectComboRouteEnd_, isReleaseToWander ? 1 : 0);
 
         bool isRouteToolActive = (pViewport_ && pViewport_->tool() == ViewportTool::RouteTool);
         SetWindowTextW(hInspectBtnEditRoute_, isRouteToolActive ? L"Done Route (Esc)" : L"Edit Route (R)");
         if (hInspectBtnEditRoute_) InvalidateRect(hInspectBtnEditRoute_, nullptr, TRUE);
 
         EnableWindow(hInspectBtnEditRoute_, TRUE);
-        EnableWindow(hInspectCheckLoop_, TRUE);
+        EnableWindow(hInspectComboRouteEnd_, (!pRoutePed->scriptSteps().empty() && !isVehEnd && !hasEscape) ? TRUE : FALSE);
         EnableWindow(hInspectBtnClearRoute_, (wpCount > 0) ? TRUE : FALSE);
     } else if (isVeh) {
         SetWindowTextW(hInspectStaticRoute_, L"Route: Requires Driver");
-        Button_SetCheck(hInspectCheckLoop_, BST_UNCHECKED);
+        ComboBox_SetCurSel(hInspectComboRouteEnd_, 0);
         SetWindowTextW(hInspectBtnEditRoute_, L"Edit Route (R)");
         if (hInspectBtnEditRoute_) InvalidateRect(hInspectBtnEditRoute_, nullptr, TRUE);
         EnableWindow(hInspectBtnEditRoute_, FALSE);
-        EnableWindow(hInspectCheckLoop_, FALSE);
+        EnableWindow(hInspectComboRouteEnd_, FALSE);
         EnableWindow(hInspectBtnClearRoute_, FALSE);
     } else {
         SetWindowTextW(hInspectStaticRoute_, L"Route: N/A");
-        Button_SetCheck(hInspectCheckLoop_, BST_UNCHECKED);
+        ComboBox_SetCurSel(hInspectComboRouteEnd_, 0);
         if (hInspectBtnEditRoute_) InvalidateRect(hInspectBtnEditRoute_, nullptr, TRUE);
         EnableWindow(hInspectBtnEditRoute_, FALSE);
-        EnableWindow(hInspectCheckLoop_, FALSE);
+        EnableWindow(hInspectComboRouteEnd_, FALSE);
         EnableWindow(hInspectBtnClearRoute_, FALSE);
     }
 
@@ -2968,7 +2975,8 @@ void WinArtPanel::refreshRouteUI() {
         bool showRoute = (isActor || isVeh);
         ShowWindow(hInspectStaticRoute_, showRoute ? SW_SHOW : SW_HIDE);
         ShowWindow(hInspectBtnEditRoute_, showRoute ? SW_SHOW : SW_HIDE);
-        ShowWindow(hInspectCheckLoop_, showRoute ? SW_SHOW : SW_HIDE);
+        ShowWindow(hInspectStaticRouteEnd_, showRoute ? SW_SHOW : SW_HIDE);
+        ShowWindow(hInspectComboRouteEnd_, showRoute ? SW_SHOW : SW_HIDE);
         ShowWindow(hInspectBtnClearRoute_, showRoute ? SW_SHOW : SW_HIDE);
         ShowWindow(hInspectListActions_, showRoute ? SW_SHOW : SW_HIDE);
         ShowWindow(hInspectBtnAddAction_, showRoute ? SW_SHOW : SW_HIDE);
@@ -3040,16 +3048,12 @@ void WinArtPanel::refreshInspector() {
 
             ShowWindow(hInspectStaticDriver_, SW_HIDE);
             ShowWindow(hInspectComboDriver_, SW_HIDE);
-            ShowWindow(hInspectStaticCyberware_, SW_HIDE);
-            ShowWindow(hInspectComboCyberware_, SW_HIDE);
             ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
             ShowWindow(hInspectComboMoveMode_, SW_HIDE);
             ShowWindow(hInspectStaticFaction_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
             ShowWindow(hInspectComboFaction_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
             populateFactionCombo(true, 0);
             if (hInspectBtnAiTactics_) ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
-            origCyberwareOverridden_ = false;
-            origCyberwareTier_ = 0;
             origMovementMode_ = 0x10;
             activeMovementMode_ = 0x10;
             origFactionId_ = 0;
@@ -3061,7 +3065,8 @@ void WinArtPanel::refreshInspector() {
 
             ShowWindow(hInspectStaticRoute_, SW_HIDE);
             ShowWindow(hInspectBtnEditRoute_, SW_HIDE);
-            ShowWindow(hInspectCheckLoop_, SW_HIDE);
+            ShowWindow(hInspectStaticRouteEnd_, SW_HIDE);
+            ShowWindow(hInspectComboRouteEnd_, SW_HIDE);
             ShowWindow(hInspectBtnClearRoute_, SW_HIDE);
             ShowWindow(hInspectListActions_, SW_HIDE);
             ShowWindow(hInspectBtnAddAction_, SW_HIDE);
@@ -3130,21 +3135,12 @@ void WinArtPanel::refreshInspector() {
             ShowWindow(hInspectComboDriver_, SW_HIDE);
 
             bool isEnemyAgent = (pPed->type() == rs_knl::PedInstance::kPedTypeAgent && !pPed->isOurAgent());
-            ShowWindow(hInspectStaticCyberware_, (isEnemyAgent && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
-            ShowWindow(hInspectComboCyberware_, (isEnemyAgent && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
             if (isEnemyAgent) {
-                populateCyberwareCombo(hInspectComboCyberware_, pPed->isCyberwareOverridden(), pPed->cyberwareTier());
-                origCyberwareOverridden_ = pPed->isCyberwareOverridden();
-                origCyberwareTier_ = pPed->cyberwareTier();
-
                 int fId = pPed->factionId();
                 populateFactionCombo(false, fId);
                 origFactionId_ = fId;
                 activeFactionId_ = fId;
-
             } else {
-                origCyberwareOverridden_ = false;
-                origCyberwareTier_ = 0;
                 origFactionId_ = -1;
                 activeFactionId_ = -1;
             }
@@ -3152,30 +3148,46 @@ void WinArtPanel::refreshInspector() {
             ShowWindow(hInspectComboFaction_, (isEnemyAgent && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
             ShowWindow(hInspectBtnAiTactics_, (isEnemyAgent && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
 
-            uint8_t moveMode = (pPed->initialLevelState() & LevelData::kPeopleStateWalking) ? 0x10 : 0x00;
-            ComboBox_SetCurSel(hInspectComboMoveMode_, (moveMode == 0x10) ? 0 : 1);
-            origMovementMode_ = moveMode;
-            activeMovementMode_ = moveMode;
-            ShowWindow(hInspectStaticMoveMode_, (currentTab_ == 1) ? SW_SHOW : SW_HIDE);
-            ShowWindow(hInspectComboMoveMode_, (currentTab_ == 1) ? SW_SHOW : SW_HIDE);
+            if (isEnemyAgent) {
+                origMovementMode_ = 0x00;
+                activeMovementMode_ = 0x00;
+                if (hInspectStaticMoveMode_) ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
+                if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, SW_HIDE);
+            } else {
+                uint8_t moveMode = (pPed->initialLevelState() & LevelData::kPeopleStateWalking) ? 0x10 : 0x00;
+                ComboBox_SetCurSel(hInspectComboMoveMode_, (moveMode == 0x10) ? 0 : 1);
+                origMovementMode_ = moveMode;
+                activeMovementMode_ = moveMode;
+                ShowWindow(hInspectStaticMoveMode_, (currentTab_ == 1) ? SW_SHOW : SW_HIDE);
+                ShowWindow(hInspectComboMoveMode_, (currentTab_ == 1) ? SW_SHOW : SW_HIDE);
+            }
 
-            EnableWindow(hInspectWeaponsGrid_, TRUE);
-            SetWindowTextW(hInspectStaticWeapons_, L"Weapons Inventory (Equipped):");
             selectedWeapons_.clear();
             origWeapons_.clear();
+            bool pedCanAssignWeapons = (pPed->type() == rs_knl::PedInstance::kPedTypePolice ||
+                                        pPed->type() == rs_knl::PedInstance::kPedTypeGuard ||
+                                        pPed->type() == rs_knl::PedInstance::kPedTypeCriminal);
+            if (pedCanAssignWeapons) {
+                EnableWindow(hInspectWeaponsGrid_, TRUE);
+                SetWindowTextW(hInspectStaticWeapons_, L"Weapons Inventory (Equipped):");
 
-            bool hasAR = isAmericanRevoltAvailable();
-            int maxWeps = hasAR ? static_cast<int>(sizeof(kWeaponsList)/sizeof(kWeaponsList[0])) : 14;
-            for (int i = 0; i < maxWeps; ++i) {
-                bool hasW = (pPed->numWeapons() > 0) && pPed->hasWeapon(kWeaponsList[i].type);
-                if (hasW) {
-                    selectedWeapons_.insert(i);
-                    origWeapons_.push_back(i);
+                bool hasAR = isAmericanRevoltAvailable();
+                int maxWeps = hasAR ? static_cast<int>(sizeof(kWeaponsList)/sizeof(kWeaponsList[0])) : 14;
+                for (int i = 0; i < maxWeps; ++i) {
+                    bool hasW = (pPed->numWeapons() > 0) && pPed->hasWeapon(kWeaponsList[i].type);
+                    if (hasW) {
+                        selectedWeapons_.insert(i);
+                        origWeapons_.push_back(i);
+                    }
                 }
+                refreshWeaponsGrid();
+                ShowWindow(hInspectStaticWeapons_, (currentTab_ == 1) ? SW_SHOW : SW_HIDE);
+                ShowWindow(hInspectWeaponsGrid_, (currentTab_ == 1) ? SW_SHOW : SW_HIDE);
+            } else {
+                refreshWeaponsGrid();
+                ShowWindow(hInspectStaticWeapons_, SW_HIDE);
+                ShowWindow(hInspectWeaponsGrid_, SW_HIDE);
             }
-            refreshWeaponsGrid();
-            ShowWindow(hInspectStaticWeapons_, (currentTab_ == 1) ? SW_SHOW : SW_HIDE);
-            ShowWindow(hInspectWeaponsGrid_, (currentTab_ == 1) ? SW_SHOW : SW_HIDE);
 
             origHealth_ = pPed->health();
             origDir_ = static_cast<uint8_t>(pPed->direction());
@@ -3225,16 +3237,11 @@ void WinArtPanel::refreshInspector() {
         ShowWindow(hInspectStaticDriver_, !isTrain ? SW_SHOW : SW_HIDE);
         ShowWindow(hInspectComboDriver_, !isTrain ? SW_SHOW : SW_HIDE);
         ShowWindow(hInspectBtnPlaytestConfig_, SW_HIDE);
-        ShowWindow(hInspectBtnPlaytestConfig_, SW_HIDE);
-        ShowWindow(hInspectStaticCyberware_, SW_HIDE);
-        ShowWindow(hInspectComboCyberware_, SW_HIDE);
         ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
         ShowWindow(hInspectComboMoveMode_, SW_HIDE);
         ShowWindow(hInspectStaticFaction_, SW_HIDE);
         ShowWindow(hInspectComboFaction_, SW_HIDE);
         ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
-        origCyberwareOverridden_ = false;
-        origCyberwareTier_ = 0;
         origMovementMode_ = 0x10;
         activeMovementMode_ = 0x10;
         origFactionId_ = -1;
@@ -3242,7 +3249,10 @@ void WinArtPanel::refreshInspector() {
 
         populateDriverCombo(pVeh);
 
-        if (pVeh && pVeh->getDriver()) {
+        if (pVeh && pVeh->getDriver() &&
+            (pVeh->getDriver()->type() == rs_knl::PedInstance::kPedTypePolice ||
+             pVeh->getDriver()->type() == rs_knl::PedInstance::kPedTypeGuard ||
+             pVeh->getDriver()->type() == rs_knl::PedInstance::kPedTypeCriminal)) {
             EnableWindow(hInspectWeaponsGrid_, TRUE);
             SetWindowTextW(hInspectStaticWeapons_, L"Driver Weapons (Equipped):");
             selectedWeapons_.clear();
@@ -3302,15 +3312,11 @@ void WinArtPanel::refreshInspector() {
 
         ShowWindow(hInspectStaticDriver_, SW_HIDE);
         ShowWindow(hInspectComboDriver_, SW_HIDE);
-        ShowWindow(hInspectStaticCyberware_, SW_HIDE);
-        ShowWindow(hInspectComboCyberware_, SW_HIDE);
         ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
         ShowWindow(hInspectComboMoveMode_, SW_HIDE);
         ShowWindow(hInspectStaticFaction_, SW_HIDE);
         ShowWindow(hInspectComboFaction_, SW_HIDE);
         ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
-        origCyberwareOverridden_ = false;
-        origCyberwareTier_ = 0;
         origMovementMode_ = 0x10;
         activeMovementMode_ = 0x10;
         origFactionId_ = -1;
@@ -3345,16 +3351,12 @@ void WinArtPanel::refreshInspector() {
 
         ShowWindow(hInspectStaticDriver_, SW_HIDE);
         ShowWindow(hInspectComboDriver_, SW_HIDE);
-        ShowWindow(hInspectStaticCyberware_, SW_HIDE);
-        ShowWindow(hInspectComboCyberware_, SW_HIDE);
         ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
         ShowWindow(hInspectComboMoveMode_, SW_HIDE);
         ShowWindow(hInspectStaticFaction_, SW_HIDE);
         ShowWindow(hInspectComboFaction_, SW_HIDE);
         ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
         ShowWindow(hInspectBtnPlaytestConfig_, SW_HIDE);
-        origCyberwareOverridden_ = false;
-        origCyberwareTier_ = 0;
         origMovementMode_ = 0x10;
         activeMovementMode_ = 0x10;
         origFactionId_ = -1;
@@ -3441,8 +3443,6 @@ void WinArtPanel::applyInspectorChanges() {
     oldAttrs.direction = origDir_;
     oldAttrs.driverChoice = origDriverChoice_;
     oldAttrs.pDriver = origDriver_;
-    oldAttrs.cyberwareOverridden = origCyberwareOverridden_;
-    oldAttrs.cyberwareTier = origCyberwareTier_;
     oldAttrs.movementMode = origMovementMode_;
     oldAttrs.factionId = origFactionId_;
     for (int idx : origWeapons_) {
@@ -3470,24 +3470,24 @@ void WinArtPanel::applyInspectorChanges() {
             int ori = ComboBox_GetCurSel(hInspectComboOrient_);
             newAttrs.direction = static_cast<uint8_t>((ori >= 0) ? ori * 32 : origDir_);
 
-            int moveSel = ComboBox_GetCurSel(hInspectComboMoveMode_);
-            newAttrs.movementMode = (moveSel == 1) ? 0x00 : 0x10;
+            if (pPed->type() == rs_knl::PedInstance::kPedTypeAgent) {
+                newAttrs.movementMode = 0x00;
+            } else {
+                int moveSel = ComboBox_GetCurSel(hInspectComboMoveMode_);
+                newAttrs.movementMode = (moveSel == 1) ? 0x00 : 0x10;
+            }
 
-            for (int i = 0; i < static_cast<int>(sizeof(kWeaponsList)/sizeof(kWeaponsList[0])); ++i) {
-                if (selectedWeapons_.count(i) > 0) {
-                    newAttrs.weapons.push_back(kWeaponsList[i].type);
+            if (pPed->type() == rs_knl::PedInstance::kPedTypePolice ||
+                pPed->type() == rs_knl::PedInstance::kPedTypeGuard ||
+                pPed->type() == rs_knl::PedInstance::kPedTypeCriminal) {
+                for (int i = 0; i < static_cast<int>(sizeof(kWeaponsList)/sizeof(kWeaponsList[0])); ++i) {
+                    if (selectedWeapons_.count(i) > 0) {
+                        newAttrs.weapons.push_back(kWeaponsList[i].type);
+                    }
                 }
             }
 
             if (pPed->type() == rs_knl::PedInstance::kPedTypeAgent) {
-                int sel = ComboBox_GetCurSel(hInspectComboCyberware_);
-                if (sel > 0) {
-                    newAttrs.cyberwareOverridden = true;
-                    newAttrs.cyberwareTier = sel - 1;
-                } else {
-                    newAttrs.cyberwareOverridden = false;
-                    newAttrs.cyberwareTier = pMission_ ? pMission_->techLevel() : 0;
-                }
                 int fSel = ComboBox_GetCurSel(hInspectComboFaction_);
                 newAttrs.factionId = (fSel >= 0) ? (fSel + 1) : origFactionId_;
             }
@@ -3538,8 +3538,6 @@ void WinArtPanel::applyInspectorChanges() {
                          oldAttrs.driverChoice != newAttrs.driverChoice ||
                          oldAttrs.pDriver != newAttrs.pDriver ||
                          oldAttrs.weapons != newAttrs.weapons ||
-                         oldAttrs.cyberwareOverridden != newAttrs.cyberwareOverridden ||
-                         oldAttrs.cyberwareTier != newAttrs.cyberwareTier ||
                          oldAttrs.movementMode != newAttrs.movementMode ||
                          oldAttrs.factionId != newAttrs.factionId);
 
@@ -3556,8 +3554,6 @@ void WinArtPanel::applyInspectorChanges() {
 
     origHealth_ = newAttrs.health;
     origDir_ = newAttrs.direction;
-    origCyberwareOverridden_ = newAttrs.cyberwareOverridden;
-    origCyberwareTier_ = newAttrs.cyberwareTier;
     origMovementMode_ = newAttrs.movementMode;
     origFactionId_ = newAttrs.factionId;
     origWeapons_.clear();
@@ -3630,27 +3626,29 @@ void WinArtPanel::revertInspectorChanges() {
             int oriIdx = ((origDir_ + 16) / 32) % 8;
             ComboBox_SetCurSel(hInspectComboOrient_, oriIdx);
 
-            while (pPed->numWeapons() > 0) {
-                auto *w = pPed->removeWeaponAtIndex(0);
-                delete w;
-            }
-            for (int wIdx : origWeapons_) {
-                if (wIdx >= 0 && wIdx < static_cast<int>(sizeof(kWeaponsList)/sizeof(kWeaponsList[0]))) {
-                    auto *pW = g_weaponMgr.getWeapon(kWeaponsList[wIdx].type);
-                    if (pW) {
-                        auto *inst = rs_knl::WeaponInstance::createInstance(pW);
-                        if (inst) {
-                            inst->setOwner(pPed);
-                            pPed->addWeapon(inst);
+            if (pPed->type() != rs_knl::PedInstance::kPedTypeAgent) {
+                while (pPed->numWeapons() > 0) {
+                    auto *w = pPed->removeWeaponAtIndex(0);
+                    delete w;
+                }
+                for (int wIdx : origWeapons_) {
+                    if (wIdx >= 0 && wIdx < static_cast<int>(sizeof(kWeaponsList)/sizeof(kWeaponsList[0]))) {
+                        auto *pW = g_weaponMgr.getWeapon(kWeaponsList[wIdx].type);
+                        if (pW) {
+                            auto *inst = rs_knl::WeaponInstance::createInstance(pW);
+                            if (inst) {
+                                inst->setOwner(pPed);
+                                pPed->addWeapon(inst);
+                            }
                         }
                     }
                 }
+                selectedWeapons_.clear();
+                for (int wIdx : origWeapons_) {
+                    selectedWeapons_.insert(wIdx);
+                }
+                refreshWeaponsGrid();
             }
-            selectedWeapons_.clear();
-            for (int wIdx : origWeapons_) {
-                selectedWeapons_.insert(wIdx);
-            }
-            refreshWeaponsGrid();
 
             pPed->setInitialLevelState(origMovementMode_);
             if (hInspectComboMoveMode_) {
@@ -3658,15 +3656,13 @@ void WinArtPanel::revertInspectorChanges() {
             }
 
             if (pPed->type() == rs_knl::PedInstance::kPedTypeAgent && !pPed->isOurAgent()) {
-                pPed->setCyberwareOverridden(origCyberwareOverridden_);
-                if (origCyberwareOverridden_) {
-                    pPed->applyCyberwareTier(origCyberwareTier_);
-                } else if (pMission_) {
+                if (pMission_ && origFactionId_ >= 1 && origFactionId_ <= 7 && origFactionId_ != pPed->factionId()) {
+                    pMission_->allocateFactionSlot(origFactionId_, pPed);
+                }
+                pPed->setFactionId(origFactionId_);
+                if (pMission_ && pMission_->isHeaderControlledEnemyAgent(pPed)) {
                     pPed->applyCyberwareTier(pMission_->techLevel());
                 }
-                populateCyberwareCombo(hInspectComboCyberware_, origCyberwareOverridden_, origCyberwareTier_);
-
-                pPed->setFactionId(origFactionId_);
                 if (hInspectComboFaction_) {
                     int fSel = (origFactionId_ >= 1 && origFactionId_ <= 7) ? (origFactionId_ - 1) : 0;
                     ComboBox_SetCurSel(hInspectComboFaction_, fSel);
@@ -4771,25 +4767,19 @@ void WinArtPanel::setSelectedEntityGridIndex(int idx) {
         }
 
         bool isEnemyAgent = (item.kind == EntityKind::Actor && item.typeId == rs_knl::PedInstance::kPedTypeAgent && templateAgentType_ == 1);
-        ShowWindow(hInspectStaticCyberware_, (isEnemyAgent && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
-        ShowWindow(hInspectComboCyberware_, (isEnemyAgent && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
-        if (isEnemyAgent) {
-            populateCyberwareCombo(hInspectComboCyberware_, activeCyberwareOverridden_, activeCyberwareTier_);
-        }
 
         bool isActor = (item.kind == EntityKind::Actor);
-        bool isOurAgentTempl = (item.kind == EntityKind::Actor && item.typeId == rs_knl::PedInstance::kPedTypeAgent && templateAgentType_ == 0);
-        if (isEnemyAgent && activeMovementMode_ == 0x10) {
-            // Default placed enemy agents to stationary sentry so they hold positions until tactical AI triggers
+        bool isAnyAgentItem = (item.kind == EntityKind::Actor && item.typeId == rs_knl::PedInstance::kPedTypeAgent);
+        if (isAnyAgentItem) {
+            // Agents do not use per-ped Movement Mode (controlled by player input or Faction Tactics)
             activeMovementMode_ = 0x00;
         }
-        ShowWindow(hInspectStaticMoveMode_, (isActor && !isOurAgentTempl && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
-        ShowWindow(hInspectComboMoveMode_, (isActor && !isOurAgentTempl && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
-        if (isActor && !isOurAgentTempl) {
+        ShowWindow(hInspectStaticMoveMode_, (isActor && !isAnyAgentItem && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
+        ShowWindow(hInspectComboMoveMode_, (isActor && !isAnyAgentItem && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
+        if (isActor && !isAnyAgentItem) {
             ComboBox_SetCurSel(hInspectComboMoveMode_, (activeMovementMode_ == 0x10) ? 0 : 1);
         }
 
-        bool isAnyAgentItem = (item.kind == EntityKind::Actor && item.typeId == rs_knl::PedInstance::kPedTypeAgent);
         ShowWindow(hInspectStaticFaction_, (isAnyAgentItem && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
         ShowWindow(hInspectComboFaction_, (isAnyAgentItem && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
         ShowWindow(hInspectBtnAiTactics_, (isEnemyAgent && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
@@ -4806,7 +4796,10 @@ void WinArtPanel::setSelectedEntityGridIndex(int idx) {
         if (hInspectBtnCancel_) ShowWindow(hInspectBtnCancel_, SW_HIDE);
         if (hInspectBtnDelete_) ShowWindow(hInspectBtnDelete_, SW_HIDE);
 
-        if (item.kind == EntityKind::Actor && !isOurAgentTempl) {
+        if (item.kind == EntityKind::Actor &&
+            (item.typeId == rs_knl::PedInstance::kPedTypePolice ||
+             item.typeId == rs_knl::PedInstance::kPedTypeGuard ||
+             item.typeId == rs_knl::PedInstance::kPedTypeCriminal)) {
             EnableWindow(hInspectWeaponsGrid_, TRUE);
             SetWindowTextW(hInspectStaticWeapons_, L"Weapons Inventory (Equipped):");
             selectedWeapons_.clear();
@@ -4814,11 +4807,7 @@ void WinArtPanel::setSelectedEntityGridIndex(int idx) {
             int maxWeps = hasAR ? static_cast<int>(sizeof(kWeaponsList)/sizeof(kWeaponsList[0])) : 14;
             for (int i = 0; i < maxWeps; ++i) {
                 bool hasW = false;
-                if (item.typeId == rs_knl::PedInstance::kPedTypeAgent) {
-                    if (kWeaponsList[i].type == rs_knl::Weapon::Pistol || kWeaponsList[i].type == rs_knl::Weapon::Minigun) {
-                        hasW = true;
-                    }
-                } else if (item.typeId == rs_knl::PedInstance::kPedTypeGuard) {
+                if (item.typeId == rs_knl::PedInstance::kPedTypeGuard) {
                     if (kWeaponsList[i].type == rs_knl::Weapon::Shotgun) hasW = true;
                 } else if (item.typeId == rs_knl::PedInstance::kPedTypePolice) {
                     if (kWeaponsList[i].type == rs_knl::Weapon::Pistol) hasW = true;
@@ -4848,8 +4837,6 @@ void WinArtPanel::setSelectedEntityGridIndex(int idx) {
             if (hInspectComboOrient_) ShowWindow(hInspectComboOrient_, SW_HIDE);
             if (hInspectStaticDriver_) ShowWindow(hInspectStaticDriver_, SW_HIDE);
             if (hInspectComboDriver_) ShowWindow(hInspectComboDriver_, SW_HIDE);
-            if (hInspectStaticCyberware_) ShowWindow(hInspectStaticCyberware_, SW_HIDE);
-            if (hInspectComboCyberware_) ShowWindow(hInspectComboCyberware_, SW_HIDE);
             if (hInspectStaticMoveMode_) ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
             if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, SW_HIDE);
             if (hInspectStaticFaction_) ShowWindow(hInspectStaticFaction_, SW_HIDE);
@@ -4909,7 +4896,9 @@ void WinArtPanel::applyEntityPlacementFromSelection() {
         bool isOurAgent = (pType == rs_knl::PedInstance::kPedTypeAgent && templateAgentType_ == 0);
 
         std::vector<int> weapons;
-        if (!isOurAgent) {
+        if (pType == rs_knl::PedInstance::kPedTypePolice ||
+            pType == rs_knl::PedInstance::kPedTypeGuard ||
+            pType == rs_knl::PedInstance::kPedTypeCriminal) {
             for (int i = 0; i < static_cast<int>(sizeof(kWeaponsList)/sizeof(kWeaponsList[0])); ++i) {
                 if (selectedWeapons_.count(i) > 0) {
                     weapons.push_back(static_cast<int>(kWeaponsList[i].type));
@@ -4917,22 +4906,9 @@ void WinArtPanel::applyEntityPlacementFromSelection() {
             }
         }
 
-        bool cyberOverridden = false;
-        int cyberTier = pMission_ ? pMission_->techLevel() : 0;
-        if (pType == rs_knl::PedInstance::kPedTypeAgent && !isOurAgent && hInspectComboCyberware_ && IsWindowVisible(hInspectComboCyberware_)) {
-            int sel = ComboBox_GetCurSel(hInspectComboCyberware_);
-            if (sel > 0) {
-                cyberOverridden = true;
-                cyberTier = sel - 1;
-            } else {
-                cyberOverridden = false;
-                cyberTier = pMission_ ? pMission_->techLevel() : 0;
-            }
-            activeCyberwareOverridden_ = cyberOverridden;
-            activeCyberwareTier_ = cyberTier;
-        }
-
-        if (!isOurAgent && hInspectComboMoveMode_ && IsWindowVisible(hInspectComboMoveMode_)) {
+        if (pType == rs_knl::PedInstance::kPedTypeAgent) {
+            activeMovementMode_ = 0x00;
+        } else if (hInspectComboMoveMode_ && IsWindowVisible(hInspectComboMoveMode_)) {
             int sel = ComboBox_GetCurSel(hInspectComboMoveMode_);
             activeMovementMode_ = (sel == 1) ? 0x00 : 0x10;
         }
@@ -4946,7 +4922,7 @@ void WinArtPanel::applyEntityPlacementFromSelection() {
             }
         }
 
-        pViewport_->setActorPlacement(pType, ori, pItem->baseAnim, hp, weapons, cyberOverridden, cyberTier,
+        pViewport_->setActorPlacement(pType, ori, pItem->baseAnim, hp, weapons,
                                       activeMovementMode_, activeFactionId_, isOurAgent);
         if (isPlacing) {
             pViewport_->setTool(ViewportTool::PlaceActor);
@@ -5143,11 +5119,6 @@ void WinArtPanel::setMission(rs_knl::Mission *pMission, int missionId) {
     pMission_ = pMission;
     activeMissionId_ = missionId;
     pSelectedEntity_ = nullptr;
-    activeCyberwareOverridden_ = false;
-    activeCyberwareTier_ = pMission_ ? pMission_->techLevel() : 0;
-    if (hInspectComboCyberware_) {
-        populateCyberwareCombo(hInspectComboCyberware_, activeCyberwareOverridden_, activeCyberwareTier_);
-    }
     refreshObjectivesList();
     refreshTileInspector();
     refreshInspector();
@@ -5450,7 +5421,7 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                 case IDC_BTN_CLEAR_OBJ: btnText = L"Clear All Objectives"; isDanger = true; break;
                 case IDC_INSPECT_APPLY: btnText = L"Apply Changes"; isPrimary = true; break;
                 case IDC_INSPECT_CANCEL: btnText = L"Cancel"; break;
-                case IDC_INSPECT_BTN_AI_TACTICS: btnText = L"Edit Faction AI Tactics..."; break;
+                case IDC_INSPECT_BTN_AI_TACTICS: btnText = L"Enemy Faction Properties..."; break;
                 case IDC_INSPECT_BTN_PLAYTEST_CONFIG: btnText = L"Playtest Configuration..."; isPrimary = true; break;
                 case IDC_INSPECT_DELETE: {
                     bool isWpn = (pSelectedEntity_ && dynamic_cast<rs_knl::WeaponInstance*>(pSelectedEntity_));
@@ -5669,7 +5640,7 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
             if (isPopulatingInspector_) {
                 if (id == IDC_INSPECT_ORIENT || id == IDC_INSPECT_HEALTH ||
                     id == IDC_INSPECT_WEAPONS || id == IDC_INSPECT_DRIVER ||
-                    id == IDC_INSPECT_CYBERWARE || id == IDC_INSPECT_CHECK_DEAD ||
+                    id == IDC_INSPECT_CHECK_DEAD ||
                     id == IDC_INSPECT_MOVEMENT_MODE || id == IDC_INSPECT_FACTION) {
                     return 0;
                 }
@@ -5726,9 +5697,10 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                                 auto *pNew = pMission_->spawnPed(rs_knl::PedInstance::kPedTypeAgent, pos, dir, 1, targetFac);
                                 if (pNew) {
                                     pNew->setInitialLevelState(0x00);
-                                    pNew->setCyberwareOverridden(false);
-                                    pNew->applyCyberwareTier(pMission_->techLevel());
                                     pNew->setFactionId(targetFac);
+                                    if (pMission_->isHeaderControlledEnemyAgent(pNew)) {
+                                        pNew->applyCyberwareTier(pMission_->techLevel());
+                                    }
                                 }
                                 pSelectedEntity_ = pNew;
                                 if (pViewport_) {
@@ -5937,23 +5909,6 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                 return 0;
             }
 
-            if (id == IDC_INSPECT_CYBERWARE && code == CBN_SELCHANGE) {
-                if (pSelectedEntity_) {
-                    markEntityDirty();
-                } else {
-                    int sel = ComboBox_GetCurSel(hInspectComboCyberware_);
-                    if (sel > 0) {
-                        activeCyberwareOverridden_ = true;
-                        activeCyberwareTier_ = sel - 1;
-                    } else {
-                        activeCyberwareOverridden_ = false;
-                        activeCyberwareTier_ = pMission_ ? pMission_->techLevel() : 0;
-                    }
-                    applyEntityPlacementFromSelection();
-                }
-                return 0;
-            }
-
             if (id == IDC_INSPECT_MOVEMENT_MODE && code == CBN_SELCHANGE) {
                 if (pSelectedEntity_) {
                     markEntityDirty();
@@ -6020,7 +5975,8 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                     }
                     EditorCommandStack *pCmd = (pViewport_ ? pViewport_->commandStack() : nullptr);
                     HWND hRoot = GetAncestor(hWnd_, GA_ROOT);
-                    AiTacticsDialog::show(hRoot ? hRoot : hWnd_, pViewport_, pMission_, pCmd, targetFac);
+                    int dialogFaction = AiTacticsDialog::resolveInitialFactionForAgent(pMission_, targetFac);
+                    AiTacticsDialog::show(hRoot ? hRoot : hWnd_, pViewport_, pMission_, pCmd, dialogFaction);
                     if (pViewport_) pViewport_->notifyCommandExecuted();
                 }
                 return 0;
@@ -6213,7 +6169,7 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                 return 0;
             }
 
-            if (id == IDC_INSPECT_CHECK_LOOP) {
+            if (id == IDC_INSPECT_COMBO_ROUTE_END && code == CBN_SELCHANGE) {
                 rs_knl::PedInstance *pPed = nullptr;
                 if (auto *pP = dynamic_cast<rs_knl::PedInstance*>(pSelectedEntity_)) {
                     if (pP->type() != rs_knl::PedInstance::kPedTypeAgent) pPed = pP;
@@ -6221,8 +6177,9 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                     pPed = pVeh->getDriver();
                 }
                 if (pPed) {
-                    bool wantLoop = (Button_GetCheck(hInspectCheckLoop_) == BST_CHECKED);
-                    pPed->setScriptLooping(wantLoop);
+                    int sel = ComboBox_GetCurSel(hInspectComboRouteEnd_);
+                    bool wantWander = (sel == 1);
+                    pPed->setScriptReleaseToWander(wantWander);
                     rs_knl::MissionManager::buildScriptedActionsForPed(pMission_, pPed);
                     refreshRouteUI();
                     markEntityDirty();
@@ -6343,6 +6300,12 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                         UINT uEsc = (pPed->scriptSteps()[curSel].type == LevelData::kScenarioTypeEscape) ? MF_CHECKED : MF_UNCHECKED;
                         AppendMenuW(hMenu, MF_STRING | uEsc, 1008, L"Target Escape / Evacuate");
 
+                        UINT uHold = (pPed->scriptSteps()[curSel].type == LevelData::kScenarioTypeHold) ? MF_CHECKED : MF_UNCHECKED;
+                        AppendMenuW(hMenu, MF_STRING | uHold, 1012, L"Hold Position");
+
+                        UINT uExp = (pPed->scriptSteps()[curSel].type == LevelData::kScenarioTypeExplosion) ? MF_CHECKED : MF_UNCHECKED;
+                        AppendMenuW(hMenu, MF_STRING | uExp, 1013, L"Explosion Trigger (AR)");
+
                         if (pMission_ && pMission_->numVehicles() > 0) {
                             HMENU hVehMenu = CreatePopupMenu();
                             for (size_t vi = 0; vi < pMission_->numVehicles() && vi < 30; ++vi) {
@@ -6383,6 +6346,8 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                     AppendMenuW(hMenu, MF_STRING, 1026, L"+ Add Train Station Dwell (10s)");
                     AppendMenuW(hMenu, MF_STRING, 1023, L"+ Add Unboard / Exit Vehicle");
                     AppendMenuW(hMenu, MF_STRING, 1024, L"+ Add Target Escape / Evacuate");
+                    AppendMenuW(hMenu, MF_STRING, 1027, L"+ Add Hold Position");
+                    AppendMenuW(hMenu, MF_STRING, 1028, L"+ Add Explosion Trigger at Ped (AR)");
 
                     if (pMission_ && pMission_->numVehicles() > 0) {
                         HMENU hAddVehMenu = CreatePopupMenu();
@@ -6399,7 +6364,7 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                     if (cmd > 0) {
                         auto oldSteps = pPed->scriptSteps();
                         auto newSteps = oldSteps;
-                        bool wasLoop = pPed->isScriptLooping();
+                        bool wasWander = pPed->isScriptReleaseToWander();
                         if (!newSteps.empty() && newSteps.back().type == LevelData::kScenarioTypeReset) {
                             newSteps.pop_back();
                         }
@@ -6452,6 +6417,20 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                             rs_knl::ScriptStep step;
                             step.type = LevelData::kScenarioTypeEscape;
                             step.targetPos = rs_knl::TilePoint(0, 0, 0);
+                            step.param = 0;
+                            step.targetEntityId = -1;
+                            newSteps.push_back(step);
+                        } else if (cmd == 1027) {
+                            rs_knl::ScriptStep step;
+                            step.type = LevelData::kScenarioTypeHold;
+                            step.targetPos = rs_knl::TilePoint(0, 0, 0);
+                            step.param = 400;
+                            step.targetEntityId = -1;
+                            newSteps.push_back(step);
+                        } else if (cmd == 1028) {
+                            rs_knl::ScriptStep step;
+                            step.type = LevelData::kScenarioTypeExplosion;
+                            step.targetPos = pPed->position();
                             step.param = 0;
                             step.targetEntityId = -1;
                             newSteps.push_back(step);
@@ -6516,6 +6495,18 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                             } else if (cmd == 1008) {
                                 newSteps[curSel].type = LevelData::kScenarioTypeEscape;
                                 newSteps[curSel].param = 0;
+                            } else if (cmd == 1012) {
+                                newSteps[curSel].type = LevelData::kScenarioTypeHold;
+                                newSteps[curSel].param = 400;
+                                newSteps[curSel].targetPos = rs_knl::TilePoint(0, 0, 0);
+                                newSteps[curSel].targetEntityId = -1;
+                            } else if (cmd == 1013) {
+                                newSteps[curSel].type = LevelData::kScenarioTypeExplosion;
+                                newSteps[curSel].param = 0;
+                                newSteps[curSel].targetEntityId = -1;
+                                if (newSteps[curSel].targetPos.tx == 0 && newSteps[curSel].targetPos.ty == 0) {
+                                    newSteps[curSel].targetPos = pPed->position();
+                                }
                             } else if (cmd >= 1100 && cmd < 1150) {
                                 newSteps[curSel].type = LevelData::kScenarioTypeUseVehicle;
                                 newSteps[curSel].targetEntityId = cmd - 1100;
@@ -6524,7 +6515,10 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                         }
 
                         pPed->setScriptSteps(newSteps);
-                        pPed->setScriptLooping(wasLoop);
+                        if (!newSteps.empty()) {
+                            bool endsWithEscape = (newSteps.back().type == LevelData::kScenarioTypeEscape);
+                            pPed->setScriptReleaseToWander(wasWander && !endsWithEscape);
+                        }
                         rs_knl::MissionManager::buildScriptedActionsForPed(pMission_, pPed);
                         refreshRouteUI();
                         markEntityDirty();
@@ -6543,7 +6537,7 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                     int curSel = ListBox_GetCurSel(hInspectListActions_);
                     int numActions = ListBox_GetCount(hInspectListActions_);
                     if (curSel > 0 && curSel < numActions) {
-                        bool wasLoop = pPed->isScriptLooping();
+                        bool wasWander = pPed->isScriptReleaseToWander();
                         auto newSteps = pPed->scriptSteps();
                         if (!newSteps.empty() && newSteps.back().type == LevelData::kScenarioTypeReset) {
                             newSteps.pop_back();
@@ -6552,7 +6546,10 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                             newSteps.erase(newSteps.begin() + curSel);
                         }
                         pPed->setScriptSteps(newSteps);
-                        pPed->setScriptLooping(wasLoop);
+                        if (!newSteps.empty()) {
+                            bool endsWithEscape = (newSteps.back().type == LevelData::kScenarioTypeEscape);
+                            pPed->setScriptReleaseToWander(wasWander && !endsWithEscape);
+                        }
                         rs_knl::MissionManager::buildScriptedActionsForPed(pMission_, pPed);
                         refreshRouteUI();
                         markEntityDirty();
@@ -6571,7 +6568,7 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                     int curSel = ListBox_GetCurSel(hInspectListActions_);
                     int numActions = ListBox_GetCount(hInspectListActions_);
                     if (curSel > 1 && curSel < numActions) {
-                        bool wasLoop = pPed->isScriptLooping();
+                        bool wasWander = pPed->isScriptReleaseToWander();
                         auto newSteps = pPed->scriptSteps();
                         if (!newSteps.empty() && newSteps.back().type == LevelData::kScenarioTypeReset) {
                             newSteps.pop_back();
@@ -6580,7 +6577,10 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                             std::swap(newSteps[curSel], newSteps[curSel - 1]);
                         }
                         pPed->setScriptSteps(newSteps);
-                        pPed->setScriptLooping(wasLoop);
+                        if (!newSteps.empty()) {
+                            bool endsWithEscape = (newSteps.back().type == LevelData::kScenarioTypeEscape);
+                            pPed->setScriptReleaseToWander(wasWander && !endsWithEscape);
+                        }
                         rs_knl::MissionManager::buildScriptedActionsForPed(pMission_, pPed);
                         refreshRouteUI();
                         ListBox_SetCurSel(hInspectListActions_, curSel - 1);
@@ -6600,7 +6600,7 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                     int curSel = ListBox_GetCurSel(hInspectListActions_);
                     int numActions = ListBox_GetCount(hInspectListActions_);
                     if (curSel > 0 && curSel + 1 < numActions) {
-                        bool wasLoop = pPed->isScriptLooping();
+                        bool wasWander = pPed->isScriptReleaseToWander();
                         auto newSteps = pPed->scriptSteps();
                         if (!newSteps.empty() && newSteps.back().type == LevelData::kScenarioTypeReset) {
                             newSteps.pop_back();
@@ -6609,7 +6609,10 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                             std::swap(newSteps[curSel], newSteps[curSel + 1]);
                         }
                         pPed->setScriptSteps(newSteps);
-                        pPed->setScriptLooping(wasLoop);
+                        if (!newSteps.empty()) {
+                            bool endsWithEscape = (newSteps.back().type == LevelData::kScenarioTypeEscape);
+                            pPed->setScriptReleaseToWander(wasWander && !endsWithEscape);
+                        }
                         rs_knl::MissionManager::buildScriptedActionsForPed(pMission_, pPed);
                         refreshRouteUI();
                         ListBox_SetCurSel(hInspectListActions_, curSel + 1);

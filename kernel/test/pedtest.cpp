@@ -847,7 +847,6 @@ TEST_CASE("PedInstance - Cyberware Tiers and Bitmasks", "[ped]") {
 
     SECTION("Cyberware Installation and Inspection on PedInstance") {
         rs_knl::PedInstance enemy(1, nullptr, rs_knl::PedInstance::kPedTypeAgent, false, 100);
-        REQUIRE_FALSE(enemy.isCyberwareOverridden());
         REQUIRE(enemy.cyberwareTier() == 0);
         REQUIRE(enemy.getModsInfoBitmask() == 0x0000);
 
@@ -870,12 +869,6 @@ TEST_CASE("PedInstance - Cyberware Tiers and Bitmasks", "[ped]") {
         enemy.applyCyberwareTier(0);
         REQUIRE(enemy.cyberwareTier() == 0);
         REQUIRE(enemy.getModsInfoBitmask() == 0x0000);
-
-        // Override toggle
-        enemy.setCyberwareOverridden(true);
-        REQUIRE(enemy.isCyberwareOverridden());
-        enemy.setCyberwareOverridden(false);
-        REQUIRE_FALSE(enemy.isCyberwareOverridden());
     }
 
     SECTION("Chest Armor Damage Mitigation by Damage Type") {

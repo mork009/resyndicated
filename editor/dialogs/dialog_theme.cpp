@@ -476,6 +476,110 @@ struct ThemedComboData {
     bool isHovered = false;
 };
 
+static void PaintThemedComboBox(HWND hWnd, HDC hdc, const ThemedComboData *pData) {
+    RECT rc;
+    GetClientRect(hWnd, &rc);
+    if (rc.right <= 0 || rc.bottom <= 0) {
+        return;
+    }
+
+    COMBOBOXINFO cbi = { sizeof(COMBOBOXINFO) };
+    GetComboBoxInfo(hWnd, &cbi);
+
+    HDC memDC = CreateCompatibleDC(hdc);
+    HBITMAP hbm = CreateCompatibleBitmap(hdc, rc.right, rc.bottom);
+    HBITMAP oldBm = static_cast<HBITMAP>(SelectObject(memDC, hbm));
+
+    bool isEnabled = IsWindowEnabled(hWnd) != FALSE;
+    bool isFocused = (GetFocus() == hWnd);
+    bool isHovered = pData && pData->isHovered;
+    bool isDropped = (SendMessageW(hWnd, CB_GETDROPPEDSTATE, 0, 0) != 0);
+
+    // Dark Background
+    HBRUSH hbrBg = CreateSolidBrush(kColorControlBg);
+    FillRect(memDC, &rc, hbrBg);
+    DeleteObject(hbrBg);
+
+    // Dropdown button rect
+    RECT rcBtn = cbi.rcButton;
+    if (rcBtn.right <= rcBtn.left) {
+        rcBtn = { rc.right - 22, 0, rc.right, rc.bottom };
+    }
+
+    // Dropdown button background
+    COLORREF btnBgCol = (isHovered || isDropped) ? RGB(36, 42, 50) : RGB(24, 28, 34);
+    HBRUSH hbrBtn = CreateSolidBrush(btnBgCol);
+    FillRect(memDC, &rcBtn, hbrBtn);
+    DeleteObject(hbrBtn);
+
+    // Subtle vertical separator line between item area and dropdown button
+    HPEN hSepPen = CreatePen(PS_SOLID, 1, RGB(44, 50, 58));
+    HPEN hOldPen = static_cast<HPEN>(SelectObject(memDC, hSepPen));
+    MoveToEx(memDC, rcBtn.left, rc.top + 2, nullptr);
+    LineTo(memDC, rcBtn.left, rc.bottom - 2);
+    SelectObject(memDC, hOldPen);
+    DeleteObject(hSepPen);
+
+    // Downward Chevron Arrow
+    int arrowCx = (rcBtn.left + rcBtn.right) / 2;
+    int arrowCy = (rcBtn.top + rcBtn.bottom) / 2;
+    POINT pts[3] = {
+        { arrowCx - 4, arrowCy - 2 },
+        { arrowCx + 4, arrowCy - 2 },
+        { arrowCx,     arrowCy + 3 }
+    };
+    COLORREF arrowCol = !isEnabled ? kColorTextMuted : ((isHovered || isDropped || isFocused) ? RGB(0, 220, 245) : RGB(175, 185, 195));
+    HBRUSH hArrowBr = CreateSolidBrush(arrowCol);
+    HBRUSH hOldBr = static_cast<HBRUSH>(SelectObject(memDC, hArrowBr));
+    HPEN hOldP = static_cast<HPEN>(SelectObject(memDC, GetStockObject(NULL_PEN)));
+    Polygon(memDC, pts, 3);
+    SelectObject(memDC, hOldP);
+    SelectObject(memDC, hOldBr);
+    DeleteObject(hArrowBr);
+
+    // Selected text
+    RECT rcText = cbi.rcItem;
+    if (rcText.right <= rcText.left) {
+        rcText = { rc.left + 6, rc.top, rcBtn.left - 4, rc.bottom };
+    } else {
+        rcText.left += 4;
+        rcText.right -= 2;
+    }
+
+    wchar_t text[256] = {};
+    int curSel = ComboBox_GetCurSel(hWnd);
+    if (curSel != CB_ERR) {
+        ComboBox_GetLBText(hWnd, curSel, text);
+    } else {
+        GetWindowTextW(hWnd, text, 256);
+    }
+
+    HFONT hFont = reinterpret_cast<HFONT>(SendMessageW(hWnd, WM_GETFONT, 0, 0));
+    if (!hFont) hFont = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
+    HFONT oldFont = static_cast<HFONT>(SelectObject(memDC, hFont));
+
+    SetBkMode(memDC, TRANSPARENT);
+    SetTextColor(memDC, isEnabled ? kColorText : kColorTextMuted);
+    DrawTextW(memDC, text, -1, &rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    SelectObject(memDC, oldFont);
+
+    // Outer 1px border
+    COLORREF borderCol = !isEnabled ? RGB(45, 50, 56) : (isFocused || isDropped ? RGB(0, 220, 245) : (isHovered ? RGB(85, 96, 110) : kColorBorder));
+    HPEN hBorderPen = CreatePen(PS_SOLID, 1, borderCol);
+    hOldPen = static_cast<HPEN>(SelectObject(memDC, hBorderPen));
+    hOldBr = static_cast<HBRUSH>(SelectObject(memDC, GetStockObject(NULL_BRUSH)));
+    Rectangle(memDC, rc.left, rc.top, rc.right, rc.bottom);
+    SelectObject(memDC, hOldBr);
+    SelectObject(memDC, hOldPen);
+    DeleteObject(hBorderPen);
+
+    BitBlt(hdc, 0, 0, rc.right, rc.bottom, memDC, 0, 0, SRCCOPY);
+
+    SelectObject(memDC, oldBm);
+    DeleteObject(hbm);
+    DeleteDC(memDC);
+}
+
 static LRESULT CALLBACK ThemedComboBoxSubclass(
     HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam,
     UINT_PTR uIdSubclass, DWORD_PTR dwRefData)
@@ -505,11 +609,25 @@ static LRESULT CALLBACK ThemedComboBoxSubclass(
             break;
         }
 
+        // Let the native ComboBox process state/selection changes first (which may paint directly
+        // into the client DC with light system colors), then immediately repaint with dark theming.
+        case WM_ENABLE:
         case WM_SETFOCUS:
         case WM_KILLFOCUS:
-        case WM_ENABLE:
+        case CB_SETCURSEL:
+        case CB_RESETCONTENT:
+        case CB_DELETESTRING:
+        case WM_KEYDOWN:
+        case WM_MOUSEWHEEL:
+        case WM_LBUTTONUP:
+        case WM_COMMAND: {
+            LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
             InvalidateRect(hWnd, nullptr, FALSE);
-            break;
+            if (IsWindowVisible(hWnd)) {
+                UpdateWindow(hWnd);
+            }
+            return res;
+        }
 
         case WM_ERASEBKGND:
             return 1;
@@ -517,110 +635,13 @@ static LRESULT CALLBACK ThemedComboBoxSubclass(
         case WM_PAINT: {
             PAINTSTRUCT ps;
             HDC hdc = BeginPaint(hWnd, &ps);
-            RECT rc;
-            GetClientRect(hWnd, &rc);
-            if (rc.right <= 0 || rc.bottom <= 0) {
-                EndPaint(hWnd, &ps);
-                return 0;
-            }
-
-            COMBOBOXINFO cbi = { sizeof(COMBOBOXINFO) };
-            GetComboBoxInfo(hWnd, &cbi);
-
-            HDC memDC = CreateCompatibleDC(hdc);
-            HBITMAP hbm = CreateCompatibleBitmap(hdc, rc.right, rc.bottom);
-            HBITMAP oldBm = static_cast<HBITMAP>(SelectObject(memDC, hbm));
-
-            bool isEnabled = IsWindowEnabled(hWnd) != FALSE;
-            bool isFocused = (GetFocus() == hWnd);
-            bool isHovered = pData && pData->isHovered;
-            bool isDropped = (SendMessageW(hWnd, CB_GETDROPPEDSTATE, 0, 0) != 0);
-
-            // Dark Background
-            HBRUSH hbrBg = CreateSolidBrush(kColorControlBg);
-            FillRect(memDC, &rc, hbrBg);
-            DeleteObject(hbrBg);
-
-            // Dropdown button rect
-            RECT rcBtn = cbi.rcButton;
-            if (rcBtn.right <= rcBtn.left) {
-                rcBtn = { rc.right - 22, 0, rc.right, rc.bottom };
-            }
-
-            // Dropdown button background
-            COLORREF btnBgCol = (isHovered || isDropped) ? RGB(36, 42, 50) : RGB(24, 28, 34);
-            HBRUSH hbrBtn = CreateSolidBrush(btnBgCol);
-            FillRect(memDC, &rcBtn, hbrBtn);
-            DeleteObject(hbrBtn);
-
-            // Subtle vertical separator line between item area and dropdown button
-            HPEN hSepPen = CreatePen(PS_SOLID, 1, RGB(44, 50, 58));
-            HPEN hOldPen = static_cast<HPEN>(SelectObject(memDC, hSepPen));
-            MoveToEx(memDC, rcBtn.left, rc.top + 2, nullptr);
-            LineTo(memDC, rcBtn.left, rc.bottom - 2);
-            SelectObject(memDC, hOldPen);
-            DeleteObject(hSepPen);
-
-            // Downward Chevron Arrow
-            int arrowCx = (rcBtn.left + rcBtn.right) / 2;
-            int arrowCy = (rcBtn.top + rcBtn.bottom) / 2;
-            POINT pts[3] = {
-                { arrowCx - 4, arrowCy - 2 },
-                { arrowCx + 4, arrowCy - 2 },
-                { arrowCx,     arrowCy + 3 }
-            };
-            COLORREF arrowCol = !isEnabled ? kColorTextMuted : ((isHovered || isDropped || isFocused) ? RGB(0, 220, 245) : RGB(175, 185, 195));
-            HBRUSH hArrowBr = CreateSolidBrush(arrowCol);
-            HBRUSH hOldBr = static_cast<HBRUSH>(SelectObject(memDC, hArrowBr));
-            HPEN hOldP = static_cast<HPEN>(SelectObject(memDC, GetStockObject(NULL_PEN)));
-            Polygon(memDC, pts, 3);
-            SelectObject(memDC, hOldP);
-            SelectObject(memDC, hOldBr);
-            DeleteObject(hArrowBr);
-
-            // Selected text
-            RECT rcText = cbi.rcItem;
-            if (rcText.right <= rcText.left) {
-                rcText = { rc.left + 6, rc.top, rcBtn.left - 4, rc.bottom };
-            } else {
-                rcText.left += 4;
-                rcText.right -= 2;
-            }
-
-            wchar_t text[256] = {};
-            int curSel = ComboBox_GetCurSel(hWnd);
-            if (curSel != CB_ERR) {
-                ComboBox_GetLBText(hWnd, curSel, text);
-            } else {
-                GetWindowTextW(hWnd, text, 256);
-            }
-
-            HFONT hFont = reinterpret_cast<HFONT>(SendMessageW(hWnd, WM_GETFONT, 0, 0));
-            if (!hFont) hFont = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
-            HFONT oldFont = static_cast<HFONT>(SelectObject(memDC, hFont));
-
-            SetBkMode(memDC, TRANSPARENT);
-            SetTextColor(memDC, isEnabled ? kColorText : kColorTextMuted);
-            DrawTextW(memDC, text, -1, &rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-            SelectObject(memDC, oldFont);
-
-            // Outer 1px border
-            COLORREF borderCol = !isEnabled ? RGB(45, 50, 56) : (isFocused || isDropped ? RGB(0, 220, 245) : (isHovered ? RGB(85, 96, 110) : kColorBorder));
-            HPEN hBorderPen = CreatePen(PS_SOLID, 1, borderCol);
-            hOldPen = static_cast<HPEN>(SelectObject(memDC, hBorderPen));
-            hOldBr = static_cast<HBRUSH>(SelectObject(memDC, GetStockObject(NULL_BRUSH)));
-            Rectangle(memDC, rc.left, rc.top, rc.right, rc.bottom);
-            SelectObject(memDC, hOldBr);
-            SelectObject(memDC, hOldPen);
-            DeleteObject(hBorderPen);
-
-            BitBlt(hdc, 0, 0, rc.right, rc.bottom, memDC, 0, 0, SRCCOPY);
-
-            SelectObject(memDC, oldBm);
-            DeleteObject(hbm);
-            DeleteDC(memDC);
-
+            PaintThemedComboBox(hWnd, hdc, pData);
             EndPaint(hWnd, &ps);
+            return 0;
+        }
+
+        case WM_PRINTCLIENT: {
+            PaintThemedComboBox(hWnd, reinterpret_cast<HDC>(wParam), pData);
             return 0;
         }
 
@@ -758,7 +779,10 @@ LRESULT handleDialogColorMessages(HWND /*hWnd*/, UINT msg, WPARAM wParam, LPARAM
 struct MsgBoxState {
     std::wstring text;
     std::wstring caption;
-    UINT uType;
+    std::wstring yesLabel;
+    std::wstring noLabel;
+    std::wstring cancelLabel;
+    UINT uType = MB_OK;
     int result = IDCANCEL;
     HFONT hFont = nullptr;
     HFONT hFontBold = nullptr;
@@ -790,17 +814,21 @@ static LRESULT CALLBACK MsgBoxProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
 
             // Determine buttons
             UINT typeMask = (pState->uType & MB_TYPEMASK);
-            int btnW = 90;
+            bool hasCustomLabels = (!pState->yesLabel.empty() || !pState->noLabel.empty() || !pState->cancelLabel.empty());
+            int btnW = (typeMask == MB_YESNOCANCEL && hasCustomLabels) ? 116 : 90;
             int btnH = 28;
             int btnY = rcClient.bottom - btnH - 14;
 
             if (typeMask == MB_YESNOCANCEL) {
+                const wchar_t *yLabel = pState->yesLabel.empty() ? L"Yes" : pState->yesLabel.c_str();
+                const wchar_t *nLabel = pState->noLabel.empty() ? L"No" : pState->noLabel.c_str();
+                const wchar_t *cLabel = pState->cancelLabel.empty() ? L"Cancel" : pState->cancelLabel.c_str();
                 int startX = rcClient.right - (btnW * 3 + 24) - 16;
-                HWND hBtnYes = CreateWindowExW(0, L"BUTTON", L"Yes", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+                HWND hBtnYes = CreateWindowExW(0, L"BUTTON", yLabel, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
                     startX, btnY, btnW, btnH, hWnd, reinterpret_cast<HMENU>(IDYES), nullptr, nullptr);
-                HWND hBtnNo = CreateWindowExW(0, L"BUTTON", L"No", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                HWND hBtnNo = CreateWindowExW(0, L"BUTTON", nLabel, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
                     startX + btnW + 12, btnY, btnW, btnH, hWnd, reinterpret_cast<HMENU>(IDNO), nullptr, nullptr);
-                HWND hBtnCancel = CreateWindowExW(0, L"BUTTON", L"Cancel", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                HWND hBtnCancel = CreateWindowExW(0, L"BUTTON", cLabel, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
                     startX + (btnW + 12) * 2, btnY, btnW, btnH, hWnd, reinterpret_cast<HMENU>(IDCANCEL), nullptr, nullptr);
                 SendMessageW(hBtnYes, WM_SETFONT, reinterpret_cast<WPARAM>(pState->hFont), TRUE);
                 SendMessageW(hBtnNo, WM_SETFONT, reinterpret_cast<WPARAM>(pState->hFont), TRUE);
@@ -905,7 +933,8 @@ static LRESULT CALLBACK MsgBoxProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                 return 0;
             }
             if (wParam == VK_RETURN) {
-                pState->result = ((pState->uType & MB_TYPEMASK) == MB_YESNO) ? IDYES : IDOK;
+                UINT typeMask = (pState->uType & MB_TYPEMASK);
+                pState->result = (typeMask == MB_YESNO || typeMask == MB_YESNOCANCEL) ? IDYES : IDOK;
                 DestroyWindow(hWnd);
                 return 0;
             }
@@ -930,7 +959,7 @@ static LRESULT CALLBACK MsgBoxProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
     return DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
-int showEditorMessageBox(HWND hWndParent, const wchar_t *lpText, const wchar_t *lpCaption, UINT uType) {
+static int showEditorMessageBoxImpl(HWND hWndParent, MsgBoxState &state) {
     static bool s_registered = false;
     const wchar_t *kClassName = L"ReSyndicatedMsgBoxClass";
     HINSTANCE hInstance = GetModuleHandleW(nullptr);
@@ -946,12 +975,6 @@ int showEditorMessageBox(HWND hWndParent, const wchar_t *lpText, const wchar_t *
         RegisterClassExW(&wc);
         s_registered = true;
     }
-
-    MsgBoxState state;
-    state.text = lpText ? lpText : L"";
-    state.caption = lpCaption ? lpCaption : L"ReSyndicated";
-    state.uType = uType;
-    state.result = ((uType & MB_TYPEMASK) == MB_YESNO) ? IDNO : IDOK;
 
     // Measure text to size window nicely
     HDC screenDC = GetDC(nullptr);
@@ -979,7 +1002,14 @@ int showEditorMessageBox(HWND hWndParent, const wchar_t *lpText, const wchar_t *
     int textWidthCalc = static_cast<int>(rcCalc.right - rcCalc.left);
     int textHeightCalc = static_cast<int>(rcCalc.bottom - rcCalc.top);
     int textW = std::clamp(textWidthCalc, 260, maxTextW);
-    int dlgW = textW + 110;
+    bool hasCustomLabels = (!state.yesLabel.empty() || !state.noLabel.empty() || !state.cancelLabel.empty());
+    UINT typeMask = (state.uType & MB_TYPEMASK);
+    int minBtnRowW = 0;
+    if (typeMask == MB_YESNOCANCEL) {
+        int btnW = hasCustomLabels ? 116 : 90;
+        minBtnRowW = btnW * 3 + 24 + 40;
+    }
+    int dlgW = std::max(textW + 110, minBtnRowW);
     int dlgH = std::max(170, textHeightCalc + 120);
 
     RECT rcParent = {};
@@ -1031,6 +1061,29 @@ int showEditorMessageBox(HWND hWndParent, const wchar_t *lpText, const wchar_t *
     }
 
     return state.result;
+}
+
+int showEditorMessageBox(HWND hWndParent, const wchar_t *lpText, const wchar_t *lpCaption, UINT uType) {
+    MsgBoxState state;
+    state.text = lpText ? lpText : L"";
+    state.caption = lpCaption ? lpCaption : L"ReSyndicated";
+    state.uType = uType;
+    state.result = ((uType & MB_TYPEMASK) == MB_YESNO) ? IDNO : IDOK;
+    return showEditorMessageBoxImpl(hWndParent, state);
+}
+
+int showEditorChoiceBox(HWND hWndParent, const std::wstring &text, const std::wstring &caption,
+                        UINT iconFlags, const wchar_t *yesLabel, const wchar_t *noLabel,
+                        const wchar_t *cancelLabel) {
+    MsgBoxState state;
+    state.text = text;
+    state.caption = caption.empty() ? L"ReSyndicated" : caption;
+    state.yesLabel = yesLabel ? yesLabel : L"Yes";
+    state.noLabel = noLabel ? noLabel : L"No";
+    state.cancelLabel = cancelLabel ? cancelLabel : L"Cancel";
+    state.uType = MB_YESNOCANCEL | (iconFlags & MB_ICONMASK);
+    state.result = IDCANCEL;
+    return showEditorMessageBoxImpl(hWndParent, state);
 }
 
 // -----------------------------------------------------------------------------

@@ -134,23 +134,37 @@ bool PedInstance::isInPanic() {
     return behaviour_.isInPanic();
 }
 
-bool PedInstance::isScriptLooping() const {
+bool PedInstance::isScriptReleaseToWander() const {
     if (scriptSteps_.empty()) return false;
-    return scriptSteps_.back().type == LevelData::kScenarioTypeReset;
+    return scriptSteps_.back().type == LevelData::kScenarioTypeReset || scriptSteps_.back().type == 9;
 }
 
-void PedInstance::setScriptLooping(bool loop) {
-    if (loop) {
-        if (!isScriptLooping()) {
+void PedInstance::setScriptReleaseToWander(bool releaseToWander) {
+    if (releaseToWander) {
+        if (!scriptSteps_.empty() && !isScriptReleaseToWander() &&
+            scriptSteps_.back().type != LevelData::kScenarioTypeEscape &&
+            scriptSteps_.back().type != 7) {
             ScriptStep step;
             step.type = LevelData::kScenarioTypeReset;
             scriptSteps_.push_back(step);
         }
     } else {
-        if (isScriptLooping()) {
+        while (!scriptSteps_.empty() &&
+               (scriptSteps_.back().type == LevelData::kScenarioTypeReset || scriptSteps_.back().type == 9)) {
             scriptSteps_.pop_back();
         }
     }
+}
+
+bool PedInstance::isScriptLooping() const {
+    if (scriptSteps_.empty()) return false;
+    uint8_t lastType = scriptSteps_.back().type;
+    return lastType != LevelData::kScenarioTypeReset && lastType != 9 &&
+           lastType != LevelData::kScenarioTypeEscape && lastType != 7;
+}
+
+void PedInstance::setScriptLooping(bool loop) {
+    setScriptReleaseToWander(!loop);
 }
 
 void PedInstance::synchDrawnAnimWithActionState(void) {
@@ -506,6 +520,16 @@ void PedInstance::doUpdateState(uint32_t elapsed) {
     if (isAlive() && !isDead() && !isDying() && !isState(kPedActionStateHit)) {
         if (currentAction_ == NULL || !currentAction_->isExclusive()) {
             executeUseWeaponAction(elapsed, mission);
+        }
+    }
+
+    // Unequipped non-depleted Energy Shields progressively recharge at fireRate pace
+    if (isAlive() && !isDead() && !isDying()) {
+        for (uint8_t i = 0; i < numWeapons(); ++i) {
+            WeaponInstance *pWi = weapon(i);
+            if (pWi && pWi->isInstanceOf(Weapon::EnergyShield) && pWi != selectedWeapon()) {
+                pWi->rechargeEnergyShield(elapsed);
+            }
         }
     }
 }
@@ -1167,6 +1191,14 @@ void PedInstance::handleWeaponDeselected(WeaponInstance * wi) {
         rmEmulatedGroupDef(4, og_dmPolice);
     }
 
+    if (wi->isInstanceOf(Weapon::EnergyShield) || wi->isInstanceOf(Weapon::CloneShield)) {
+        wi->deactivate();
+        if (pUseWeaponAction_ && pUseWeaponAction_->weapon() == wi) {
+            stopUsingWeapon();
+            destroyUseWeaponAction();
+        }
+    }
+
     if (wi->isInstanceOf(Weapon::Persuadatron)) {
         behaviour_.handleBehaviourEvent(Behaviour::kBehvEvtPersuadotronDeactivated);
     } else if (wi->canShoot() && (type_ != kPedTypePolice || isPersuaded())) {
@@ -1363,6 +1395,9 @@ bool PedInstance::takeDamage(DamageToInflict &damage) {
             finalDmg = damage.dvalue;
             break;
         case kDmgTypeBullet:
+            if (isEnergyShieldActivated()) {
+                return false;
+            }
             if (pMod) {
                 int denom = 1;
                 if (chestVer == Mod::MOD_V1) denom = 2;      // 50% hit chance
@@ -1388,6 +1423,10 @@ bool PedInstance::takeDamage(DamageToInflict &damage) {
             }
             break;
         case kDmgTypeLaser:
+            if (isEnergyShieldActivated()) {
+                return false;
+            }
+            [[fallthrough]];
         case kDmgTypeExplosion:
         case kDmgTypeCollision:
             if (pMod) {
@@ -1424,6 +1463,12 @@ bool PedInstance::takeDamage(DamageToInflict &damage) {
  * \param d Damage description
  */
 void PedInstance::handleHit(DamageToInflict &d) {
+    if (isEnergyShieldActivated() && (d.dtype == kDmgTypeBullet || d.dtype == kDmgTypeLaser)) {
+        // Active Energy Shields absorb bullet & laser hits without knockback or interrupting actions
+        behaviour_.handleBehaviourEvent(Behaviour::kBehvEvtHit, &d);
+        return;
+    }
+
     stopShooting();
     destroyUseWeaponAction();
 

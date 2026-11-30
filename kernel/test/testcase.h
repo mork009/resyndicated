@@ -40,6 +40,18 @@
 std::string getTestDataFolder();
 
 /*!
+ * @brief Resolves the isolated vanilla original data directory (./test/SYNDICAT/DATA) if present,
+ * returning empty string otherwise.
+ */
+std::string getTestVanillaDataFolder();
+
+/*!
+ * @brief Resolves the isolated expansion original data directory (./test/DATADISK/DATA) if present,
+ * returning empty string otherwise.
+ */
+std::string getTestDatadiskDataFolder();
+
+/*!
  * @brief Configures rs_utl::File original and ReSyndicated data folders to the resolved game data directory.
  */
 void initTestDataFolders();

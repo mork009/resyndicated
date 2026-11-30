@@ -69,18 +69,14 @@ Every character on the map is defined with:
 * Interactive features such as sliding doors, gates, trees, traffic signals, and street lamps.
 * Objects include visual animation frames, orientation headings, and collision boundaries.
 
-### 3.4 Dynamic Enemy Agent Armament
-In campaign missions, rival syndicate agents are equipped dynamically at mission start based on the player syndicate's technological progress:
-1. The engine checks the player syndicate's unlocked firearm research.
-2. Enemy agents are equipped with the two highest-ranked ballistic firearms available in the player's research pool (such as Shotguns early in the campaign, or Miniguns and Long Range rifles later).
-3. If Time Bombs are unlocked in research, enemy agents may also carry explosive charges.
-
-### 3.5 Enemy Agent Cyberware & Tactical AI Hierarchy
-Rival syndicate agents are augmented with cybernetic modifications (Legs, Arms, Chest, Heart, Eyes, Brain) according to a 3-tier hierarchy, while their combat engagement and multi-stage coordination are driven at the **faction level** by the AI Tactics FSM (see [Section 5](#5-enemy-factions--ai-tactics-system)):
-
-1. **Individual Agent Override**: Specific enemy agents can be configured with customized cyberware bitmasks (`mods_info` bit 15 `0x8000`) in mission data. This allows mission authors to design unique boss encounters, snipers, or heavily armored agents in the editor.
-2. **Mission Default Tech Level**: Any agent without an individual override inherits the mission's default tech level (Tech Level 0 through 3), easily configured in the mission editor.
-3. **Campaign Territory Progression**: When playing unedited campaign missions, the game automatically applies tech levels matching campaign progression (early territories feature unaugmented enemies, mid-campaign territories feature Tech Levels 1 and 2, and late-game strongholds deploy Tech Level 3 agents).
+### 3.4 Squad Weapons & Cybernetic Augmentations
+Rival syndicate agents belonging to squads `1..num_squads-1` (up to `peds_per_squad` agents per squad) are equipped directly from **`AIMissionHeader`** (offset `114,082` in `gameXX.dat`), matching the original *Syndicate* mission specification:
+1. **Primary Weapon (`wpn`)**:
+   * **`0` (Research-Scaled)**: Checks the player's unlocked weapon research against the 5-tier progression ladder (`Pistol < Long Range < Shotgun < Uzi < Minigun`) and equips every header-controlled agent with the highest unlocked tier.
+   * **Fixed Weapon (`1..9`)**: Equips the corresponding Bullfrog weapon ID directly (in *American Revolt*, `wpn == 7` randomly assigns each agent a heavy weapon in `3..9`: Gauss Gun through Long Range).
+2. **Secondary Equipment (`has_time_bomb`, `has_persuadertron`)**: Non-zero values equip a **Time Bomb** and/or **Persuadertron** alongside the primary firearm, replacing any static `Weapons[]` entries on those agents.
+3. **Cybernetic Tier (`cyber_tier` `0..3`)**: Uniformly installs None (`0`), V1 (`1`), V2 (`2`), or V3 (`3`) Legs, Arms, Chest, Heart, Eyes, and Brain mods across header-controlled enemy agents.
+4. **Non-Header Entities**: Agents outside `1..num_squads-1`, excess agents beyond `peds_per_squad`, Police, Platform Guards, Criminals, and Civilians keep their static `gameXX.dat` `Weapons[]` and `mods_info` assignments with no automatic Pistol fallback. Combat behavior and tactical engagement are coordinated at the **faction level** by the AI Tactics FSM (see [Section 5](#5-enemy-factions--ai-tactics-system)).
 
 ---
 
@@ -97,8 +93,8 @@ Scripted movements and behaviors for **non-agent NPCs** (Guards, Police, Civilia
 | **5** | **Timed Wait / Pause** | Entity pauses at the waypoint for a specified delay (e.g., 5 seconds) before resuming their route. |
 | **6** | **Unboard / Leave Vehicle** | Passenger exits the vehicle to an adjacent walkable ground or platform tile and resumes on-foot movement. |
 | **7** | **Target Escape** | Triggered when an assassination or capture target reaches their getaway extraction point, resulting in mission failure. |
-| **8** | **Proximity Ambush Trigger** | Guard holds position until player agents enter a 6-tile radius, triggering an immediate ambush response. |
-| **9** | **Reset / Loop Script** | Loops the waypoint chain back to the beginning for continuous patrol routes. |
+| **8** | **Proximity Ambush Trigger** | Holds position until a Syndicate Agent enters a 5×6 tile trigger box, then advances to the next script step. |
+| **9** | **Release / Loop Script** | For on-foot NPCs, releases the actor into free-roam wandering with obstacle bouncing; for vehicle drivers, loops the route back to the start. |
 | **10** | **Train Station Stop** | Train locomotive halts at a station platform for approximately 7 seconds to allow passengers to board and exit before resuming the line. |
 
 ---
@@ -126,18 +122,18 @@ When an enemy agent is idle (not currently sweeping or pursuing a target), its a
 
 ### 5.2 AI Tactics Block Structure (`AITacticsBlock`)
 Mission binary data stores a 1,952-byte `AITacticsBlock` at offset `114,058`:
-* **Header Padding & `AIMissionHeader` (32 bytes total)**: 24 bytes padding followed by `num_squads`, `peds_per_squad`, and `max_rush_factions`.
+* **Header Padding & `AIMissionHeader` (32 bytes total)**: 24 bytes padding followed by `num_squads`, `peds_per_squad`, `ai_tick_interval`, `cyber_tier`, `has_time_bomb`, `has_persuadertron`, `enemy_target_mask`, and `wpn`.
 * **128 `AITactic` Nodes (`0..127`, 15 bytes each)**:
   - `prev_tactic` / `next_tactic` (`uint16`): Doubly linked chain indices (`0` indicates a root node on `prev_tactic`, or end/fallback on `next_tactic`).
   - `state_counter` (`uint8`): Legacy state counter field.
   - `faction_id` (`uint8`): Owning faction (`1..7` for a specific squad, or `255` for Wildcard).
-  - `sub_filter` (`uint8`): Behavior flags — `0x08` (**Target Armed Required**), `0x10` (**Completed**), `0x40` (**Disabled**, bypassed in chain resolution without unlinking).
-  - `mode` (`uint8`): Tactical AI mode (`1..10`; `0` = unused slot).
-  - `sub_mode` (`uint8`): Secondary target/sub-mode field.
-  - `param1`, `param2`, `param3` (`uint16` each): Mode-dependent parameters (target faction, timers, alert radius, vehicle index, or map coordinates).
+  - `sub_filter` (`uint8`): Behavior flags — `0x10` (**Completed**), `0x40` (**Disabled**, bypassed in chain resolution without unlinking).
+  - `mode` (`uint8`): Tactical AI mode (`1..3`, `5..10`; `0` = unused slot).
+  - `sub_mode` (`uint8`): Command sub-mode (`3, 4, 9, 11, 12, 13, 14, 20, 25` for Mode `1`).
+  - `param1`, `param2`, `param3` (`uint16` each): Mode-dependent parameters (target faction, timers, alert perimeter, entity offsets, IPA level, split/regroup control, or world coordinates).
 
 ### 5.3 Faction-Specific vs. Generic (Wildcard) Assignment
-At mission start (`Mission::getRootTacticIndex`), hostile factions `1..N` are assigned their starting root tactic (`prev_tactic == 0`) using a sequential two-pass resolution that mirrors original DOS `MAIN.EXE` (`0x14588`):
+At mission start (`Mission::getRootTacticIndex`), hostile factions `1..N` are assigned their starting root tactic (`prev_tactic == 0`) using a sequential two-pass resolution:
 
 ```
                       Squad s (checked sequentially for s = 1..7)
@@ -167,7 +163,7 @@ Key design implications for **Faction-Specific** vs **Wildcard (`255`)** setups:
 * **Faction-Specific (`faction_id = 1..7`)**:
   - Dedicated strictly to that corporate squad.
   - Always takes precedence over Wildcard (`255`) entries for that faction.
-  - Ideal for asymmetrical mission setups — e.g., setting Faction 1 (Blue) to hold a 12-tile **Proximity Tripwire** guarding a compound while Faction 2 (Orange) starts in **Seek & Destroy**, or having Faction 4 (Yellow B) execute a **Rival Sweep** against Faction 3 (Yellow A).
+  - Ideal for asymmetrical mission setups — e.g., setting Faction 1 (Blue) to hold a 12-tile **Proximity Tripwire** guarding a compound while Faction 2 (Orange) starts in **Objective / Combat Sweep** targeting the player, or having Faction 4 (Yellow B) sweep Faction 3 (Yellow A).
 * **Generic / Wildcard (`faction_id = 255`)**:
   - Shared pool directives available to any hostile squad (`1..7`) that does not have an unclaimed faction-specific root.
   - **Sequential Claiming in Pass 1**: Because Pass 1 marks each claimed root slot (`1..127`) as taken as it walks `s = 1 -> 2 -> ... -> 7`, placing two Wildcard roots in slots `1` and `2` assigns slot `1` to the first squad without its own faction tactic, slot `2` to the next, and wraps via Pass 2 for any remaining squads.
@@ -175,27 +171,28 @@ Key design implications for **Faction-Specific** vs **Wildcard (`255`)** setups:
 * **No Matching Tactic (`rootTactic == -1`)**: If all matching tactics are absent or disabled (`0x40`), enemy agents act as local defensive sentries (except in *American Revolt* Combat Sweep missions where unassigned hostile squads default to hunter sweep when custom tactics exist).
 
 ### 5.4 Tactical AI Modes & Chained Transitions
-When a squad advances (`advanceTactic` -> `Mission::updateSquadTactic`), every living agent in that faction switches together to the next enabled node along `next_tactic` (skipping disabled `0x40` nodes). Entering a hunter mode also boosts squad Adrenaline (`100%`) and clears previous idle actions.
+When a squad advances (`advanceTactic` -> `Mission::updateSquadTactic`), every living agent in that faction switches together to the next enabled node along `next_tactic` (skipping disabled `0x40` nodes), and when a chain reaches `next_tactic == 0`, both grouped and split squads claim the next incomplete matching root chain before falling back to `Tactic 0`. Entering a hunter mode also boosts squad Adrenaline (`100%`) and clears previous idle actions.
 
 | Mode | Name | Target / Parameters | Runtime Behavior |
 | :---: | :--- | :--- | :--- |
-| **1** | **Seek & Destroy** | `param1` / `sub_mode`: Target Faction (`0` = Player, `1..7` = Rival, `255` = Other Rival Factions) | Global hunter mode; pursues targets across the map without range cutoffs. |
-| **2** | **Rival Sweep** | `param1` / `sub_mode`: Target Faction (`0` = Player, `1..7` = Rival) | Hunts and eliminates the specified faction across the map. Advances to `next_tactic` when all members of that rival faction are eliminated. |
-| **3** | **Objective Sweep** | `param1` / `sub_mode`: Target Faction (`0` = Player, `1..7` = Rival) | Sweeps the target faction unconditionally across the map. **Self-Sweep Inhibit**: if `param1 == own faction_id`, hunter sweep is suppressed so the squad stays as stationary sentries. |
-| **4** | **Stationary Guard** | `param1`: Guard radius in tiles (`0` = default 12); `0x08` armed flag supported | Non-hunter defensive post; holds position and engages visible hostiles within sight/LOS (respecting `0x08` if checked). |
-| **5** | **Weapon Ambush** | `param1`: Hold range in tiles (`0` = equipped weapon range); `0x08` armed flag supported | Holds ground until a target enters lethal weapon range and direct line of sight, then fires and advances along `next_tactic`. |
-| **6** | **Patrol / Search** | `param1`, `param2`, `param3`: Target `(X, Y, Z)` tile coordinates | Stored directive targeting specific map patrol coordinates. |
-| **7** | **Proximity Tripwire** | `param1`: Stage timer (`param1 * 1350 ms`, `0` = default 10 stages) or radius (`<= 30` if `param2 == 0`); `param2`: Perimeter radius in tiles (`0` = default 12); `0x08` armed flag supported | Waits until the downstream tactic's target faction enters the alert perimeter (or, for **chained** tripwires with `next_tactic > 0`, until the countdown timer expires). Terminal tripwires (`next_tactic == 0`) wait indefinitely for proximity breach and advance to `Tactic 0`. |
-| **8** | **Board Vehicle** | `param1`: Target Vehicle index | Stored directive instructing the squad to enter the specified vehicle. |
-| **9** | **Evacuate** | `param1`, `param2`, `param3`: Evacuation `(X, Y, Z)` tile coordinates | Stored directive specifying retreat/extraction coordinates. |
-| **10** | **Delay Timer** | `param1`: Duration in `0.1s` ticks (`param1 * 100 ms`) | Halts squad movement immediately (bypasses the standard 3s start delay) and advances to `next_tactic` when the countdown reaches zero. |
+| **1** | **Agent Command** | `sub_mode`: `3` Move/Drive Coords `(p1, p2, p3)`, `4` Follow Entity `(p1)`, `9` Board Vehicle `(p1 = 0x5C02 + slot*42)`, `11` Holster Weapon, `12/13/14` Set Adrenaline/Intelligence/Perception (`p2` `0..255`), `20` Set All IPA (`p1` Adr, `p2` Int, `p3` Perc), `25` Exit Vehicle | Executes the agent/vehicle command (including driving a `TrainHead` locomotive along rails in `sub_mode = 3`) and advances along `next_tactic` on completion. `Board Vehicle` advances per-agent immediately once inside the vehicle. |
+| **2** | **Plant Time Bomb** | None (`hdr.has_time_bomb != 0` required) | Drops and activates a carried Time Bomb from inventory while on foot and advances to `next_tactic` (skips planting if inside a vehicle). |
+| **3** | **Eliminate Faction** | `param1`: Target Faction (`0` = Player, `1..7` = Rival) | Sweeps the target faction unconditionally across the map—prioritizing the weakest living enemy agent by weapon weight, Chest cyberware, and health—and advances to `next_tactic` when the targeted faction is eliminated. **Self-Sweep Inhibit**: self-targeted Mode `3` roots are skipped at chain selection. |
+| **5** | **Split / Regroup Squad** | `param1`: `0` = Split, non-zero = Regroup | **Split (`0`)** switches the faction to per-agent advancement and assigns each surviving agent the next unclaimed root chain; **Regroup (`!= 0`)** restores synchronized squad-wide progression. |
+| **6** | **Self-Destruct** | None (`hdr.cyber_tier >= 1` required) | Detonates the agent's chest cyberware (`256 * (tier)` blast range, `tier = 1..3`), destroys any ridden vehicle, and kills the agent. Requires Chest cyberware (`V1–V3`), otherwise aborts safely without detonating. Terminal step. |
+| **7** | **Wait / Proximity Trigger** | `param1`: `1..100` = eval-cycle timer (`param1 * max(1, ai_tick_interval) * 96 ms`), `> 100` = proximity-only (`0` advances immediately); `param2` is unused | Waits until **all living Player Agents** are within the fixed `15`-tile alert perimeter (`3840` units) or, when `param1` is `1..100`, until the timer expires (on both chained and terminal nodes). `param1 > 100` (e.g. `200`) triggers strictly on proximity. |
+| **8** | **Assassinate Target** | `param1`: Target Ped offset (`2 + id * 92`) | Hunts and engages the specific pedestrian target across the map (`isHunter = true`), advancing once the target is dead or absent. |
+| **9** | **Persuade Target** | `param1`: Target Ped offset (`2 + id * 92`); `hdr.has_persuadertron != 0` required | Walks within 1 tile (`256` units) of the target pedestrian, equips the Persuadertron so normal persuasion runs, and advances once persuaded by this agent (or if the target dies). |
+| **10** | **Destroy Vehicle** | `param1`: Target Vehicle offset (`0x5C02 + slot * 42`) | Moves within `0.9 × weapon range` with clear line of sight and fires upon the target vehicle until destroyed, then advances. |
+
+*(Legacy Mode `4` entries are unsupported in gameplay and hold position if encountered.)*
 
 #### Runtime Combat & Sensing Rules
-* **Initial Mission-Start Latency**: At mission start, tactics other than **Delay Timer (`10`)** apply a 3.0-second startup delay before initial tactical movement begins.
-* **Proximity Tripwire Anchors (`Mode 7`)**: Against the **Player Squad (`0`)**, *every* living sentry in the faction acts as an independent alert post checking the perimeter radius. Against **Rival Factions (`1..7`)**, proximity is anchored to the squad leader slot (`factionId * 8`) so opposing squads pace cross-city marches cohesively without tripping early on isolated sentries.
-* **Rival March Cohesion & Weapon Holstering**: When sweeping another rival faction (`1..7`), hunters march toward the target squad leader slot (`targetFactionId * 8`) and keep weapons holstered whenever distance exceeds `weapon_range + 256` world units (~1 tile outside range), drawing firearms only when closing into engagement distance.
-* **Line-of-Sight & Weapon Fallback**: Non-hunter sentries enforce eye-level (`Z + 64`) line-of-sight checks against targets beyond `512` units, whereas active hunter modes bypass sight distance cutoffs (`1e9`). Enemy agents without a static weapon entry in mission data automatically receive a loaded Pistol so tactical engagement always functions.
-* **Mission Editor Integration**: Enemy factions and tactics are configured in the **AI Tactics Editor** (accessible from the Enemy Agent inspector's **Edit Faction AI Tactics...** button or `Mission -> AI Tactics...`), where both faction-specific (`1..7`) and Wildcard (`255`) chains can be created, chained, disabled (`0x40`), or undone/redone.
+* **Initial Mission-Start Latency**: At mission start, enemy agents apply a `3.0`-second startup delay before initial tactical execution begins.
+* **Proximity Trigger Perimeter (`Mode 7`)**: Every operative checks 2D distance to the furthest living **Player Agent**—triggering only once **all living Player Agents** are inside the `15`-tile (`3840`-unit) radius (or when its cadence-scaled timer expires).
+* **Weakest-Target Selection & Weapon Holstering**: In **Mode 3 (`Eliminate Faction`)**, operatives lock onto the lowest-scoring living target (weapon weights × `(chest_tier + 1)` × `2` if `health > 4`) until eliminated, keeping weapons holstered while marching whenever distance exceeds `weapon_range + 256` world units (~1 tile outside range).
+* **Line-of-Sight & Weapon Readiness**: Non-hunter sentries enforce eye-level (`Z + 64`) line-of-sight checks against targets beyond `512` units, whereas active hunter modes bypass sight distance cutoffs (`1e9`). Rival squad agents receive their firearms from `AIMissionHeader` at mission start, while guards, police, and out-of-header NPCs retain only their static `gameXX.dat` gear.
+* **Mission Editor Integration**: Enemy factions and tactics are configured in **Enemy Faction Properties** (accessible from the Enemy Agent inspector's **Edit Faction Properties...** button or `Mission -> Enemy Faction Properties...`), where both global loadouts and multi-chain faction (`1..7`) / Wildcard (`255`) scripts can be created, ordered, or undone/redone.
 
 ---
 

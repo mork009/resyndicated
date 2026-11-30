@@ -166,7 +166,6 @@ private:
     void markEntityDirty();
     void markEntityClean();
     void populateDriverCombo(rs_knl::Vehicle *pVeh = nullptr);
-    void populateCyberwareCombo(HWND hCombo, bool isOverridden, int overrideTier);
 
 public:
     struct SearchRow {
@@ -239,8 +238,6 @@ private:
     HWND hInspectBtnRotRight_ = nullptr;
     HWND hInspectStaticDriver_ = nullptr;
     HWND hInspectComboDriver_ = nullptr;
-    HWND hInspectStaticCyberware_ = nullptr;
-    HWND hInspectComboCyberware_ = nullptr;
     HWND hInspectStaticMoveMode_ = nullptr;
     HWND hInspectComboMoveMode_ = nullptr;
     HWND hInspectStaticFaction_ = nullptr;
@@ -251,7 +248,8 @@ private:
     HWND hInspectWeaponsGrid_ = nullptr;
     HWND hInspectStaticRoute_ = nullptr;
     HWND hInspectBtnEditRoute_ = nullptr;
-    HWND hInspectCheckLoop_ = nullptr;
+    HWND hInspectStaticRouteEnd_ = nullptr;
+    HWND hInspectComboRouteEnd_ = nullptr;
     HWND hInspectBtnClearRoute_ = nullptr;
     HWND hInspectListActions_ = nullptr;
     HWND hInspectBtnAddAction_ = nullptr;
@@ -304,10 +302,6 @@ private:
     rs_knl::PedInstance *origDriver_ = nullptr;
     int origDriverChoice_ = 0;
     int activeDriverChoice_ = 0;
-    bool origCyberwareOverridden_ = false;
-    int origCyberwareTier_ = 0;
-    bool activeCyberwareOverridden_ = false;
-    int activeCyberwareTier_ = 0;
     uint8_t origMovementMode_ = 0x10;
     uint8_t activeMovementMode_ = 0x10;
     int origFactionId_ = -1;

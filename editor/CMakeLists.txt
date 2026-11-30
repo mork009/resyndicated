@@ -22,6 +22,7 @@
 set(WIN_EDITOR_SOURCES
     main.cpp
     resource.rc
+    core/briefing_io.cpp
     core/editor_commands.cpp
     core/editor_config.cpp
     core/mission_validator.cpp
@@ -45,6 +46,7 @@ set(WIN_EDITOR_SOURCES
 
 set(WIN_EDITOR_HEADERS
     resource.h
+    core/briefing_io.h
     core/editor_commands.h
     core/editor_config.h
     core/mission_validator.h

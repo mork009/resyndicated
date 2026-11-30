@@ -33,11 +33,19 @@
 #include "rs-utils/io/file.h"
 #include "rs-engine/ui/settings_dialog.h"
 #include "rs-engine/gfx/animationmanager.h"
+#include "rs-engine/gfx/animationloader.h"
+#include "rs-engine/gfx/tilemanager.h"
+#include "rs-engine/system/system.h"
 #include "rs-engine/appcontext.h"
 #include "rs-kernel/mgr/missionmanager.h"
 #include "rs-kernel/mgr/pedmanager.h"
 #include "rs-kernel/mgr/weaponmanager.h"
+#include "rs-kernel/mgr/modmanager.h"
+#include "rs-kernel/mgr/agentmanager.h"
+#include "rs-kernel/model/mission.h"
+#include "rs-kernel/model/ped.h"
 #include "rs-kernel/model/weapon.h"
+#include "testcase.h"
 
 #include <sstream>
 #include <filesystem>
@@ -129,6 +137,96 @@ TEST_CASE("EditorConfig Loadout Serialization", "[editor][config]") {
         REQUIRE(restored.faction.companyName == "CYBERDYNE");
         REQUIRE(restored.faction.color == 4);
         REQUIRE(restored.faction.logo == 17);
+    }
+
+    SECTION("Research level serialization, aliases, and clamping") {
+        for (int lvl = 0; lvl <= 2; ++lvl) {
+            PlaytestLoadoutData original;
+            original.faction.researchLevel = lvl;
+            auto entries = EditorConfig::loadoutDataToEntries(original);
+
+            PlaytestLoadoutData restored;
+            EditorConfig::entriesToLoadoutData(entries, restored);
+            REQUIRE(restored.faction.researchLevel == lvl);
+        }
+
+        auto parseSingle = [](const std::string &val) -> int {
+            PlaytestLoadoutData d;
+            EditorConfig::entriesToLoadoutData({ { "research_level", val } }, d);
+            return d.faction.researchLevel;
+        };
+
+        REQUIRE(parseSingle("none") == 0);
+        REQUIRE(parseSingle("Shotgun") == 0);
+        REQUIRE(parseSingle("0") == 0);
+        REQUIRE(parseSingle("mid") == 1);
+        REQUIRE(parseSingle("UZI") == 1);
+        REQUIRE(parseSingle("1") == 1);
+        REQUIRE(parseSingle("max") == 2);
+        REQUIRE(parseSingle("Maximum") == 2);
+        REQUIRE(parseSingle("minigun") == 2);
+        REQUIRE(parseSingle("2") == 2);
+        REQUIRE(parseSingle("99") == 2);
+        REQUIRE(parseSingle("-5") == 0);
+    }
+
+    SECTION("WeaponManager::applyResearchLevel scales Siberia (M22) Blue squad weapons across all 3 tiers") {
+        rs_eng::AppContext appCtx;
+        auto pSys = rs_eng::System::createSystem();
+        initTestDataFolders();
+        rs_eng::AnimationManager animMgr;
+        rs_eng::OriginalFilesAnimationLoader animLoader;
+        animLoader.loadAnimations(animMgr);
+        rs_knl::ModManager modMgr;
+        modMgr.reset();
+        rs_knl::WeaponManager weaponMgr;
+        weaponMgr.reset();
+        rs_knl::AgentManager agentMgr;
+        agentMgr.setModManager(&modMgr);
+        agentMgr.setWeaponManager(&weaponMgr);
+        agentMgr.reset();
+        rs_eng::TileManager tileMgr;
+        REQUIRE(tileMgr.loadTiles());
+        rs_knl::MissionManager misMgr(&tileMgr);
+
+        LevelData::LevelDataAll levelData22;
+        REQUIRE(misMgr.load_level_data(22, levelData22));
+
+        // Verify overriding cheatEnableAllWeapons() (e.g. American Revolt mode) back down to None / Mid / Max
+        const std::pair<int, rs_knl::Weapon::WeaponType> kExpected[] = {
+            { 0, rs_knl::Weapon::Shotgun },
+            { 1, rs_knl::Weapon::Uzi },
+            { 2, rs_knl::Weapon::Minigun }
+        };
+
+        for (const auto &[level, expectedWpn] : kExpected) {
+            weaponMgr.cheatEnableAllWeapons();
+            weaponMgr.applyResearchLevel(level);
+
+            const bool hasUzi = (weaponMgr.getAvailable(rs_knl::Weapon::Uzi) != nullptr);
+            const bool hasMinigun = (weaponMgr.getAvailable(rs_knl::Weapon::Minigun) != nullptr);
+            REQUIRE(hasUzi == (level >= 1));
+            REQUIRE(hasMinigun == (level >= 2));
+
+            rs_knl::Mission *pMission = misMgr.create_mission(levelData22);
+            REQUIRE(pMission != nullptr);
+            misMgr.setMission(pMission);
+            pMission->start(weaponMgr);
+
+            rs_knl::PedInstance *ped8 = nullptr;
+            for (size_t i = 0; i < pMission->numPeds(); ++i) {
+                if (auto *p = pMission->ped(i); p && p->id() == 8) {
+                    ped8 = p;
+                    break;
+                }
+            }
+            REQUIRE(ped8 != nullptr);
+            REQUIRE(ped8->numWeapons() >= 1);
+            CHECK(ped8->weapon(0)->getWeaponType() == expectedWpn);
+
+            misMgr.setMission(nullptr);
+            delete pMission;
+        }
     }
 
     SECTION("EditorWindowConfig default and tileGridHeight persistence") {
