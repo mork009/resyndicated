@@ -94,7 +94,9 @@ endif()
 target_link_libraries (resynd_game PRIVATE resynd_warnings ReSyndicated::Utils ReSyndicated::Engine ReSyndicated::Kernel SDL3::SDL3)
 add_dependencies (resynd_game bundle_resynd_data)
 
-target_link_libraries(resynd_game PRIVATE Tracy::TracyClient)
-target_compile_definitions(resynd_game PRIVATE TRACY_ENABLE)
+if(ENABLE_TRACY)
+    target_link_libraries(resynd_game PRIVATE Tracy::TracyClient)
+    target_compile_definitions(resynd_game PRIVATE TRACY_ENABLE)
+endif()
 
 install (TARGETS resynd_game DESTINATION .)

@@ -36,7 +36,11 @@
 #include <algorithm>
 #include <cmath>
 
+#ifdef TRACY_ENABLE
 #include "tracy/Tracy.hpp"
+#else
+#define ZoneScoped ((void)0)
+#endif
 
 #include "rs-utils/log/log.h"
 #include "rs-utils/io/file.h"

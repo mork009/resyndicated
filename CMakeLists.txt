@@ -112,8 +112,10 @@ endif()
 
 option(ENABLE_TRACY "Enable Tracy profiler instrumentation" OFF)
 
-find_package(Tracy REQUIRED)
-message(STATUS "Tracy profiler enabled")
+if(ENABLE_TRACY)
+    find_package(Tracy REQUIRED)
+    message(STATUS "Tracy profiler enabled")
+endif()
 
 
 

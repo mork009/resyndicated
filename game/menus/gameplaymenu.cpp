@@ -32,7 +32,11 @@
 #include <cassert>
 #include <format>
 
+#ifdef TRACY_ENABLE
 #include "tracy/Tracy.hpp"
+#else
+#define ZoneScoped ((void)0)
+#endif
 
 #include "rs-engine/appcontext.h"
 #include "rs-engine/gfx/animationmanager.h"

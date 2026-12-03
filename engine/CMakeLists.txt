@@ -105,8 +105,10 @@ if(WIN32)
 endif()
 target_link_libraries(rs_engine INTERFACE CLI11::CLI11 utf8cpp)
 
-target_link_libraries(rs_engine PRIVATE Tracy::TracyClient)
-target_compile_definitions(rs_engine PUBLIC TRACY_ENABLE)
+if(ENABLE_TRACY)
+    target_link_libraries(rs_engine PRIVATE Tracy::TracyClient)
+    target_compile_definitions(rs_engine PUBLIC TRACY_ENABLE)
+endif()
 
 # The USE_SYSTEM_SDL option enables the creation of the rs_engine_sdl
 # library. If not on, there will be an error as there is not other implementation

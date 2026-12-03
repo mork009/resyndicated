@@ -16,7 +16,7 @@ The game and editor are currently only implemented for Windows and macOS. On Win
 
 **Project**: [https://github.com/mork009/resyndicated/](https://github.com/mork009/resyndicated/)
 
-ReSyndicated is forked off the [FreeSynd](https://freesynd.sourceforge.io/) open source project with heavy modifications and new capabilities. ReSyndicated is
+ReSyndicated is forked off the [FreeSynd](https://freesynd.sourceforge.io/) open source project with heavy modifications and new capabilities.
 
 ## Why not just play FreeSynd?
 

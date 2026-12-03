@@ -104,8 +104,10 @@ target_include_directories(rs_kernel PUBLIC include)
 
 target_link_libraries(rs_kernel PRIVATE resynd_warnings ReSyndicated::Utils ReSyndicated::Engine )
 
-target_link_libraries(rs_kernel PRIVATE Tracy::TracyClient)
-target_compile_definitions(rs_kernel PUBLIC TRACY_ENABLE)
+if(ENABLE_TRACY)
+    target_link_libraries(rs_kernel PRIVATE Tracy::TracyClient)
+    target_compile_definitions(rs_kernel PUBLIC TRACY_ENABLE)
+endif()
 
 # IDEs should put the headers in a nice place
 source_group(

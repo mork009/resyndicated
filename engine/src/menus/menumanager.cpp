@@ -29,7 +29,11 @@
 
 #include <cassert>
 
+#ifdef TRACY_ENABLE
 #include "tracy/Tracy.hpp"
+#else
+#define ZoneScoped ((void)0)
+#endif
 
 #include "rs-utils/io/configfile.h"
 #include "rs-utils/io/file.h"

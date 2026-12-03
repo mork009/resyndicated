@@ -26,7 +26,12 @@
 #include <filesystem>
 #include <format>
 
+#ifdef TRACY_ENABLE
 #include "tracy/Tracy.hpp"
+#else
+#define ZoneScopedN(name) ((void)0)
+#define FrameMark ((void)0)
+#endif
 
 #include "rs-utils/log/log.h"
 #include "rs-utils/io/file.h"
