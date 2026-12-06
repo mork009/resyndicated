@@ -277,7 +277,7 @@ TEST_CASE( "Mission", "[kernel][mission]" ) {
 #include "rs-kernel/mgr/weaponmanager.h"
 #include "rs-kernel/mgr/agentmanager.h"
 
-TEST_CASE("Load original missions 1 to 50 level data and entities", "[.][mission][all_50]") {
+TEST_CASE("Load original missions 1 to 50 level data and entities", "[.][mission][all_50][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -309,7 +309,7 @@ TEST_CASE("Load original missions 1 to 50 level data and entities", "[.][mission
     }
 }
 
-TEST_CASE("MissionGateVehiclePathing", "[kernel][vehicle][gate]") {
+TEST_CASE("MissionGateVehiclePathing", "[kernel][vehicle][gate][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -429,7 +429,7 @@ TEST_CASE("MissionGateVehiclePathing", "[kernel][vehicle][gate]") {
     }
 }
 
-TEST_CASE("Mission5VehiclePathing", "[VehiclePathing]") {
+TEST_CASE("Mission5VehiclePathing", "[VehiclePathing][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -498,7 +498,7 @@ TEST_CASE("Mission5VehiclePathing", "[VehiclePathing]") {
     delete pMission;
 }
 
-TEST_CASE("Pedestrian Direct Path Smoothing", "[kernel][ped][mission]") {
+TEST_CASE("Pedestrian Direct Path Smoothing", "[kernel][ped][mission][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -546,7 +546,7 @@ TEST_CASE("Pedestrian Direct Path Smoothing", "[kernel][ped][mission]") {
     delete pMission;
 }
 
-TEST_CASE("Mission 22 platform tiles", "[mission22]") {
+TEST_CASE("Mission 22 platform tiles", "[mission22][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -637,7 +637,7 @@ TEST_CASE("Mission 22 platform tiles", "[mission22]") {
     delete pMission;
 }
 
-TEST_CASE("SearchMissionCriteriaValidation", "[search]") {
+TEST_CASE("SearchMissionCriteriaValidation", "[search][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -941,7 +941,7 @@ TEST_CASE( "Mission Dynamic Spawning & Binary Export", "[kernel][mission]" ) {
     }
 }
 
-TEST_CASE( "All 50 missions spawn points and playability validation", "[all50_playability]" ) {
+TEST_CASE( "All 50 missions spawn points and playability validation", "[all50_playability][requires-data]" ) {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -1169,7 +1169,7 @@ TEST_CASE( "All 50 missions spawn points and playability validation", "[all50_pl
     }
 }
 
-TEST_CASE("WindowOrientationAndAnim", "[window]") {
+TEST_CASE("WindowOrientationAndAnim", "[window][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -1230,7 +1230,7 @@ TEST_CASE("WindowOrientationAndAnim", "[window]") {
     CHECK(pWinObj->baseAnim() == 550);
 }
 
-TEST_CASE("TrainFullGroupPlacementAndDirections", "[train]") {
+TEST_CASE("TrainFullGroupPlacementAndDirections", "[train][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -1284,7 +1284,7 @@ TEST_CASE("TrainFullGroupPlacementAndDirections", "[train]") {
     CHECK(mission.vehicle(11)->direction() == 192);
 }
 
-TEST_CASE("TrainHeadDirectionsAndCarriageExport", "[train]") {
+TEST_CASE("TrainHeadDirectionsAndCarriageExport", "[train][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -1338,7 +1338,7 @@ TEST_CASE("TrainHeadDirectionsAndCarriageExport", "[train]") {
     std::filesystem::remove(tempGameFile);
 }
 
-TEST_CASE("TrainDriverBoardCarriageAndDrive", "[train]") {
+TEST_CASE("TrainDriverBoardCarriageAndDrive", "[train][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -1403,7 +1403,7 @@ TEST_CASE("TrainDriverBoardCarriageAndDrive", "[train]") {
     CHECK(pHead->containsPed(pDriver)); // Virtual check across linked carriages!
 }
 
-TEST_CASE("CarDriverAndRoutePreservation", "[car_driver]") {
+TEST_CASE("CarDriverAndRoutePreservation", "[car_driver][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -1486,7 +1486,7 @@ TEST_CASE("CarDriverAndRoutePreservation", "[car_driver]") {
     std::filesystem::remove_all(tempDir, ec);
 }
 
-TEST_CASE( "Scripted Actions, Waypoint Routes, Loops and Binary Serialization", "[mission][scripting]" ) {
+TEST_CASE( "Scripted Actions, Waypoint Routes, Loops and Binary Serialization", "[mission][scripting][requires-data]" ) {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -1715,7 +1715,7 @@ TEST_CASE( "Scripted Actions, Waypoint Routes, Loops and Binary Serialization", 
     std::filesystem::remove_all(tempDir, ecClean);
 }
 
-TEST_CASE("AmbulancePathTest", "[AmbulancePathTest]") {
+TEST_CASE("AmbulancePathTest", "[AmbulancePathTest][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -1837,7 +1837,7 @@ TEST_CASE("AmbulancePathTest", "[AmbulancePathTest]") {
     delete pMission;
 }
 
-TEST_CASE("Mission1AmbushAndOpponentBehaviorTest", "[Mission1AmbushAndOpponentBehaviorTest]") {
+TEST_CASE("Mission1AmbushAndOpponentBehaviorTest", "[Mission1AmbushAndOpponentBehaviorTest][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -1930,7 +1930,7 @@ TEST_CASE("Mission1AmbushAndOpponentBehaviorTest", "[Mission1AmbushAndOpponentBe
     delete pMission;
 }
 
-TEST_CASE("Mission1TargetPed8AmbushBehaviorTest", "[Mission1TargetPed8AmbushBehaviorTest]") {
+TEST_CASE("Mission1TargetPed8AmbushBehaviorTest", "[Mission1TargetPed8AmbushBehaviorTest][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -2008,7 +2008,7 @@ TEST_CASE("Mission1TargetPed8AmbushBehaviorTest", "[Mission1TargetPed8AmbushBeha
     delete pMission;
 }
 
-TEST_CASE("Mission2PedBoardingTest", "[Mission2PedBoardingTest]") {
+TEST_CASE("Mission2PedBoardingTest", "[Mission2PedBoardingTest][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -2202,7 +2202,7 @@ TEST_CASE("Mission2PedBoardingTest", "[Mission2PedBoardingTest]") {
     }
 }
 
-TEST_CASE("MultiModalPedRouteTransitionsTest", "[mission]") {
+TEST_CASE("MultiModalPedRouteTransitionsTest", "[mission][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -2404,7 +2404,7 @@ TEST_CASE("MultiModalPedRouteTransitionsTest", "[mission]") {
     delete pMission;
 }
 
-TEST_CASE("Mission2PedDriveUnboardTest", "[mission]") {
+TEST_CASE("Mission2PedDriveUnboardTest", "[mission][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -2512,7 +2512,7 @@ TEST_CASE("Mission2PedDriveUnboardTest", "[mission]") {
     delete pMission;
 }
 
-TEST_CASE("Blank Mission Export Preserves Valid Map Scroll Bounds", "[kernel][mission][export]") {
+TEST_CASE("Blank Mission Export Preserves Valid Map Scroll Bounds", "[kernel][mission][export][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -2565,7 +2565,7 @@ TEST_CASE("Blank Mission Export Preserves Valid Map Scroll Bounds", "[kernel][mi
     delete pMission;
 }
 
-TEST_CASE("PlayerAgentDriveVehicleTest", "[mission][vehicle]") {
+TEST_CASE("PlayerAgentDriveVehicleTest", "[mission][vehicle][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -2658,7 +2658,7 @@ TEST_CASE("PlayerAgentDriveVehicleTest", "[mission][vehicle]") {
     delete pMission;
 }
 
-TEST_CASE("LargeDoorAnimationOrientationTest", "[mission][gate]") {
+TEST_CASE("LargeDoorAnimationOrientationTest", "[mission][gate][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -2830,7 +2830,7 @@ TEST_CASE("LargeDoorAnimationOrientationTest", "[mission][gate]") {
     delete pMission;
 }
 
-TEST_CASE("WindowObjAnimationOrientationAndDamageTest", "[static][window]") {
+TEST_CASE("WindowObjAnimationOrientationAndDamageTest", "[static][window][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -2899,7 +2899,7 @@ TEST_CASE("WindowObjAnimationOrientationAndDamageTest", "[static][window]") {
     delete pMission;
 }
 
-TEST_CASE("DoorOrientationAndAnimationTest", "[static][door]") {
+TEST_CASE("DoorOrientationAndAnimationTest", "[static][door][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -2949,7 +2949,7 @@ TEST_CASE("DoorOrientationAndAnimationTest", "[static][door]") {
     delete pMission;
 }
 
-TEST_CASE("NeonSignAndAnimWindowOrientationTest", "[static][neon_window]") {
+TEST_CASE("NeonSignAndAnimWindowOrientationTest", "[static][neon_window][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -3008,7 +3008,7 @@ TEST_CASE("NeonSignAndAnimWindowOrientationTest", "[static][neon_window]") {
     delete pMission;
 }
 
-TEST_CASE("DoorAndLargeDoorSoundAndStateTransitionTest", "[static][door][sound]") {
+TEST_CASE("DoorAndLargeDoorSoundAndStateTransitionTest", "[static][door][sound][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -3117,7 +3117,7 @@ TEST_CASE("DoorAndLargeDoorSoundAndStateTransitionTest", "[static][door][sound]"
     delete pMission;
 }
 
-TEST_CASE("ViewportAudioCullingTest", "[static][viewport][audio]") {
+TEST_CASE("ViewportAudioCullingTest", "[static][viewport][audio][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -3192,7 +3192,7 @@ TEST_CASE("ViewportAudioCullingTest", "[static][viewport][audio]") {
     delete pMission;
 }
 
-TEST_CASE("DoorFamilyAnimationSoundTriggersAndDeduplicationTest", "[static][door][sound]") {
+TEST_CASE("DoorFamilyAnimationSoundTriggersAndDeduplicationTest", "[static][door][sound][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -3260,7 +3260,7 @@ TEST_CASE("DoorFamilyAnimationSoundTriggersAndDeduplicationTest", "[static][door
     }
 }
 
-TEST_CASE("StaticAnimationAudit", "[static]") {
+TEST_CASE("StaticAnimationAudit", "[static][requires-data]") {
     initTestDataFolders();
 
     size_t hfraSize = 0, hstaSize = 0;
@@ -3360,7 +3360,7 @@ TEST_CASE("StaticAnimationAudit", "[static]") {
     CHECK(win.animationPlayer()->currentFramesAnimation() == 554);
 }
 
-TEST_CASE("Tree burning animation duration and Gauss explosion visual overhaul", "[tree][explosion][gauss]") {
+TEST_CASE("Tree burning animation duration and Gauss explosion visual overhaul", "[tree][explosion][gauss][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     rs_eng::AnimationManager animMgr;
@@ -3535,7 +3535,7 @@ TEST_CASE("Tree burning animation duration and Gauss explosion visual overhaul",
     }
 }
 
-TEST_CASE("Mission 2 Ped Actions Factions and Hunter Behavior", "[Mission2]") {
+TEST_CASE("Mission 2 Ped Actions Factions and Hunter Behavior", "[Mission2][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -3652,7 +3652,7 @@ TEST_CASE("Mission 2 Ped Actions Factions and Hunter Behavior", "[Mission2]") {
     }
 }
 
-TEST_CASE("Mission 1 Guards Inspection Diagnostic", "[Mission1Guards]") {
+TEST_CASE("Mission 1 Guards Inspection Diagnostic", "[Mission1Guards][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -3722,7 +3722,7 @@ TEST_CASE("Mission 1 Guards Inspection Diagnostic", "[Mission1Guards]") {
     misMgr.destroyMission();
 }
 
-TEST_CASE("Mission 1 Target Ped Inspection", "[Mission1Target]") {
+TEST_CASE("Mission 1 Target Ped Inspection", "[Mission1Target][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -3797,7 +3797,7 @@ TEST_CASE("Mission 1 Target Ped Inspection", "[Mission1Target]") {
     misMgr.destroyMission();
 }
 
-TEST_CASE( "Custom Mission 22 Destroyed Train State Verification", "[train][mission22][destroyed]" ) {
+TEST_CASE( "Custom Mission 22 Destroyed Train State Verification", "[train][mission22][destroyed][requires-data]" ) {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -3857,7 +3857,7 @@ TEST_CASE( "Custom Mission 22 Destroyed Train State Verification", "[train][miss
     }
 }
 
-TEST_CASE( "Train Round Trip Driving Loop", "[train][roundtrip]" ) {
+TEST_CASE( "Train Round Trip Driving Loop", "[train][roundtrip][requires-data]" ) {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -3991,7 +3991,7 @@ TEST_CASE("Mission Palette Resolution matches Campaign Territory Table", "[kerne
     CHECK(rs_knl::MissionManager::getMissionPaletteId(-5) == 1);
 }
 
-TEST_CASE("Exported GAMEXX.DAT populates type, inventory links, and DOS spatial map list for new faction agents", "[kernel][mission][export][dos]") {
+TEST_CASE("Exported GAMEXX.DAT populates type, inventory links, and DOS spatial map list for new faction agents", "[kernel][mission][export][dos][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -4167,7 +4167,7 @@ TEST_CASE("Exported GAMEXX.DAT populates type, inventory links, and DOS spatial 
     std::filesystem::remove_all(tempDir);
 }
 
-TEST_CASE("Mission::start equips enemy squads via DOS AIMissionHeader parity", "[kernel][mission][weapons]") {
+TEST_CASE("Mission::start equips enemy squads via DOS AIMissionHeader parity", "[kernel][mission][weapons][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -4387,7 +4387,7 @@ TEST_CASE("Mission::start equips enemy squads via DOS AIMissionHeader parity", "
     }
 }
 
-TEST_CASE("DOS export compatibility, Cars.unkn5 train linkage, and Scenarios 0x03/0x04/0x0B/0x0C", "[MissionManager]") {
+TEST_CASE("DOS export compatibility, Cars.unkn5 train linkage, and Scenarios 0x03/0x04/0x0B/0x0C", "[MissionManager][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();

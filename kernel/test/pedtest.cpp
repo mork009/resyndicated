@@ -285,7 +285,7 @@ TEST_CASE( "Ped", "[kernel][ped]" ) {
     }
 }
 
-TEST_CASE("WeaponRecoilAndSlopeNavigation", "[kernel][ped][recoil]") {
+TEST_CASE("WeaponRecoilAndSlopeNavigation", "[kernel][ped][recoil][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -931,5 +931,120 @@ TEST_CASE("PedInstance - Cyberware Tiers and Bitmasks", "[ped]") {
         REQUIRE( agBurnV3.health() == 14 );
     }
 }
+
+TEST_CASE("PlayerInvulnerabilityCheat", "[kernel][ped][invulnerability]") {
+    struct InvulnGuard {
+        ~InvulnGuard() { rs_knl::PedInstance::setPlayerInvulnerable(false); }
+    } guard;
+
+    rs_eng::AppContext appCtx;
+    auto pSys = rs_eng::System::createSystem();
+    rs_eng::AnimationManager animMgr;
+
+    rs_knl::PedInstance::setPlayerInvulnerable(true);
+
+    SECTION("Player agent survives all weapon, one-hit, suicide, and void-fall lethal paths") {
+        rs_knl::PedInstance agent(1, nullptr, rs_knl::PedInstance::kPedTypeAgent, true, 50);
+        agent.setAnimations(1);
+        agent.setStartHealth(16, true);
+
+        // Bullet hit
+        rs_knl::DamageToInflict bulletDmg{};
+        bulletDmg.dtype = rs_knl::kDmgTypeBullet;
+        bulletDmg.dvalue = 100;
+        bulletDmg.originLocW = {100, 100, 0};
+        REQUIRE_FALSE(agent.takeDamage(bulletDmg));
+        REQUIRE(agent.health() == 16);
+        REQUIRE(agent.isAlive());
+
+        // One-hit Laser
+        rs_knl::DamageToInflict laserDmg{};
+        laserDmg.dtype = rs_knl::kDmgTypeLaser;
+        laserDmg.dvalue = 999;
+        laserDmg.originLocW = {100, 100, 0};
+        rs_knl::LaserHitAction laserAct(laserDmg);
+        laserAct.execute(0, nullptr, &agent);
+        REQUIRE(agent.health() == 16);
+        REQUIRE_FALSE(agent.isDead());
+        REQUIRE_FALSE(agent.isVaporizing());
+        REQUIRE(agent.isDrawable());
+        laserAct.execute(1050, nullptr, &agent);
+        REQUIRE_FALSE(agent.isDead());
+        REQUIRE(agent.isDrawable());
+        REQUIRE(agent.isState(rs_knl::kPedActionStateStanding));
+
+        // One-hit Gauss Gun / Explosion (unaugmented -> WalkBurnHitAction non-lethal singe)
+        rs_knl::DamageToInflict expDmg{};
+        expDmg.dtype = rs_knl::kDmgTypeExplosion;
+        expDmg.dvalue = 999;
+        expDmg.originLocW = {100, 100, 0};
+        agent.handleHit(expDmg);
+        agent.executeAction(50, nullptr);
+        REQUIRE(agent.health() == 16);
+        REQUIRE(agent.isAlive());
+        agent.executeAction(200, nullptr);
+        REQUIRE(agent.isAlive());
+        REQUIRE_FALSE(agent.isState(rs_knl::kPedActionStateHit));
+
+        // Flamer / Burn
+        rs_knl::DamageToInflict burnDmg{};
+        burnDmg.dtype = rs_knl::kDmgTypeBurn;
+        burnDmg.dvalue = 100;
+        burnDmg.originLocW = {100, 100, 0};
+        REQUIRE_FALSE(agent.takeDamage(burnDmg));
+        REQUIRE(agent.health() == 16);
+        REQUIRE(agent.isAlive());
+
+        // Collision
+        rs_knl::DamageToInflict colDmg{};
+        colDmg.dtype = rs_knl::kDmgTypeCollision;
+        colDmg.dvalue = 100;
+        colDmg.originLocW = {100, 100, 0};
+        REQUIRE_FALSE(agent.takeDamage(colDmg));
+        REQUIRE(agent.health() == 16);
+
+        // Explosion with Chest V3 (RecoilHitAction)
+        rs_knl::Mod chestV3("ChestV3", rs_knl::Mod::MOD_CHEST, rs_knl::Mod::MOD_V3, 0, "", 0);
+        agent.addMod(&chestV3);
+        REQUIRE_FALSE(agent.takeDamage(expDmg));
+        REQUIRE(agent.health() == 16);
+
+        // Suicide (FallDeadHitAction)
+        rs_knl::DamageToInflict suicideDmg{};
+        suicideDmg.dtype = rs_knl::kDmgTypeBullet;
+        suicideDmg.dvalue = 999;
+        suicideDmg.d_owner = &agent;
+        rs_knl::FallDeadHitAction suicideAct(suicideDmg);
+        suicideAct.execute(0, nullptr, &agent);
+        REQUIRE(agent.health() == 16);
+        REQUIRE_FALSE(agent.isDead());
+        REQUIRE_FALSE(agent.isState(rs_knl::kPedActionStateHit));
+
+        // Void fall guards
+        REQUIRE_FALSE(agent.startVoidFall());
+        agent.handleVoidFall();
+        REQUIRE(agent.health() == 16);
+        REQUIRE(agent.isAlive());
+        REQUIRE(agent.isDrawable());
+    }
+
+    SECTION("Non-player peds still take lethal damage and disabling cheat restores mortality") {
+        rs_knl::PedInstance enemy(2, nullptr, rs_knl::PedInstance::kPedTypeAgent, false, 50);
+        enemy.setStartHealth(16, true);
+
+        rs_knl::DamageToInflict laserDmg{};
+        laserDmg.dtype = rs_knl::kDmgTypeLaser;
+        laserDmg.dvalue = 32;
+        REQUIRE(enemy.takeDamage(laserDmg));
+        REQUIRE(enemy.isDead());
+
+        rs_knl::PedInstance::setPlayerInvulnerable(false);
+        rs_knl::PedInstance agent(3, nullptr, rs_knl::PedInstance::kPedTypeAgent, true, 50);
+        agent.setStartHealth(16, true);
+        REQUIRE(agent.takeDamage(laserDmg));
+        REQUIRE(agent.isDead());
+    }
+}
+
 
 

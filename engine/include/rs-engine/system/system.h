@@ -220,6 +220,12 @@ public:
     virtual bool getShowStats() const = 0;
     virtual void setShowStats(bool show) = 0;
 
+    virtual bool getAllowPausePanning() const { return false; }
+    virtual void setAllowPausePanning([[maybe_unused]] bool allow) {}
+
+    virtual bool getInvulnerability() const { return false; }
+    virtual void setInvulnerability([[maybe_unused]] bool enabled) {}
+
 protected:
     std::unique_ptr<rs_eng::Audio> audio_;
 };

@@ -20,7 +20,6 @@
  *  along with this program. If not, see <https://www.gnu.org/licenses/>. 
  * 
  */
-#include <catch2/catch_test_macros.hpp>
 #include <fstream>
 #include <sstream>
 #include <cstdlib>
@@ -459,7 +458,4 @@ MemoryTileManager::MemoryTileManager() : rs_eng::TileManager() {
     tiles_[116] = new rs_eng::Tile(116, false, rs_eng::Tile::kRoadMark,    {0, 0});
     delete tiles_[117];
     tiles_[117] = new rs_eng::Tile(117, false, rs_eng::Tile::kRoadMark,    {0, 0});
-}
-
-TEST_CASE( "1: All test cases reside in other .cpp files (empty)", "[multi-file:1]" ) {
 }

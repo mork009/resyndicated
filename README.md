@@ -84,7 +84,7 @@ See [`LICENSE.md`](LICENSE.md) for full license text and terms.
 
 ### Quick Start (Windows)
 
-1. Download and extract the latest `.zip` [release](https://github.com/mork009/resyndicated/releases/) archive into your desired folder.
+1. Download and extract the latest `ReSyndicated-<version>-win-x64.zip` [release](https://github.com/mork009/resyndicated/releases/) archive into your desired folder.
 
 2. From your legal copy of the original *Syndicate*, *American Revolt*, or *Syndicate Plus*, copy the `DATA` folder to a destination of your choice (**recommended:** to your ReSyndicated installation directory). Note, the editor will allow you to make irreversible modifications to these files, so make sure you don't use your only copy of these files.
 
@@ -100,7 +100,7 @@ See [`LICENSE.md`](LICENSE.md) for full license text and terms.
 
    **Note**: The macOS release archive contains the native `ReSyndicated.app` game only. Because the editor is a Win32 application run through Wine (packaging Wine would add ~233 MB, requires Rosetta 2 on Apple Silicon, and carries separate LGPL-2.1+ runtime licensing), it is intentionally excluded from the macOS archive. You can run it on macOS in either of two ways:
 
-   * **Bring your own Wine (no build required)**: Download `ReSyndicated-<version>-x64.zip` from the same [release](https://github.com/mork009/resyndicated/releases/), extract it, and run `wine resynd_editor.exe` using your own Wine installation (e.g., Homebrew Wine or CrossOver; Rosetta 2 required on Apple Silicon).
+   * **Bring your own Wine (no build required)**: Download `ReSyndicated-<version>-win-x64.zip` from the same [release](https://github.com/mork009/resyndicated/releases/), extract it, and run `wine resynd_editor.exe` using your own Wine installation (e.g., Homebrew Wine or CrossOver; Rosetta 2 required on Apple Silicon).
    * **Self-contained app bundle (from source)**: Build the optional `resynd_editor` target to package Wine 11.21 and the Windows editor into `ReSyndicated Editor.app` (see **Running the editor on macOS** below).
 
 2. From your legal copy of the original *Syndicate*, *American Revolt*, or *Syndicate Plus*, copy the `DATA` folder to a destination of your choice. (*Syndicate Plus* includes both `SYNDICAT/DATA` for original *Syndicate* and `DATADISK/DATA` for *American Revolt*.)
@@ -178,13 +178,13 @@ open build/macos/game/ReSyndicated.app
 
 On first launch, select the `DATA` folder from your copy of *Syndicate* or *American Revolt*. The game saves this choice in `~/.resynd/resynd.conf`. To change folders later, choose **File → Settings** (⌘,). The **View** menu controls window size, map zoom and fullscreen. **Debug** contains the overlays and cheats.
 
-The app uses the Homebrew runtime libraries installed on the build machine. For command-line options, run `build/macos/game/ReSyndicated.app/Contents/MacOS/ReSyndicated --help`. To run the full test suite with your game data, use `RESYND_DATA_DIR="/path/to/DATA" ctest --test-dir build/macos --output-on-failure` (or run `./build/macos/engine/test/test-engine` and `./build/macos/kernel/test/test-kernel` filtered to asset-independent tests without `RESYND_DATA_DIR`).
+The app uses the Homebrew runtime libraries installed on the build machine. For command-line options, run `build/macos/game/ReSyndicated.app/Contents/MacOS/ReSyndicated --help`. To run the full test suite with your game data, use `RESYND_DATA_DIR="/path/to/DATA" ctest --test-dir build/macos --output-on-failure` (or run `./build/macos/utils/test/test-utils`, `./build/macos/engine/test/test-engine`, `./build/macos/kernel/test/test-kernel "~[requires-data]"`, and `./build/macos/game/test/test-game "~[requires-data]"` without original game data).
 
 ### Running the editor on macOS
 
 Because the editor is a Win32 application, you can run it on macOS in either of two ways (Apple Silicon requires Rosetta 2: `softwareupdate --install-rosetta` if not already installed):
 
-1. **Prebuilt Windows archive with your own Wine (no build required)**: Download `ReSyndicated-<version>-x64.zip` from [Releases](https://github.com/mork009/resyndicated/releases/), extract it, and run `wine resynd_editor.exe` from the extracted folder (the archive includes `resynd_game.exe` for `F5` playtesting and all required DLLs).
+1. **Prebuilt Windows archive with your own Wine (no build required)**: Download `ReSyndicated-<version>-win-x64.zip` from [Releases](https://github.com/mork009/resyndicated/releases/), extract it, and run `wine resynd_editor.exe` from the extracted folder (the archive includes `resynd_game.exe` for `F5` playtesting and all required DLLs).
 2. **Self-contained `ReSyndicated Editor.app` bundle (from source)**: After configuring the macOS build above, build and open the editor target separately:
 
 ```sh
@@ -224,8 +224,10 @@ ReSyndicated stores all persistent settings in a single shared configuration fil
   * `save_data_dir`: Custom directory path for save game files.
   * `sound_volume`: Global sound effects volume level (`0` to `128`).
   * `time_for_click`: Timeout (ms) to distinguish between click and drag events (default: `80`).
-  * `menu_animation_speed`: UI animation speed multiplier (default: `1.5`, set to `1.0` for original DOS speed).
-  * `pause_panning`: (`true`/`false`) Allows camera map panning while the game is paused (default: `false`).
+  * `menu_animation_speed`: UI animation speed multiplier (default: `1.5`, set to `1.0` for original speed).
+  * `window_width`: Saved game window width in pixels (default: `640`).
+  * `window_height`: Saved game window height in pixels (default: `480`).
+  * `map_zoom`: Saved map zoom multiplier (`0.5` to `4.0`, default: `1.0`).
 * **`[EditorWindow]`**, **`[Loadout]`**, and **`[Playtest]`** (`resynd_editor.exe` window layout and playtest squad/launch settings).
 
 ### Saved Games

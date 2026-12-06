@@ -66,6 +66,17 @@ public:
     double getMenuAnimationSpeed() const { return menu_animation_speed_; }
 
     bool isPausePanningAllowed() const { return pause_panning_; }
+    void setPausePanningAllowed(bool allowed) { pause_panning_ = allowed; }
+
+    int getWindowWidth() const { return window_width_; }
+    int getWindowHeight() const { return window_height_; }
+    bool hasSavedWindowSize() const { return window_width_ > 0 && window_height_ > 0; }
+    double getMapZoom() const { return map_zoom_; }
+
+    //! Persists window dimensions in the config file
+    void updateWindowSize(int width, int height);
+    //! Persists map zoom factor in the config file
+    void updateMapZoom(double zoom);
 
     const std::string &getDataSignature() const { return data_signature_; }
     void setDataSignature(const std::string &sig) { data_signature_ = sig; }
@@ -95,6 +106,9 @@ private:
     double menu_animation_speed_;
     //! True means panning map while game is paused is allowed
     bool pause_panning_;
+    int window_width_;
+    int window_height_;
+    double map_zoom_;
     std::string data_signature_;
 };
 

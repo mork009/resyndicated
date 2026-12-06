@@ -34,7 +34,7 @@ if /i "%BUILD_TYPE%"=="release" (
 )
 
 echo ========================================================
-echo Running ReSyndicated Kernel Tests [%BUILD_TYPE%]
+echo Running ReSyndicated Tests [%BUILD_TYPE%]
 echo ========================================================
 
 call build.bat %BUILD_TYPE%

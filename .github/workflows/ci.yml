@@ -39,9 +39,15 @@ jobs:
       - name: Run asset-independent unit tests
         shell: powershell
         run: |
+          .\build\ninja-msvc-x64-release\utils\test\test-utils.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\build\ninja-msvc-x64-release\engine\test\test-engine.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          .\build\ninja-msvc-x64-release\kernel\test\test-kernel.exe "PedAction,[ipa],[mapobject],[map],[objectivedesc],[rnc],[squad],[gametime],[weaponholder],[ped][behaviour],[ped][police],[ped][agent][ai],[ped][pathfinding],[ped][perception]"
+          .\build\ninja-msvc-x64-release\kernel\test\test-kernel.exe "~[requires-data]"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\build\ninja-msvc-x64-release\game\test\test-game.exe "~[requires-data]"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\build\ninja-msvc-x64-release\editor\test\test-editor.exe "~[requires-data]"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   build-macos:
@@ -64,5 +70,7 @@ jobs:
         run: |
           test -x "build/macos/game/ReSyndicated.app/Contents/MacOS/ReSyndicated"
           test -f "build/macos/game/ReSyndicated.app/Contents/Resources/data/ref/characters.dat"
+          ./build/macos/utils/test/test-utils
           ./build/macos/engine/test/test-engine
-          ./build/macos/kernel/test/test-kernel "PedAction,[ipa],[mapobject],[map],[objectivedesc],[rnc],[squad],[gametime],[weaponholder],[ped][behaviour],[ped][police],[ped][agent][ai],[ped][pathfinding],[ped][perception]"
+          ./build/macos/kernel/test/test-kernel "~[requires-data]"
+          ./build/macos/game/test/test-game "~[requires-data]"

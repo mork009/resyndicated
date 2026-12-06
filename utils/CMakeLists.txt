@@ -65,3 +65,7 @@ source_group(
   TREE "${PROJECT_SOURCE_DIR}/utils/include"
   FILES ${HEADER_LIST})
 
+if(BUILD_TESTING)
+    add_subdirectory(test)
+endif()
+

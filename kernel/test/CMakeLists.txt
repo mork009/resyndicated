@@ -20,8 +20,23 @@
 #  along with this program. If not, see <https://www.gnu.org/licenses/>.
 #
 
-add_executable(test-kernel
+add_library(rs_kernel_test_support STATIC
     testcase.cpp
+    testcase.h)
+
+target_include_directories(rs_kernel_test_support PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR})
+
+target_compile_definitions(rs_kernel_test_support PUBLIC
+    TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+    GAME_DATA_DIR="${CMAKE_SOURCE_DIR}/data")
+
+target_link_libraries(rs_kernel_test_support PUBLIC
+    ReSyndicated::Kernel
+    ReSyndicated::Engine
+    ReSyndicated::Utils)
+
+add_executable(test-kernel
     mapobjecttest.cpp
     weaponholdertest.cpp
     weapontest.cpp
@@ -34,34 +49,11 @@ add_executable(test-kernel
     timetest.cpp
     ipatest.cpp
     maptest.cpp
-    rnctest.cpp
     triadtest.cpp
-    missionvalidatortest.cpp
-    aitacticstest.cpp
-    ../../editor/core/briefing_io.cpp
-    ../../editor/core/mission_validator.cpp)
+    aitacticstest.cpp)
 
-if(WIN32)
-    target_sources(test-kernel PRIVATE editorconfigtest.cpp editorcommandstest.cpp
-        ../../editor/core/editor_config.cpp ../../editor/core/editor_commands.cpp
-        ../../editor/dialogs/objective_dialog.cpp)
-endif()
-
-target_include_directories(test-kernel PRIVATE
-    ${CMAKE_SOURCE_DIR}/editor
-    ${CMAKE_SOURCE_DIR}/editor/core
-    ${CMAKE_SOURCE_DIR}/editor/dialogs
-    ${CMAKE_SOURCE_DIR}/editor/graphics
-    ${CMAKE_SOURCE_DIR}/editor/views
-)
-
-target_link_libraries(test-kernel PRIVATE Catch2::Catch2WithMain ReSyndicated::Kernel ReSyndicated::Utils ReSyndicated::Engine)
+target_link_libraries(test-kernel PRIVATE Catch2::Catch2WithMain rs_kernel_test_support)
 add_dependencies(test-kernel bundle_resynd_data)
-
-target_compile_definitions(test-kernel PRIVATE
-    TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
-    GAME_DATA_DIR="${CMAKE_SOURCE_DIR}/data"
-    RS_TEST_KERNEL=1)
 
 if (MSVC)
     target_compile_options(test-kernel PRIVATE /EHsc)

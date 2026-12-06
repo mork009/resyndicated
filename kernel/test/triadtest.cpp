@@ -48,10 +48,6 @@
 #include "rs-utils/io/dernc.h"
 #include "rs-utils/io/file.h"
 #include "rs-utils/common.h"
-#include "briefing_io.h"
-#ifdef _WIN32
-#include "editor_commands.h"
-#endif
 #include "testcase.h"
 
 using namespace rs_knl;
@@ -96,7 +92,7 @@ TEST_CASE("MissionTriad Resolution", "[editor][triad]") {
     }
 }
 
-TEST_CASE("MissionTriad Validation", "[editor][triad]") {
+TEST_CASE("MissionTriad Validation", "[editor][triad][requires-data]") {
     initTestDataFolders();
     SECTION("Vanilla Mission 1 Triad is Valid") {
         MissionTriadPaths paths = MissionTriad::resolveFromId(1);
@@ -127,7 +123,7 @@ TEST_CASE("MissionTriad Validation", "[editor][triad]") {
     }
 }
 
-TEST_CASE("MissionTriad Overwrite Detection", "[editor][triad]") {
+TEST_CASE("MissionTriad Overwrite Detection", "[editor][triad][requires-data]") {
     initTestDataFolders();
     SECTION("No files exist") {
         MissionTriadPaths paths;
@@ -172,7 +168,7 @@ TEST_CASE("MissionTriad Overwrite Detection", "[editor][triad]") {
     }
 }
 
-TEST_CASE("Custom Mission Triad & RNC Briefing Load", "[editor][triad]") {
+TEST_CASE("Custom Mission Triad & RNC Briefing Load", "[editor][triad][requires-data]") {
     initTestDataFolders();
     std::filesystem::path customGame22 = "synd/syndicat/data/custom/game22.dat";
     if (!std::filesystem::exists(customGame22)) {
@@ -331,7 +327,7 @@ struct TriadTempScope {
 
 } // namespace
 
-TEST_CASE("Original mission triad bit-identical round-trip (local test assets)", "[triad][roundtrip][local]") {
+TEST_CASE("Original mission triad bit-identical round-trip (local test assets)", "[triad][roundtrip][local][requires-data]") {
     std::string vanillaDir = getTestVanillaDataFolder();
     std::string datadiskDir = getTestDatadiskDataFolder();
     if (vanillaDir.empty() && datadiskDir.empty()) {
@@ -434,37 +430,6 @@ TEST_CASE("Original mission triad bit-identical round-trip (local test assets)",
                     }
                 }
 
-                // 3. MISS*<id>.DAT bit-identical round-trip across all present languages
-                rs_win_editor::MissionPropertiesData props;
-                props.missionId = missionId;
-                props.mapId = mapId;
-                props.sourceDir = dataDir;
-                REQUIRE(rs_win_editor::BriefingIO::loadAllBriefingLanguages(missionId, dataDir, props));
-
-                for (int langIdx = 0; langIdx < 4; ++langIdx) {
-                    std::string missFile = rs_win_editor::BriefingIO::getBriefingFilename(missionId, langIdx);
-                    std::filesystem::path origMissPath = dataDir / missFile;
-                    if (!std::filesystem::exists(origMissPath)) {
-                        for (auto &ch : missFile) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
-                        origMissPath = dataDir / missFile;
-                    }
-                    if (!std::filesystem::exists(origMissPath)) continue;
-
-                    REQUIRE(props.langs[langIdx].available);
-                    std::filesystem::path tmpMissPath = tmpScope.dir / (ds.name + "_" + origMissPath.filename().string());
-                    REQUIRE(rs_win_editor::BriefingIO::saveBriefingLangToPath(tmpMissPath.string(), props, langIdx));
-
-                    std::vector<uint8_t> origMissBytes, expMissBytes;
-                    REQUIRE(readBinaryBytes(origMissPath, origMissBytes));
-                    REQUIRE(readBinaryBytes(tmpMissPath, expMissBytes));
-                    if (origMissBytes != expMissBytes) {
-                        INFO(formatBytesMismatch(ds.name + " Mission " + std::to_string(missionId) + " " + origMissPath.filename().string(),
-                                                 origMissBytes, expMissBytes, false));
-                        bool missMatch = false;
-                        CHECK(missMatch);
-                    }
-                }
-
                 // Clean up Mission instance before next iteration
                 pMission.reset();
             }
@@ -473,7 +438,7 @@ TEST_CASE("Original mission triad bit-identical round-trip (local test assets)",
     }
 }
 
-TEST_CASE("Edited ped route serializes with original binary compatibility", "[triad][routes]") {
+TEST_CASE("Edited ped route serializes with original binary compatibility", "[triad][routes][requires-data]") {
     std::string vanillaDir = getTestVanillaDataFolder();
     if (vanillaDir.empty()) {
         SUCCEED("Isolated ./test original data folder not present; skipping local edited route compatibility check");
@@ -614,7 +579,7 @@ TEST_CASE("Edited ped route serializes with original binary compatibility", "[tr
     misMgr.mapManager().clearCache();
 }
 
-TEST_CASE("Ped Movement and Route status/state_base forward compatibility on export", "[triad][routes]") {
+TEST_CASE("Ped Movement and Route status/state_base forward compatibility on export", "[triad][routes][requires-data]") {
     std::string vanillaDir = getTestVanillaDataFolder();
     if (vanillaDir.empty()) {
         SUCCEED("Isolated ./test original data folder not present; skipping forward compatibility route/movement check");
@@ -737,155 +702,4 @@ TEST_CASE("Ped Movement and Route status/state_base forward compatibility on exp
 
     pMission.reset();
     misMgr.mapManager().clearCache();
-}
-
-TEST_CASE("Edit-save-revert triad round-trip preserves CP437 briefings and empty air tiles", "[triad][revert]") {
-    std::string vanillaDir = getTestVanillaDataFolder();
-    if (vanillaDir.empty()) {
-        SUCCEED("Isolated ./test original data folder not present; skipping local edit-save-revert check");
-        return;
-    }
-
-    rs_eng::AppContext appCtx;
-    auto pSys = rs_eng::System::createSystem();
-    TriadTempScope tmpScope("resynd_triad_revert_test");
-    rs_utl::File::setOriginalDataFolder(vanillaDir);
-
-    rs_eng::AnimationManager animMgr;
-    rs_eng::OriginalFilesAnimationLoader animLoader;
-    animLoader.loadAnimations(animMgr);
-
-    rs_knl::ModManager modMgr;
-    modMgr.reset();
-    rs_knl::WeaponManager weaponMgr;
-    weaponMgr.reset();
-    rs_knl::AgentManager agentMgr;
-    agentMgr.setModManager(&modMgr);
-    agentMgr.setWeaponManager(&weaponMgr);
-    agentMgr.reset();
-
-    std::filesystem::path dataDir(vanillaDir);
-
-    SECTION("CP437 non-English briefing edit-save-reload-revert-save is bit-identical") {
-        rs_win_editor::MissionPropertiesData props;
-        props.missionId = 2;
-        props.mapId = 2;
-        props.sourceDir = dataDir;
-        REQUIRE(rs_win_editor::BriefingIO::loadAllBriefingLanguages(2, dataDir, props));
-
-        // Verify Italian (lang 2) '1º SQUADRA' and German (lang 3) 'SPÄHTRUPP' decode accurately
-        std::wstring itWide = rs_win_editor::BriefingIO::cp437ToWString(props.langs[2].baseBriefing);
-        std::wstring deWide = rs_win_editor::BriefingIO::cp437ToWString(props.langs[3].baseBriefing);
-        CHECK(itWide.find(L"1\u00BA SQUADRA") != std::wstring::npos);
-        CHECK(deWide.find(L"SP\u00C4HTRUPP") != std::wstring::npos);
-        CHECK(itWide.find(L'\uFFFD') == std::wstring::npos);
-        CHECK(deWide.find(L'\uFFFD') == std::wstring::npos);
-
-        // Edit across all 4 languages via the exact CP437 UI conversion path and save to temp dir
-        for (int langIdx = 0; langIdx < 4; ++langIdx) {
-            REQUIRE(props.langs[langIdx].available);
-            props.syncLangToActive(langIdx);
-
-            std::wstring baseW = rs_win_editor::BriefingIO::cp437ToWString(props.baseBriefing);
-            std::wstring info3W = rs_win_editor::BriefingIO::cp437ToWString(props.info3Briefing);
-            baseW += L" EDIT";
-            if (!info3W.empty()) info3W += L" EDIT";
-
-            props.baseBriefing = rs_win_editor::BriefingIO::wStringToCp437(baseW);
-            if (!info3W.empty()) props.info3Briefing = rs_win_editor::BriefingIO::wStringToCp437(info3W);
-            props.syncActiveToLang(langIdx);
-            props.langs[langIdx].modified = true;
-
-            std::filesystem::path editPath = tmpScope.dir / rs_win_editor::BriefingIO::getBriefingFilename(2, langIdx);
-            REQUIRE(rs_win_editor::BriefingIO::saveBriefingLangToPath(editPath.string(), props, langIdx));
-        }
-
-        // Reload from edited temp files, revert edits via UI conversion helpers, and re-save
-        rs_win_editor::MissionPropertiesData reloaded;
-        reloaded.missionId = 2;
-        reloaded.mapId = 2;
-        reloaded.sourceDir = tmpScope.dir;
-        REQUIRE(rs_win_editor::BriefingIO::loadAllBriefingLanguages(2, tmpScope.dir, reloaded));
-
-        for (int langIdx = 0; langIdx < 4; ++langIdx) {
-            REQUIRE(reloaded.langs[langIdx].available);
-            reloaded.syncLangToActive(langIdx);
-
-            std::wstring baseW = rs_win_editor::BriefingIO::cp437ToWString(reloaded.baseBriefing);
-            std::wstring info3W = rs_win_editor::BriefingIO::cp437ToWString(reloaded.info3Briefing);
-            REQUIRE(baseW.size() >= 5);
-            REQUIRE(baseW.substr(baseW.size() - 5) == L" EDIT");
-            baseW.erase(baseW.size() - 5);
-            if (!info3W.empty()) {
-                REQUIRE(info3W.size() >= 5);
-                REQUIRE(info3W.substr(info3W.size() - 5) == L" EDIT");
-                info3W.erase(info3W.size() - 5);
-            }
-
-            reloaded.baseBriefing = rs_win_editor::BriefingIO::wStringToCp437(baseW);
-            if (!info3W.empty()) reloaded.info3Briefing = rs_win_editor::BriefingIO::wStringToCp437(info3W);
-            reloaded.syncActiveToLang(langIdx);
-            reloaded.langs[langIdx].modified = true;
-
-            std::string fname = rs_win_editor::BriefingIO::getBriefingFilename(2, langIdx);
-            std::filesystem::path revertedPath = tmpScope.dir / ("reverted_" + fname);
-            REQUIRE(rs_win_editor::BriefingIO::saveBriefingLangToPath(revertedPath.string(), reloaded, langIdx));
-
-            for (auto &ch : fname) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
-            std::filesystem::path origPath = dataDir / fname;
-            std::vector<uint8_t> origBytes, revBytes;
-            REQUIRE(readBinaryBytes(origPath, origBytes));
-            REQUIRE(readBinaryBytes(revertedPath, revBytes));
-            if (origBytes != revBytes) {
-                INFO(formatBytesMismatch("Mission 2 revert " + fname, origBytes, revBytes, false));
-                bool match = false;
-                CHECK(match);
-            }
-        }
-    }
-
-#ifdef _WIN32
-    SECTION("Map tile paint-save-delete-save restores canonical empty air tile bit-identically") {
-        MemoryTileManager tileMgr;
-        MissionManager misMgr(&tileMgr);
-        misMgr.mapManager().setApplyPatches(false);
-
-        std::filesystem::path origGame2 = dataDir / "GAME02.DAT";
-        std::filesystem::path origMap2 = dataDir / "MAP02.DAT";
-        auto pLd = std::make_unique<LevelData::LevelDataAll>();
-        REQUIRE(misMgr.load_level_data(2, *pLd, origGame2.string(), false));
-        std::unique_ptr<Mission> pMission(misMgr.create_mission(*pLd, origMap2.string()));
-        REQUIRE(pMission != nullptr);
-        REQUIRE(pMission->map() != nullptr);
-
-        // Paint tiles at (43, 61, 2) and (43, 62, 2) and save
-        REQUIRE(pMission->map()->setTileAt(43, 61, 2, 41));
-        REQUIRE(pMission->map()->setTileAt(43, 62, 2, 36));
-        std::filesystem::path editedMap2 = tmpScope.dir / "MAP02_edited.DAT";
-        REQUIRE(pMission->map()->exportBinary(editedMap2.string()));
-
-        // Delete those two tiles using getEmptyTileIdForCell (same as WinMapViewport::deleteSelection)
-        uint8_t empty1 = rs_win_editor::getEmptyTileIdForCell(pMission->map(), 43, 61, 2);
-        uint8_t empty2 = rs_win_editor::getEmptyTileIdForCell(pMission->map(), 43, 62, 2);
-        CHECK(empty1 == 3);
-        CHECK(empty2 == 3);
-        REQUIRE(pMission->map()->setTileAt(43, 61, 2, empty1));
-        REQUIRE(pMission->map()->setTileAt(43, 62, 2, empty2));
-
-        std::filesystem::path revertedMap2 = tmpScope.dir / "MAP02_reverted.DAT";
-        REQUIRE(pMission->map()->exportBinary(revertedMap2.string()));
-
-        std::vector<uint8_t> origMapBytes, revMapBytes;
-        REQUIRE(readBinaryBytes(origMap2, origMapBytes));
-        REQUIRE(readBinaryBytes(revertedMap2, revMapBytes));
-        if (origMapBytes != revMapBytes) {
-            INFO(formatBytesMismatch("MAP02 revert", origMapBytes, revMapBytes, false));
-            bool match = false;
-            CHECK(match);
-        }
-
-        pMission.reset();
-        misMgr.mapManager().clearCache();
-    }
-#endif
 }

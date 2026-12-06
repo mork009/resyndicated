@@ -19,13 +19,43 @@
 #  along with this program. If not, see <https://www.gnu.org/licenses/>.
 #
 
+add_library(rs_editor_core STATIC
+    core/briefing_io.cpp
+    core/briefing_io.h
+    core/editor_commands.cpp
+    core/editor_commands.h
+    core/editor_config.cpp
+    core/editor_config.h
+    core/mission_validator.cpp
+    core/mission_validator.h
+    core/objective_factory.cpp
+)
+
+target_compile_definitions(rs_editor_core PUBLIC NOMINMAX UNICODE _UNICODE)
+
+target_include_directories(rs_editor_core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/core
+    ${CMAKE_CURRENT_SOURCE_DIR}/dialogs
+    ${CMAKE_CURRENT_SOURCE_DIR}/graphics
+    ${CMAKE_CURRENT_SOURCE_DIR}/views
+    ${CMAKE_SOURCE_DIR}/engine/include
+    ${CMAKE_SOURCE_DIR}/kernel/include
+    ${CMAKE_SOURCE_DIR}/utils/include
+)
+
+target_link_libraries(rs_editor_core
+    PUBLIC
+        ReSyndicated::Utils
+        ReSyndicated::Engine
+        ReSyndicated::Kernel
+    PRIVATE
+        resynd_warnings
+)
+
 set(WIN_EDITOR_SOURCES
     main.cpp
     resource.rc
-    core/briefing_io.cpp
-    core/editor_commands.cpp
-    core/editor_config.cpp
-    core/mission_validator.cpp
     core/playtest_manager.cpp
     dialogs/dialog_theme.cpp
     dialogs/editor_settings_dialog.cpp
@@ -46,10 +76,6 @@ set(WIN_EDITOR_SOURCES
 
 set(WIN_EDITOR_HEADERS
     resource.h
-    core/briefing_io.h
-    core/editor_commands.h
-    core/editor_config.h
-    core/mission_validator.h
     core/playtest_manager.h
     dialogs/dialog_theme.h
     dialogs/editor_settings_dialog.h
@@ -93,9 +119,7 @@ target_include_directories(resynd_editor PRIVATE
 
 target_link_libraries(resynd_editor PRIVATE
     resynd_warnings
-    ReSyndicated::Utils
-    ReSyndicated::Engine
-    ReSyndicated::Kernel
+    rs_editor_core
     comctl32
     user32
     gdi32
@@ -109,3 +133,7 @@ target_link_libraries(resynd_editor PRIVATE
 )
 
 install(TARGETS resynd_editor DESTINATION .)
+
+if(BUILD_TESTING)
+    add_subdirectory(test)
+endif()

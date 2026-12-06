@@ -55,6 +55,7 @@ const uint32_t PedInstance::kPlayerGroupId = 1;
 const int PedInstance::kAgentMaxSpeedWithOverweight = 64;
 const int PedInstance::kTimeToSmokeBurn = 10000;
 const uint32_t PedInstance::pd_smUndefined = 0;
+bool PedInstance::player_invulnerable_ = false;
 
 PedInstance::PedInstance(uint16_t anId, Map *pMap, PedType pedType, bool isOur, int maxSpeed) :
     ShootableMovableMapObject(anId, pMap, MapObject::kNaturePed, maxSpeed),
@@ -1386,6 +1387,10 @@ bool PedInstance::isFollowing() {
  * @return True if Ped has died due to damage received
  */
 bool PedInstance::takeDamage(DamageToInflict &damage) {
+    if (isInvulnerable() && damage.dtype != kDmgTypePersuasion) {
+        return false;
+    }
+
     int finalDmg = damage.dvalue;
     Mod *pMod = slots_[Mod::MOD_CHEST];
     int chestVer = pMod ? pMod->getVersion() : -1;
@@ -1507,6 +1512,9 @@ void PedInstance::finalizeDeathState() {
 }
 
 bool PedInstance::startVoidFall() {
+    if (isInvulnerable()) {
+        return false;
+    }
     stopShooting();
     destroyUseWeaponAction();
     clearDestination();
@@ -1519,6 +1527,10 @@ bool PedInstance::startVoidFall() {
 }
 
 void PedInstance::handleVoidFall() {
+    if (isInvulnerable()) {
+        leaveState(kPedActionStateHit);
+        return;
+    }
     leaveState(kPedActionStateHit);
     setHealth(0);
     setDrawable(false);
@@ -1530,6 +1542,9 @@ void PedInstance::handleVoidFall() {
  * @param damage The damage that caused the death 
  */
 void PedInstance::handleDeath(const DamageToInflict &damage) {
+    if (isInvulnerable()) {
+        return;
+    }
     stopShooting();
     destroyUseWeaponAction();
     clearDestination();
@@ -1587,7 +1602,7 @@ bool PedInstance::isVaporizing() const {
             return true;
         }
     }
-    if (currentAction_ && !currentAction_->isFinished() && currentAction_->type() == Action::kActTypeHit) {
+    if (isDead() && currentAction_ && !currentAction_->isFinished() && currentAction_->type() == Action::kActTypeHit) {
         if (dynamic_cast<const LaserHitAction *>(currentAction_) != nullptr) {
             return true;
         }

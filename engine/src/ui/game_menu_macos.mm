@@ -45,6 +45,8 @@ using rs_eng::SystemSDL;
     } else if (tag == 5001) checked = self.system->getShowCoordinates();
     else if (tag == 5002) checked = self.system->getShowAgentPaths();
     else if (tag == 5003) checked = self.system->getShowStats();
+    else if (tag == 5004) checked = self.system->getAllowPausePanning();
+    else if (tag == 3007) checked = self.system->getInvulnerability();
     item.state = checked ? NSControlStateValueOn : NSControlStateValueOff;
     return enabled;
 }
@@ -101,8 +103,11 @@ void *installMacGameMenus(SystemSDL *system, SDL_Window *window) {
     [controller add:@"Show Tile Coordinates" command:5001 key:@"" to:debug];
     [controller add:@"Show Agent Paths" command:5002 key:@"" to:debug];
     [controller add:@"Show Stats" command:5003 key:@"" to:debug];
+    [controller add:@"Allow Panning While Paused" command:5004 key:@"" to:debug];
     NSMenu *cheats = [controller submenu:@"Cheats" inMenu:debug];
-    NSArray *names = @[@"Enable All Cheats", @"Play Any Mission", @"Add Max Funds ($100M)",
+    [controller add:@"Invulnerability" command:3007 key:@"" to:cheats];
+    [cheats addItem:[NSMenuItem separatorItem]];
+    NSArray *names = @[@"Apply All Campaign Cheats", @"Play Any Mission", @"Add Max Funds ($100M)",
                        @"Unlock All Weapons & Upgrades", @"Equip All V3 Upgrades", @"Equip Top Weapons & Items"];
     for (NSUInteger i = 0; i < names.count; ++i)
         [controller add:names[i] command:3001 + static_cast<int>(i) key:@"" to:cheats];

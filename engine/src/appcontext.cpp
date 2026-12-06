@@ -26,6 +26,8 @@
 
 #include "rs-engine/appcontext.h"
 
+#include <algorithm>
+#include <cmath>
 #include <locale>
 #include <format>
 
@@ -44,6 +46,9 @@ AppContext::AppContext() {
     soundVolume_ = 0;
     menu_animation_speed_ = 1.5;
     pause_panning_ = false;
+    window_width_ = 0;
+    window_height_ = 0;
+    map_zoom_ = 1.0;
 }
 
 AppContext::~AppContext() {
@@ -97,7 +102,12 @@ void AppContext::readOrCreateResyndConf(const std::string& confFolder) {
     const int languageID = cfg.getInt("Game", "language", 0);
     time_for_click_ = cfg.getUInt("Game", "time_for_click", 80u);
     menu_animation_speed_ = cfg.getDouble("Game", "menu_animation_speed", 1.5);
-    pause_panning_ = cfg.getBool("Game", "pause_panning", false);
+    window_width_ = cfg.getInt("Game", "window_width", 0);
+    window_height_ = cfg.getInt("Game", "window_height", 0);
+    map_zoom_ = cfg.getDouble("Game", "map_zoom", 1.0);
+    if (!std::isfinite(map_zoom_) || map_zoom_ < 0.5 || map_zoom_ > 4.0) {
+        map_zoom_ = 1.0;
+    }
 
     std::string defaultSaveDir;
     rs_utl::File::getDefaultSaveFolder(defaultSaveDir);
@@ -128,7 +138,9 @@ void AppContext::readOrCreateResyndConf(const std::string& confFolder) {
         cfg.setInt("Game", "sound_volume", soundVolume_);
         cfg.setUInt("Game", "time_for_click", time_for_click_);
         cfg.setDouble("Game", "menu_animation_speed", menu_animation_speed_);
-        cfg.setBool("Game", "pause_panning", pause_panning_);
+        cfg.setInt("Game", "window_width", window_width_ > 0 ? window_width_ : rs_eng::kScreenWidth);
+        cfg.setInt("Game", "window_height", window_height_ > 0 ? window_height_ : rs_eng::kScreenHeight);
+        cfg.setDouble("Game", "map_zoom", map_zoom_);
 
         if (!cfg.save(confFullpath)) {
             throw InitializationFailedException(std::format("Failed to update configuration in file: {}", confFullpath.string()));
@@ -240,6 +252,45 @@ void AppContext::updateSoundVolume(int volume) {
     rs_utl::ResyndConfig cfg;
     cfg.load(confPath);
     cfg.setInt("Game", "sound_volume", volume);
+    cfg.save(confPath);
+}
+
+void AppContext::updateWindowSize(int width, int height) {
+    if (width <= 0 || height <= 0) {
+        return;
+    }
+    window_width_ = width;
+    window_height_ = height;
+
+    std::filesystem::path confPath;
+    rs_utl::File::getResyndConfFullPath(confPath);
+    if (confPath.empty()) {
+        return;
+    }
+    LOG(Log::k_FLG_IO, "AppContext", "updateWindowSize", ("Updating window size to %dx%d in %s", width, height, confPath.string().c_str()))
+    rs_utl::ResyndConfig cfg;
+    cfg.load(confPath);
+    cfg.setInt("Game", "window_width", width);
+    cfg.setInt("Game", "window_height", height);
+    cfg.save(confPath);
+}
+
+void AppContext::updateMapZoom(double zoom) {
+    if (!std::isfinite(zoom) || zoom <= 0.0) {
+        return;
+    }
+    zoom = std::clamp(zoom, 0.5, 4.0);
+    map_zoom_ = zoom;
+
+    std::filesystem::path confPath;
+    rs_utl::File::getResyndConfFullPath(confPath);
+    if (confPath.empty()) {
+        return;
+    }
+    LOG(Log::k_FLG_IO, "AppContext", "updateMapZoom", ("Updating map zoom to %.2f in %s", zoom, confPath.string().c_str()))
+    rs_utl::ResyndConfig cfg;
+    cfg.load(confPath);
+    cfg.setDouble("Game", "map_zoom", zoom);
     cfg.save(confPath);
 }
 

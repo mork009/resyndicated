@@ -37,6 +37,7 @@
 #include "rs-utils/io/portablefile.h"
 #include "menus/gamemenufactory.h"
 #include "menus/gamemenuid.h"
+#include "rs-kernel/model/ped.h"
 
 GameCliParam::GameCliParam():startMission_(-1), cheatCodes_(""), loadoutPath_(""), missionDir_("") {}
 
@@ -74,6 +75,10 @@ bool App::doInitialize() {
     }
 
     menus().cheatCallback = [this](int cheatId) {
+        if (cheatId == 3007) {
+            rs_knl::PedInstance::setPlayerInvulnerable(g_System.getInvulnerability());
+            return;
+        }
         if (cheatId == 3001) {
             game_ctlr_->cheatFemaleRecruits();
             game_ctlr_->cheatFunds();

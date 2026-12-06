@@ -327,8 +327,34 @@ TEST_CASE( "WeaponInstance", "[kernel][weapon]" ) {
         REQUIRE( dyTail - dyHead >= 350 );
     }
 
-    SECTION( "Inspect Base vs AR sprites" ) {
-        initTestDataFolders();
+    SECTION( "AutomaticShootAction preserves sub-interval remainder to sustain true fire rate" ) {
+        rs_knl::Weapon minigunClass(rs_knl::Weapon::Minigun, config); // fire_rate=40, ammopershot=1
+        rs_knl::WeaponInstance minigun(&minigunClass, 0, nullptr, 500);
+        rs_knl::PedInstance agent(1, nullptr, rs_knl::PedInstance::kPedTypeAgent, true, 50);
+        agent.setStartHealth(16, true);
+        agent.addWeapon(&minigun);
+        agent.selectWeapon(&minigun);
+
+        rs_knl::AutomaticShootAction shootAct(rs_knl::WorldPoint(1000, 1000, 0), &minigun);
+        shootAct.execute(30, nullptr, &agent); // initial shot
+        REQUIRE( minigun.ammoRemaining() == 499 );
+
+        shootAct.execute(30, nullptr, &agent); // accum = 30 < 40
+        REQUIRE( minigun.ammoRemaining() == 499 );
+
+        shootAct.execute(30, nullptr, &agent); // accum = 60 >= 40 -> fires, rem = 20
+        REQUIRE( minigun.ammoRemaining() == 498 );
+
+        shootAct.execute(30, nullptr, &agent); // accum = 50 >= 40 -> fires, rem = 10
+        REQUIRE( minigun.ammoRemaining() == 497 );
+
+        shootAct.execute(30, nullptr, &agent); // accum = 40 >= 40 -> fires, rem = 0
+        REQUIRE( minigun.ammoRemaining() == 496 );
+    }
+}
+
+TEST_CASE("WeaponInstance Base vs AR Sprites", "[kernel][weapon][requires-data]") {
+    initTestDataFolders();
         size_t baseTabSize = 0, baseDatSize = 0;
         uint8_t *baseTab = rs_utl::File::loadOriginalFile("mspr-0.tab", baseTabSize);
         uint8_t *baseDat = rs_utl::File::loadOriginalFile("mspr-0.dat", baseDatSize);
@@ -402,31 +428,4 @@ TEST_CASE( "WeaponInstance", "[kernel][weapon]" ) {
         delete[] arTab; delete[] arDat;
         delete[] bHsprTab; delete[] bHsprDat;
         delete[] aHsprTab; delete[] aHsprDat;
-    }
-
-    SECTION( "AutomaticShootAction preserves sub-interval remainder to sustain true fire rate" ) {
-        rs_knl::Weapon minigunClass(rs_knl::Weapon::Minigun, config); // fire_rate=40, ammopershot=1
-        rs_knl::WeaponInstance minigun(&minigunClass, 0, nullptr, 500);
-        rs_knl::PedInstance agent(1, nullptr, rs_knl::PedInstance::kPedTypeAgent, true, 50);
-        agent.setStartHealth(16, true);
-        agent.addWeapon(&minigun);
-        agent.selectWeapon(&minigun);
-
-        rs_knl::AutomaticShootAction shootAct(rs_knl::WorldPoint(1000, 1000, 0), &minigun);
-        shootAct.execute(30, nullptr, &agent); // initial shot
-        REQUIRE( minigun.ammoRemaining() == 499 );
-
-        shootAct.execute(30, nullptr, &agent); // accum = 30 < 40
-        REQUIRE( minigun.ammoRemaining() == 499 );
-
-        shootAct.execute(30, nullptr, &agent); // accum = 60 >= 40 -> fires, rem = 20
-        REQUIRE( minigun.ammoRemaining() == 498 );
-
-        shootAct.execute(30, nullptr, &agent); // accum = 50 >= 40 -> fires, rem = 10
-        REQUIRE( minigun.ammoRemaining() == 497 );
-
-        shootAct.execute(30, nullptr, &agent); // accum = 40 >= 40 -> fires, rem = 0
-        REQUIRE( minigun.ammoRemaining() == 496 );
-    }
-
 }

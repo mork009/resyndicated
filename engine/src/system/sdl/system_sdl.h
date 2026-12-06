@@ -149,6 +149,12 @@ public:
     bool getShowStats() const override { return showStats_; }
     void setShowStats(bool show) override;
 
+    bool getAllowPausePanning() const override { return allowPausePanning_; }
+    void setAllowPausePanning(bool allow) override;
+
+    bool getInvulnerability() const override { return invulnerabilityEnabled_; }
+    void setInvulnerability(bool enabled) override;
+
 protected:
     //! Creates a SDL window either for fullscreen or not
     SDL_Window * createWindow(bool fullscreen);
@@ -185,6 +191,7 @@ protected:
     void *hMapZoomMenu_;
     void *hViewMenu_;
     void *hDebugMenu_;
+    void *hCheatsMenu_;
 #elif defined(__APPLE__)
     void *macMenuController_ = nullptr;
 #endif
@@ -210,6 +217,8 @@ protected:
     bool showCoordinates_;
     bool showAgentPaths_;
     bool showStats_;
+    bool allowPausePanning_;
+    bool invulnerabilityEnabled_;
     std::queue<RS_Event> pendingEvents_;
 };
 

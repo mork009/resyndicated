@@ -882,6 +882,8 @@ SystemSDL::SystemSDL() {
     showCoordinates_ = false;
     showAgentPaths_ = false;
     showStats_ = false;
+    allowPausePanning_ = false;
+    invulnerabilityEnabled_ = false;
     mouse_in_window_ = true;
 
     pCursorTexture_ = nullptr;
@@ -892,6 +894,7 @@ SystemSDL::SystemSDL() {
     hMapZoomMenu_ = nullptr;
     hViewMenu_ = nullptr;
     hDebugMenu_ = nullptr;
+    hCheatsMenu_ = nullptr;
 #endif
 }
 
@@ -986,24 +989,28 @@ void SystemSDL::initialize(bool fullscreen) {
         }
         AppendMenuW(hMenuBar, MF_POPUP, (UINT_PTR)hViewMenu_, L"View");
 
-        HMENU hCheatsMenu = CreateMenu();
-        AppendMenuW(hCheatsMenu, MF_STRING, 3001, L"Enable All Cheats");
-        AppendMenuW(hCheatsMenu, MF_SEPARATOR, 0, NULL);
-        AppendMenuW(hCheatsMenu, MF_STRING, 3002, L"Play Any Mission");
-        AppendMenuW(hCheatsMenu, MF_STRING, 3003, L"Add Max Funds ($100M)");
-        AppendMenuW(hCheatsMenu, MF_STRING, 3004, L"Unlock All Weapons && Upgrades");
-        AppendMenuW(hCheatsMenu, MF_STRING, 3005, L"Equip All V3 Upgrades");
-        AppendMenuW(hCheatsMenu, MF_STRING, 3006, L"Equip Top Weapons && Items");
+        hCheatsMenu_ = CreateMenu();
+        AppendMenuW((HMENU)hCheatsMenu_, MF_STRING, 3007, L"Invulnerability");
+        CheckMenuItem((HMENU)hCheatsMenu_, 3007, MF_BYCOMMAND | (invulnerabilityEnabled_ ? MF_CHECKED : MF_UNCHECKED));
+        AppendMenuW((HMENU)hCheatsMenu_, MF_SEPARATOR, 0, NULL);
+        AppendMenuW((HMENU)hCheatsMenu_, MF_STRING, 3001, L"Apply All Campaign Cheats");
+        AppendMenuW((HMENU)hCheatsMenu_, MF_STRING, 3002, L"Play Any Mission");
+        AppendMenuW((HMENU)hCheatsMenu_, MF_STRING, 3003, L"Add Max Funds ($100M)");
+        AppendMenuW((HMENU)hCheatsMenu_, MF_STRING, 3004, L"Unlock All Weapons && Upgrades");
+        AppendMenuW((HMENU)hCheatsMenu_, MF_STRING, 3005, L"Equip All V3 Upgrades");
+        AppendMenuW((HMENU)hCheatsMenu_, MF_STRING, 3006, L"Equip Top Weapons && Items");
 
         hDebugMenu_ = CreateMenu();
         AppendMenuW((HMENU)hDebugMenu_, MF_STRING, 5001, L"Show Tile Coordinates");
         AppendMenuW((HMENU)hDebugMenu_, MF_STRING, 5002, L"Show Agent Paths");
         AppendMenuW((HMENU)hDebugMenu_, MF_STRING, 5003, L"Show Stats");
+        AppendMenuW((HMENU)hDebugMenu_, MF_STRING, 5004, L"Allow Panning While Paused");
         CheckMenuItem((HMENU)hDebugMenu_, 5001, MF_BYCOMMAND | (showCoordinates_ ? MF_CHECKED : MF_UNCHECKED));
         CheckMenuItem((HMENU)hDebugMenu_, 5002, MF_BYCOMMAND | (showAgentPaths_ ? MF_CHECKED : MF_UNCHECKED));
         CheckMenuItem((HMENU)hDebugMenu_, 5003, MF_BYCOMMAND | (showStats_ ? MF_CHECKED : MF_UNCHECKED));
+        CheckMenuItem((HMENU)hDebugMenu_, 5004, MF_BYCOMMAND | (allowPausePanning_ ? MF_CHECKED : MF_UNCHECKED));
         AppendMenuW((HMENU)hDebugMenu_, MF_SEPARATOR, 0, NULL);
-        AppendMenuW((HMENU)hDebugMenu_, MF_POPUP, (UINT_PTR)hCheatsMenu, L"Cheats");
+        AppendMenuW((HMENU)hDebugMenu_, MF_POPUP, (UINT_PTR)hCheatsMenu_, L"Cheats");
         AppendMenuW(hMenuBar, MF_POPUP, (UINT_PTR)hDebugMenu_, L"Debug");
 
         HMENU hHelpMenu = CreateMenu();
@@ -1449,6 +1456,9 @@ void SystemSDL::handleMenuCommand(int wmId) {
         int targetScale = wmId - 2000;
         if (isScaleAllowed(targetScale)) {
             setWindowScale(targetScale);
+            if (AppContext::singletonPtr()) {
+                g_Ctx.updateWindowSize(rs_eng::kScreenWidth * targetScale, rs_eng::kScreenHeight * targetScale);
+            }
         }
     } else if (wmId == 2005) {
         toggleFullscreen();
@@ -1470,8 +1480,22 @@ void SystemSDL::handleMenuCommand(int wmId) {
         int newH = curH;
         if (showCustomSizeDialog(hParent, newW, newH, rs_eng::kScreenWidth, rs_eng::kScreenHeight, maxW, maxH)) {
             setWindowDimensions(newW, newH);
+            int actualW = newW;
+            int actualH = newH;
+            if (pWindow_) {
+                SDL_GetWindowSize(pWindow_, &actualW, &actualH);
+            }
+            if (AppContext::singletonPtr()) {
+                g_Ctx.updateWindowSize(actualW, actualH);
+            }
         }
     } else if (wmId >= 3001 && wmId <= 3006) {
+        RS_Event evt;
+        evt.type = EVT_CHEAT;
+        evt.cheat.cheatId = wmId;
+        pendingEvents_.push(evt);
+    } else if (wmId == 3007) {
+        setInvulnerability(!invulnerabilityEnabled_);
         RS_Event evt;
         evt.type = EVT_CHEAT;
         evt.cheat.cheatId = wmId;
@@ -1482,6 +1506,9 @@ void SystemSDL::handleMenuCommand(int wmId) {
         else if (wmId == 4002) zoomVal = 1.5;
         else if (wmId == 4003) zoomVal = 2.0;
         setMapZoom(zoomVal);
+        if (AppContext::singletonPtr()) {
+            g_Ctx.updateMapZoom(g_mapZoom);
+        }
         RS_Event evt;
         evt.type = EVT_ZOOM;
         evt.zoom.zoomFactor = zoomVal;
@@ -1490,6 +1517,9 @@ void SystemSDL::handleMenuCommand(int wmId) {
         double curZoom = g_mapZoom;
         if (showCustomZoomDialog(hParent, curZoom)) {
             setMapZoom(curZoom);
+            if (AppContext::singletonPtr()) {
+                g_Ctx.updateMapZoom(g_mapZoom);
+            }
             RS_Event evt;
             evt.type = EVT_ZOOM;
             evt.zoom.zoomFactor = curZoom;
@@ -1501,6 +1531,8 @@ void SystemSDL::handleMenuCommand(int wmId) {
         setShowAgentPaths(!showAgentPaths_);
     } else if (wmId == 5003) {
         setShowStats(!showStats_);
+    } else if (wmId == 5004) {
+        setAllowPausePanning(!allowPausePanning_);
     } else if (wmId == 6001) {
         showGameAboutDialog(hParent);
     }
@@ -1697,6 +1729,27 @@ void SystemSDL::setShowStats(bool show) {
 #ifdef _WIN32
     if (hDebugMenu_) {
         CheckMenuItem((HMENU)hDebugMenu_, 5003, MF_BYCOMMAND | (showStats_ ? MF_CHECKED : MF_UNCHECKED));
+    }
+#endif
+}
+
+void SystemSDL::setAllowPausePanning(bool allow) {
+    allowPausePanning_ = allow;
+    if (AppContext::singletonPtr()) {
+        g_Ctx.setPausePanningAllowed(allow);
+    }
+#ifdef _WIN32
+    if (hDebugMenu_) {
+        CheckMenuItem((HMENU)hDebugMenu_, 5004, MF_BYCOMMAND | (allowPausePanning_ ? MF_CHECKED : MF_UNCHECKED));
+    }
+#endif
+}
+
+void SystemSDL::setInvulnerability(bool enabled) {
+    invulnerabilityEnabled_ = enabled;
+#ifdef _WIN32
+    if (hCheatsMenu_) {
+        CheckMenuItem((HMENU)hCheatsMenu_, 3007, MF_BYCOMMAND | (invulnerabilityEnabled_ ? MF_CHECKED : MF_UNCHECKED));
     }
 #endif
 }

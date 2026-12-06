@@ -21,10 +21,8 @@
  */
 
 #include "objective_dialog.h"
-#ifndef RS_TEST_KERNEL
 #include "dialog_theme.h"
 #include "map_viewport.h"
-#endif
 
 #include <windows.h>
 #include <windowsx.h>
@@ -37,7 +35,6 @@
 
 namespace rs_win_editor {
 
-#ifndef RS_TEST_KERNEL
 namespace {
 
 static const int IDC_BTN_PICK_TARGET = 1001;
@@ -657,118 +654,7 @@ LRESULT CALLBACK DlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 }
 
 } // namespace
-#endif // !RS_TEST_KERNEL
 
-ObjectiveDialogData ObjectiveDialog::extractDataFromObjective(rs_knl::Mission *pMission, rs_knl::ObjectiveDesc *pObj) {
-    ObjectiveDialogData d;
-    if (!pObj) return d;
-    d.msg = pObj->msg;
-
-    if (auto *op = dynamic_cast<rs_knl::ObjPersuade*>(pObj)) {
-        d.type = 0x01;
-        if (auto *p = dynamic_cast<rs_knl::PedInstance*>(op->target())) {
-            d.targetPedId = p->id();
-        }
-    } else if (auto *oa = dynamic_cast<rs_knl::ObjAssassinate*>(pObj)) {
-        d.type = 0x02;
-        if (auto *p = dynamic_cast<rs_knl::PedInstance*>(oa->target())) {
-            d.targetPedId = p->id();
-        }
-    } else if (auto *opr = dynamic_cast<rs_knl::ObjProtect*>(pObj)) {
-        d.type = 0x03;
-        if (auto *p = dynamic_cast<rs_knl::PedInstance*>(opr->target())) {
-            d.targetPedId = p->id();
-        }
-    } else if (dynamic_cast<rs_knl::ObjEliminate*>(pObj)) {
-        d.type = 0x0B;
-    } else if (auto *odv = dynamic_cast<rs_knl::ObjDestroyVehicle*>(pObj)) {
-        d.type = 0x0E;
-        if (pMission) {
-            for (size_t i = 0; i < pMission->numVehicles(); ++i) {
-                if (pMission->vehicle(i) == odv->target()) {
-                    d.targetVehicleIdx = static_cast<uint16_t>(i);
-                    break;
-                }
-            }
-        }
-    } else if (auto *ouv = dynamic_cast<rs_knl::ObjUseVehicle*>(pObj)) {
-        d.type = 0x0F;
-        if (pMission) {
-            for (size_t i = 0; i < pMission->numVehicles(); ++i) {
-                if (pMission->vehicle(i) == ouv->target()) {
-                    d.targetVehicleIdx = static_cast<uint16_t>(i);
-                    break;
-                }
-            }
-        }
-    } else if (auto *oev = dynamic_cast<rs_knl::ObjEvacuate*>(pObj)) {
-        d.type = 0x10;
-        d.evacX = oev->location().x;
-        d.evacY = oev->location().y;
-        d.evacZ = oev->location().z;
-    }
-
-    return d;
-}
-
-rs_knl::ObjectiveDesc* ObjectiveDialog::createObjectiveFromData(rs_knl::Mission *pMission, const ObjectiveDialogData &data) {
-    if (!pMission) return nullptr;
-
-    rs_knl::ObjectiveDesc *res = nullptr;
-
-    if (data.type == 0x01) { // Persuade
-        for (size_t i = 0; i < pMission->numPeds(); ++i) {
-            rs_knl::PedInstance *p = pMission->ped(i);
-            if (p && p->id() == data.targetPedId) {
-                res = new rs_knl::ObjPersuade(p);
-                break;
-            }
-        }
-    } else if (data.type == 0x02) { // Assassinate
-        for (size_t i = 0; i < pMission->numPeds(); ++i) {
-            rs_knl::PedInstance *p = pMission->ped(i);
-            if (p && p->id() == data.targetPedId) {
-                res = new rs_knl::ObjAssassinate(p);
-                break;
-            }
-        }
-    } else if (data.type == 0x03) { // Protect
-        for (size_t i = 0; i < pMission->numPeds(); ++i) {
-            rs_knl::PedInstance *p = pMission->ped(i);
-            if (p && p->id() == data.targetPedId) {
-                res = new rs_knl::ObjProtect(p);
-                break;
-            }
-        }
-    } else if (data.type == 0x0B) { // Combat sweep
-        res = new rs_knl::ObjEliminate(rs_knl::PedInstance::og_dmAgent);
-    } else if (data.type == 0x0E) { // Destroy vehicle
-        if (data.targetVehicleIdx < pMission->numVehicles()) {
-            res = new rs_knl::ObjDestroyVehicle(pMission->vehicle(data.targetVehicleIdx));
-        }
-    } else if (data.type == 0x0F) { // Use vehicle
-        if (data.targetVehicleIdx < pMission->numVehicles()) {
-            res = new rs_knl::ObjUseVehicle(pMission->vehicle(data.targetVehicleIdx));
-        }
-    } else if (data.type == 0x10) { // Evacuate
-        std::vector<rs_knl::PedInstance*> peds;
-        for (size_t i = 0; i < pMission->numObjectives(); ++i) {
-            if (auto *op = dynamic_cast<rs_knl::ObjPersuade*>(pMission->objective(i))) {
-                if (auto *p = dynamic_cast<rs_knl::PedInstance*>(op->target())) {
-                    peds.push_back(p);
-                }
-            }
-        }
-        res = new rs_knl::ObjEvacuate(data.evacX, data.evacY, data.evacZ, peds);
-    }
-
-    if (res) {
-        res->msg = data.msg;
-    }
-    return res;
-}
-
-#ifndef RS_TEST_KERNEL
 bool ObjectiveDialog::show(HWND hParent, WinMapViewport *pViewport, rs_knl::Mission *pMission, ObjectiveDialogData &data, bool isEdit, int editingIndex) {
     static bool s_registered = false;
     const wchar_t *kClassName = L"ReSyndicatedObjectiveDlgClass";
@@ -853,10 +739,5 @@ bool ObjectiveDialog::show(HWND hParent, WinMapViewport *pViewport, rs_knl::Miss
 
     return state.accepted;
 }
-#else
-bool ObjectiveDialog::show(HWND, WinMapViewport *, rs_knl::Mission *, ObjectiveDialogData &, bool, int) {
-    return false;
-}
-#endif
 
 } // namespace rs_win_editor

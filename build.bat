@@ -96,6 +96,10 @@ echo Copying SDL dependencies...
 copy /y "extern\sdl3\lib\x64\SDL3.dll" "%BUILD_DIR%\game\" >nul
 copy /y "extern\SDL3_image\lib\x64\SDL3_image.dll" "%BUILD_DIR%\game\" >nul
 
+if not exist "%BUILD_DIR%\game\test" mkdir "%BUILD_DIR%\game\test"
+copy /y "extern\sdl3\lib\x64\SDL3.dll" "%BUILD_DIR%\game\test\" >nul
+copy /y "extern\SDL3_image\lib\x64\SDL3_image.dll" "%BUILD_DIR%\game\test\" >nul
+
 if not exist "%BUILD_DIR%\engine\test" mkdir "%BUILD_DIR%\engine\test"
 copy /y "extern\sdl3\lib\x64\SDL3.dll" "%BUILD_DIR%\engine\test\" >nul
 copy /y "extern\SDL3_image\lib\x64\SDL3_image.dll" "%BUILD_DIR%\engine\test\" >nul
@@ -107,6 +111,10 @@ copy /y "extern\SDL3_image\lib\x64\SDL3_image.dll" "%BUILD_DIR%\kernel\test\" >n
 if not exist "%BUILD_DIR%\editor" mkdir "%BUILD_DIR%\editor"
 copy /y "extern\sdl3\lib\x64\SDL3.dll" "%BUILD_DIR%\editor\" >nul
 copy /y "extern\SDL3_image\lib\x64\SDL3_image.dll" "%BUILD_DIR%\editor\" >nul
+
+if not exist "%BUILD_DIR%\editor\test" mkdir "%BUILD_DIR%\editor\test"
+copy /y "extern\sdl3\lib\x64\SDL3.dll" "%BUILD_DIR%\editor\test\" >nul
+copy /y "extern\SDL3_image\lib\x64\SDL3_image.dll" "%BUILD_DIR%\editor\test\" >nul
 
 if "%DO_PACKAGE%"=="1" (
     echo ========================================================

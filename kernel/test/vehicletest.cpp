@@ -625,7 +625,7 @@ TEST_CASE( "Train Driver Assignment and Movement Inhibition", "[kernel][vehicle]
     }
 }
 
-TEST_CASE( "Mission 3 Off-Road Car Glides Into Correct Eastbound Lane", "[kernel][vehicle][mission3]" ) {
+TEST_CASE( "Mission 3 Off-Road Car Glides Into Correct Eastbound Lane", "[kernel][vehicle][mission3][requires-data]" ) {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();

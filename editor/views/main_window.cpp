@@ -834,15 +834,6 @@ void MainWindow::loadMission(int missionId, const std::string &customPath) {
     currentProps_.techLevel = pMission_->techLevel();
     currentProps_.initialTechLevel = pMission_->techLevel();
     currentProps_.language = 0;
-    if (!activeMissPath_.empty()) {
-        std::string fname = activeMissPath_.filename().string();
-        if (fname.size() >= 7 && fname.rfind("miss", 0) == 0) {
-            char prefix = fname[4];
-            if (prefix == '1') currentProps_.language = 1;
-            else if (prefix == '2') currentProps_.language = 2;
-            else if (prefix == '3') currentProps_.language = 3;
-        }
-    }
     std::filesystem::path loadDir = !activeMissPath_.empty() ? activeMissPath_.parent_path()
                                   : (!activeGamePath_.empty() ? activeGamePath_.parent_path() : std::filesystem::path());
     currentProps_.sourceDir = loadDir;
@@ -1233,6 +1224,7 @@ void MainWindow::saveMissionAs() {
 
 void MainWindow::showMissionProperties() {
     MissionPropertiesData data = currentProps_;
+    data.syncLangToActive(0);
     data.missionId = currentMissionId_;
     if (pMission_ && pMission_->map()) {
         data.mapId = pMission_->map()->id();

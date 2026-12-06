@@ -251,11 +251,15 @@ bool BaseApp::initialize() {
                 }
             } else if (param.hasCustomWindowSize()) {
                 system_->setWindowDimensions(param.getCustomWidth(), param.getCustomHeight());
+            } else if (context_->hasSavedWindowSize()) {
+                system_->setWindowDimensions(context_->getWindowWidth(), context_->getWindowHeight());
             }
         }
 
         if (param.hasMapZoom()) {
             system_->setMapZoom(param.getMapZoom());
+        } else {
+            system_->setMapZoom(context_->getMapZoom());
         }
 
         if (param.isShowCoordinates()) {

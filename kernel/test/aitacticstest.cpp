@@ -322,7 +322,7 @@ TEST_CASE("AI Tactics Wildcard and Multi-Faction Sweep Resolution", "[aitactics]
     }
 }
 
-TEST_CASE("Mission 2 AI Tactics Far East Sentry Verification", "[aitactics][m2]") {
+TEST_CASE("Mission 2 AI Tactics Far East Sentry Verification", "[aitactics][m2][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -442,7 +442,7 @@ TEST_CASE("Mission 2 AI Tactics Far East Sentry Verification", "[aitactics][m2]"
     delete pMission2;
 }
 
-TEST_CASE("Mission 9 AI Tactics Kazakhstan Verification", "[aitactics][m9]") {
+TEST_CASE("Mission 9 AI Tactics Kazakhstan Verification", "[aitactics][m9][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -596,7 +596,7 @@ TEST_CASE("Mission 9 AI Tactics Kazakhstan Verification", "[aitactics][m9]") {
     delete pMission;
 }
 
-TEST_CASE("Mission 2 AI Tactics Elevated Sentry LoS and Proximity Breach", "[aitactics][m2][elevation]") {
+TEST_CASE("Mission 2 AI Tactics Elevated Sentry LoS and Proximity Breach", "[aitactics][m2][elevation][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -679,7 +679,7 @@ TEST_CASE("Mission 2 AI Tactics Elevated Sentry LoS and Proximity Breach", "[ait
     delete pMission2;
 }
 
-TEST_CASE("Mission 5 AI Tactics Persuade Immediate Orange Engagement & Yellow Sentry Verification", "[aitactics][m5]") {
+TEST_CASE("Mission 5 AI Tactics Persuade Immediate Orange Engagement & Yellow Sentry Verification", "[aitactics][m5][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -775,7 +775,7 @@ TEST_CASE("Mission 5 AI Tactics Persuade Immediate Orange Engagement & Yellow Se
     delete pMission5;
 }
 
-TEST_CASE("AIMissionHeader enemy_target_mask and ai_tick_interval control AI target filtering and cadence", "[aitactics][header]") {
+TEST_CASE("AIMissionHeader enemy_target_mask and ai_tick_interval control AI target filtering and cadence", "[aitactics][header][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -906,7 +906,7 @@ TEST_CASE("AIMissionHeader enemy_target_mask and ai_tick_interval control AI tar
     delete pMission;
 }
 
-TEST_CASE("Enemy Agent Energy Shield Activation, Damage Blocking, and Recharge", "[aitactics][shield]") {
+TEST_CASE("Enemy Agent Energy Shield Activation, Damage Blocking, and Recharge", "[aitactics][shield][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -1295,7 +1295,7 @@ TEST_CASE("Mode 1 Agent Commands, TrainHead Driving, and Vehicle Disembark Execu
     misMgr.setMission(nullptr);
 }
 
-TEST_CASE("All AI Tactic Modes (1 TrainHead/Follow, 2 TimeBomb, 5 Split/Regroup, 6 SelfDestruct, 7 Timed/Prox, 8 Assassinate, 9 Persuade, 10 DestroyVeh)", "[aitactics][modes][all]") {
+TEST_CASE("All AI Tactic Modes (1 TrainHead/Follow, 2 TimeBomb, 5 Split/Regroup, 6 SelfDestruct, 7 Timed/Prox, 8 Assassinate, 9 Persuade, 10 DestroyVeh)", "[aitactics][modes][all][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -2026,7 +2026,7 @@ TEST_CASE("Enemy Agent Individual Route Override Latency and Mode 7 Wait Protect
     }
 }
 
-TEST_CASE("Stairs-Spawn Navigation Fix for Siberia (M22) and Mission 6", "[aitactics][pathfinding][stairs]") {
+TEST_CASE("Stairs-Spawn Navigation Fix for Siberia (M22) and Mission 6", "[aitactics][pathfinding][stairs][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -2136,7 +2136,7 @@ TEST_CASE("Stairs-Spawn Navigation Fix for Siberia (M22) and Mission 6", "[aitac
     }
 }
 
-TEST_CASE("Mode 7 chained wait timer matches MAIN.EXE cadence count (Siberia: 484 ticks / 46.464s)", "[aitactics][mode7]") {
+TEST_CASE("Mode 7 chained wait timer matches MAIN.EXE cadence count (Siberia: 484 ticks / 46.464s)", "[aitactics][mode7][requires-data]") {
     rs_eng::AppContext appCtx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();

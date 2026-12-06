@@ -39,7 +39,7 @@
 #include "rs-kernel/model/leveldata.h"
 #include "rs-kernel/ia/actions.h"
 
-TEST_CASE("Editor Commands for Vehicles and Routes", "[editor][commands][vehicle]") {
+TEST_CASE("Editor Commands for Vehicles and Routes", "[editor][commands][vehicle][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -568,7 +568,7 @@ TEST_CASE("Editor Commands for Vehicles and Routes", "[editor][commands][vehicle
     }
 }
 
-TEST_CASE("Editor Commands for Ground Weapons", "[editor][commands][weapon]") {
+TEST_CASE("Editor Commands for Ground Weapons", "[editor][commands][weapon][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();

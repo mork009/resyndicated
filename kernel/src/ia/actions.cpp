@@ -1323,7 +1323,11 @@ bool FallDeadHitAction::doExecute([[maybe_unused]] uint32_t elapsed, [[maybe_unu
         pPed->stopShooting();
         pPed->destroyUseWeaponAction();
         pPed->takeDamage(damage_);
-        pPed->handleDeath(damage_);
+        if (pPed->isDead()) {
+            pPed->handleDeath(damage_);
+        } else {
+            pPed->leaveState(kPedActionStateHit);
+        }
         setSucceeded();
     }
     return true;
@@ -1416,8 +1420,9 @@ bool RecoilHitAction::execute(uint32_t elapsed, Mission *pMission, PedInstance *
             int moveDist = std::min(recoilDistLeft_, std::max(1, stepDist));
             int distParam = moveDist;
             bool stepOverVoid = false;
-            pPed->moveToDir(pMission, elapsed, moveDirdesc_, awayDir, -1, -1, &distParam, true, 1000, true, &stepOverVoid);
-            if (stepOverVoid) {
+            const bool allowEdgeDrop = !pPed->isInvulnerable();
+            pPed->moveToDir(pMission, elapsed, moveDirdesc_, awayDir, -1, -1, &distParam, true, 1000, allowEdgeDrop, &stepOverVoid);
+            if (allowEdgeDrop && stepOverVoid) {
                 overVoid_ = true;
             }
             recoilDistLeft_ -= distParam;
@@ -1427,7 +1432,7 @@ bool RecoilHitAction::execute(uint32_t elapsed, Mission *pMission, PedInstance *
             }
             pPed->setDirectionTowardPosition(damage_.originLocW);
             if (recoilDistLeft_ <= 0 && overVoid_) {
-                if (isPedOverVoidSurface(pMission, pPed)) {
+                if (!pPed->isInvulnerable() && isPedOverVoidSurface(pMission, pPed)) {
                     if (pPed->startVoidFall()) {
                         phase_ = kRecoilPhaseSinking;
                         waitForAnimation();
@@ -1464,7 +1469,7 @@ bool RecoilHitAction::doExecute([[maybe_unused]] uint32_t elapsed, [[maybe_unuse
             initialDamageApplied_ = true;
             pPed->takeDamage(damage_);
         }
-        if (overVoid_ && isPedOverVoidSurface(pMission, pPed)) {
+        if (!pPed->isInvulnerable() && overVoid_ && isPedOverVoidSurface(pMission, pPed)) {
             recoilDistLeft_ = 0;
             if (pPed->startVoidFall()) {
                 phase_ = kRecoilPhaseSinking;
@@ -1509,7 +1514,11 @@ void LaserHitAction::doStart([[maybe_unused]] Mission *pMission, PedInstance *pP
     pPed->goToState(kPedActionStateHit);
     pPed->setDirectionTowardPosition(damage_.originLocW);
     pPed->takeDamage(damage_);
-    pPed->playVaporizeAnimation();
+    if (pPed->isDead()) {
+        pPed->playVaporizeAnimation();
+    } else {
+        pPed->playHitAnimation();
+    }
     waitForAnimation();
 }
 
@@ -1604,6 +1613,11 @@ bool WalkBurnHitAction::doExecute(uint32_t elapsed, Mission *pMission, PedInstan
         }
 
         if (burnTimer_.update(elapsed)) {
+            if (pPed->isInvulnerable()) {
+                pPed->leaveState(kPedActionStateHit);
+                setSucceeded();
+                return true;
+            }
             pPed->decreaseHealth(pPed->health());
             phase_ = kBurnPhaseDying;
             pPed->playDyingBurnAnimation();

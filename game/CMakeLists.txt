@@ -23,11 +23,10 @@ include_directories (${CMAKE_CURRENT_SOURCE_DIR})
 
 find_package(SDL3 REQUIRED CONFIG)
 
-set (SOURCES
+set(GAME_CORE_SOURCES
 	app.cpp
 	core/gamesession.cpp
 	core/gamecontroller.cpp
-	resynd.cpp
 	menus/agentselectorrenderer.cpp
 	menus/maprenderer.cpp
 	menus/minimaprenderer.cpp
@@ -71,7 +70,18 @@ set(HEADERS
 source_group(Menus REGULAR_EXPRESSION menus/*)
 source_group(Core REGULAR_EXPRESSION core/*)
 
-add_executable(resynd_game WIN32 ${SOURCES} ${HEADERS})
+add_library(rs_game_core STATIC ${GAME_CORE_SOURCES} ${HEADERS})
+target_include_directories(rs_game_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(rs_game_core
+	PUBLIC ReSyndicated::Utils ReSyndicated::Engine ReSyndicated::Kernel SDL3::SDL3
+	PRIVATE resynd_warnings)
+
+if(ENABLE_TRACY)
+	target_link_libraries(rs_game_core PRIVATE Tracy::TracyClient)
+	target_compile_definitions(rs_game_core PRIVATE TRACY_ENABLE)
+endif()
+
+add_executable(resynd_game WIN32 resynd.cpp)
 if(APPLE)
     set_target_properties(resynd_game PROPERTIES
         MACOSX_BUNDLE TRUE
@@ -91,12 +101,11 @@ elseif(WIN32)
     set_source_files_properties(resynd.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/logo.ico")
 endif()
 
-target_link_libraries (resynd_game PRIVATE resynd_warnings ReSyndicated::Utils ReSyndicated::Engine ReSyndicated::Kernel SDL3::SDL3)
+target_link_libraries (resynd_game PRIVATE resynd_warnings rs_game_core)
 add_dependencies (resynd_game bundle_resynd_data)
 
-if(ENABLE_TRACY)
-    target_link_libraries(resynd_game PRIVATE Tracy::TracyClient)
-    target_compile_definitions(resynd_game PRIVATE TRACY_ENABLE)
-endif()
-
 install (TARGETS resynd_game DESTINATION .)
+
+if(BUILD_TESTING)
+    add_subdirectory(test)
+endif()

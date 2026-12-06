@@ -154,6 +154,9 @@ public:
 
     //! Returns true if the agent is one of us.
     bool isOurAgent() const { return is_our_; }
+    static bool isPlayerInvulnerable() { return player_invulnerable_; }
+    static void setPlayerInvulnerable(bool invulnerable) { player_invulnerable_ = invulnerable; }
+    bool isInvulnerable() const { return is_our_ && player_invulnerable_; }
     //! Return the type of Ped
     PedType type() const { return type_; }
     void setType(PedType type) { type_ = type; }
@@ -814,6 +817,7 @@ protected:
     int factionOverride_{-1};
     bool isHunter_{false};
     bool scriptReleasedToWander_{false};
+    static bool player_invulnerable_;
 };
 
 /** \brief Event sent when our agent has died

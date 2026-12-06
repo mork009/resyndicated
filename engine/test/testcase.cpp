@@ -21,11 +21,17 @@
  * 
  */
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/catch_approx.hpp>
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <vector>
 #include <format>
 
+#include "rs-engine/appcontext.h"
 #include "rs-engine/enginecommon.h"
+#include "rs-utils/io/file.h"
 
 // Test helper to validate scale checking logic independently of display hardware
 static bool checkScaleFit(int scale, int desktopWidth, int desktopHeight) {
@@ -179,41 +185,89 @@ TEST_CASE("Map panning direction and isometric angle deltas", "[engine][panning]
     }
 }
 
-TEST_CASE("Mission list sorting and formatting validation", "[editor][missions]") {
-    struct TestMission {
-        int id;
-        std::string name;
-    };
+TEST_CASE("AppContext pause panning and window/zoom persistence", "[engine][appcontext]") {
+    namespace fs = std::filesystem;
 
-    std::vector<TestMission> missions = {
-        {1, "WESTERN EUROPE"},
-        {2, "FAR EAST"},
-        {17, "ALASKA"},
-        {50, "CHINA"},
-        {37, "ATLANTIC ACCELERATOR"}
-    };
+    struct TempEnvGuard {
+        fs::path origCwd;
+        fs::path rootDir;
+        fs::path confDir;
+        TempEnvGuard() {
+            origCwd = fs::current_path();
+            rootDir = fs::temp_directory_path() / "resynd_engine_appcontext_test";
+            std::error_code ec;
+            fs::remove_all(rootDir, ec);
+            confDir = rootDir / "conf";
+            fs::create_directories(confDir);
+            fs::create_directories(rootDir / "data" / "ref");
+            fs::create_directories(rootDir / "data" / "lang");
+            std::ofstream(rootDir / "data" / "ref" / "characters.dat") << "";
+            std::ofstream(rootDir / "data" / "lang" / "english.lng") << "TEST = ok\n";
+            fs::current_path(rootDir);
+        }
+        ~TempEnvGuard() {
+            std::error_code ec;
+            fs::current_path(origCwd, ec);
+            fs::remove_all(rootDir, ec);
+            rs_utl::File::getOrCreateUserConfFolder("");
+        }
+    } env;
 
-    std::sort(missions.begin(), missions.end(), [](const TestMission &a, const TestMission &b) {
-        return a.name < b.name;
-    });
+    SECTION("Fresh resynd.conf omits pause_panning and defaults window/zoom settings") {
+        // Pre-seed language=4 so readLanguage doesn't need OS locale or System singleton
+        {
+            std::ofstream out(env.confDir / "resynd.conf");
+            out << "[Game]\nlanguage = 4\npause_panning = true\n";
+        }
 
-    REQUIRE(missions[0].name == "ALASKA");
-    REQUIRE(missions[0].id == 17);
-    REQUIRE(std::format("{} ({})", missions[0].name, missions[0].id) == "ALASKA (17)");
+        rs_eng::AppContext ctx;
+        ctx.readConfiguration(env.confDir.string());
 
-    REQUIRE(missions[1].name == "ATLANTIC ACCELERATOR");
-    REQUIRE(missions[1].id == 37);
-    REQUIRE(std::format("{} ({})", missions[1].name, missions[1].id) == "ATLANTIC ACCELERATOR (37)");
+        // pause_panning in resynd.conf must be ignored and default to false
+        REQUIRE_FALSE(ctx.isPausePanningAllowed());
+        ctx.setPausePanningAllowed(true);
+        REQUIRE(ctx.isPausePanningAllowed());
 
-    REQUIRE(missions[2].name == "CHINA");
-    REQUIRE(missions[2].id == 50);
-    REQUIRE(std::format("{} ({})", missions[2].name, missions[2].id) == "CHINA (50)");
+        // Newly initialized keys must exist and pause_panning must not be written back
+        std::ifstream in(env.confDir / "resynd.conf");
+        std::ostringstream ss;
+        ss << in.rdbuf();
+        std::string confText = ss.str();
+        REQUIRE(confText.find("window_width") != std::string::npos);
+        REQUIRE(confText.find("window_height") != std::string::npos);
+        REQUIRE(confText.find("map_zoom") != std::string::npos);
+    }
 
-    REQUIRE(missions[3].name == "FAR EAST");
-    REQUIRE(missions[3].id == 2);
-    REQUIRE(std::format("{} ({})", missions[3].name, missions[3].id) == "FAR EAST (2)");
+    SECTION("Fresh resynd.conf does not emit pause_panning and persists size and zoom") {
+        {
+            std::ofstream out(env.confDir / "resynd.conf");
+            out << "[Game]\nlanguage = 4\n";
+        }
 
-    REQUIRE(missions[4].name == "WESTERN EUROPE");
-    REQUIRE(missions[4].id == 1);
-    REQUIRE(std::format("{} ({})", missions[4].name, missions[4].id) == "WESTERN EUROPE (1)");
+        {
+            rs_eng::AppContext ctx;
+            ctx.readConfiguration(env.confDir.string());
+            REQUIRE_FALSE(ctx.hasSavedWindowSize());
+            REQUIRE(ctx.getMapZoom() == Catch::Approx(1.0));
+
+            ctx.updateWindowSize(1280, 960);
+            ctx.updateMapZoom(1.5);
+            REQUIRE(ctx.getWindowWidth() == 1280);
+            REQUIRE(ctx.getWindowHeight() == 960);
+            REQUIRE(ctx.getMapZoom() == Catch::Approx(1.5));
+        }
+
+        std::ifstream in(env.confDir / "resynd.conf");
+        std::ostringstream ss;
+        ss << in.rdbuf();
+        REQUIRE(ss.str().find("pause_panning") == std::string::npos);
+
+        rs_eng::AppContext reloaded;
+        reloaded.readConfiguration(env.confDir.string());
+        REQUIRE(reloaded.hasSavedWindowSize());
+        REQUIRE(reloaded.getWindowWidth() == 1280);
+        REQUIRE(reloaded.getWindowHeight() == 960);
+        REQUIRE(reloaded.getMapZoom() == Catch::Approx(1.5));
+        REQUIRE_FALSE(reloaded.isPausePanningAllowed());
+    }
 }

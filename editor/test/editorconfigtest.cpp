@@ -170,65 +170,6 @@ TEST_CASE("EditorConfig Loadout Serialization", "[editor][config]") {
         REQUIRE(parseSingle("-5") == 0);
     }
 
-    SECTION("WeaponManager::applyResearchLevel scales Siberia (M22) Blue squad weapons across all 3 tiers") {
-        rs_eng::AppContext appCtx;
-        auto pSys = rs_eng::System::createSystem();
-        initTestDataFolders();
-        rs_eng::AnimationManager animMgr;
-        rs_eng::OriginalFilesAnimationLoader animLoader;
-        animLoader.loadAnimations(animMgr);
-        rs_knl::ModManager modMgr;
-        modMgr.reset();
-        rs_knl::WeaponManager weaponMgr;
-        weaponMgr.reset();
-        rs_knl::AgentManager agentMgr;
-        agentMgr.setModManager(&modMgr);
-        agentMgr.setWeaponManager(&weaponMgr);
-        agentMgr.reset();
-        rs_eng::TileManager tileMgr;
-        REQUIRE(tileMgr.loadTiles());
-        rs_knl::MissionManager misMgr(&tileMgr);
-
-        LevelData::LevelDataAll levelData22;
-        REQUIRE(misMgr.load_level_data(22, levelData22));
-
-        // Verify overriding cheatEnableAllWeapons() (e.g. American Revolt mode) back down to None / Mid / Max
-        const std::pair<int, rs_knl::Weapon::WeaponType> kExpected[] = {
-            { 0, rs_knl::Weapon::Shotgun },
-            { 1, rs_knl::Weapon::Uzi },
-            { 2, rs_knl::Weapon::Minigun }
-        };
-
-        for (const auto &[level, expectedWpn] : kExpected) {
-            weaponMgr.cheatEnableAllWeapons();
-            weaponMgr.applyResearchLevel(level);
-
-            const bool hasUzi = (weaponMgr.getAvailable(rs_knl::Weapon::Uzi) != nullptr);
-            const bool hasMinigun = (weaponMgr.getAvailable(rs_knl::Weapon::Minigun) != nullptr);
-            REQUIRE(hasUzi == (level >= 1));
-            REQUIRE(hasMinigun == (level >= 2));
-
-            rs_knl::Mission *pMission = misMgr.create_mission(levelData22);
-            REQUIRE(pMission != nullptr);
-            misMgr.setMission(pMission);
-            pMission->start(weaponMgr);
-
-            rs_knl::PedInstance *ped8 = nullptr;
-            for (size_t i = 0; i < pMission->numPeds(); ++i) {
-                if (auto *p = pMission->ped(i); p && p->id() == 8) {
-                    ped8 = p;
-                    break;
-                }
-            }
-            REQUIRE(ped8 != nullptr);
-            REQUIRE(ped8->numWeapons() >= 1);
-            CHECK(ped8->weapon(0)->getWeaponType() == expectedWpn);
-
-            misMgr.setMission(nullptr);
-            delete pMission;
-        }
-    }
-
     SECTION("EditorWindowConfig default and tileGridHeight persistence") {
         EditorWindowConfig cfg;
         REQUIRE(cfg.tileGridHeight == 224);
@@ -240,29 +181,62 @@ TEST_CASE("EditorConfig Loadout Serialization", "[editor][config]") {
     }
 }
 
-TEST_CASE("ConfigFile Multisection INI Parsing", "[utils][config]") {
-    SECTION("Consecutive sections do not swallow section headers as multiline continuation") {
-        std::string iniContent =
-            "[Window]\n"
-            "width = 1600\n"
-            "height = 960\n"
-            "[Paths]\n"
-            "data_dir = C:/Games/Syndicate/Data\n"
-            "[Loadout]\n"
-            "squad_size = 4\n";
+TEST_CASE("WeaponManager Research Level Scaling on Siberia", "[editor][config][requires-data]") {
+    rs_eng::AppContext appCtx;
+    auto pSys = rs_eng::System::createSystem();
+    initTestDataFolders();
+    rs_eng::AnimationManager animMgr;
+    rs_eng::OriginalFilesAnimationLoader animLoader;
+    animLoader.loadAnimations(animMgr);
+    rs_knl::ModManager modMgr;
+    modMgr.reset();
+    rs_knl::WeaponManager weaponMgr;
+    weaponMgr.reset();
+    rs_knl::AgentManager agentMgr;
+    agentMgr.setModManager(&modMgr);
+    agentMgr.setWeaponManager(&weaponMgr);
+    agentMgr.reset();
+    rs_eng::TileManager tileMgr;
+    REQUIRE(tileMgr.loadTiles());
+    rs_knl::MissionManager misMgr(&tileMgr);
 
-        std::istringstream iss(iniContent);
-        ConfigFile cf;
-        iss >> cf;
+    LevelData::LevelDataAll levelData22;
+    REQUIRE(misMgr.load_level_data(22, levelData22));
 
-        REQUIRE(cf.keyExists("width"));
-        REQUIRE(cf.read<int>("width") == 1600);
-        REQUIRE(cf.keyExists("height"));
-        REQUIRE(cf.read<int>("height") == 960);
-        REQUIRE(cf.keyExists("data_dir"));
-        REQUIRE(cf.read<std::string>("data_dir") == "C:/Games/Syndicate/Data");
-        REQUIRE(cf.keyExists("squad_size"));
-        REQUIRE(cf.read<int>("squad_size") == 4);
+    // Verify overriding cheatEnableAllWeapons() (e.g. American Revolt mode) back down to None / Mid / Max
+    const std::pair<int, rs_knl::Weapon::WeaponType> kExpected[] = {
+        { 0, rs_knl::Weapon::Shotgun },
+        { 1, rs_knl::Weapon::Uzi },
+        { 2, rs_knl::Weapon::Minigun }
+    };
+
+    for (const auto &[level, expectedWpn] : kExpected) {
+        weaponMgr.cheatEnableAllWeapons();
+        weaponMgr.applyResearchLevel(level);
+
+        const bool hasUzi = (weaponMgr.getAvailable(rs_knl::Weapon::Uzi) != nullptr);
+        const bool hasMinigun = (weaponMgr.getAvailable(rs_knl::Weapon::Minigun) != nullptr);
+        REQUIRE(hasUzi == (level >= 1));
+        REQUIRE(hasMinigun == (level >= 2));
+
+        rs_knl::Mission *pMission = misMgr.create_mission(levelData22);
+        REQUIRE(pMission != nullptr);
+        misMgr.setMission(pMission);
+        pMission->start(weaponMgr);
+
+        rs_knl::PedInstance *ped8 = nullptr;
+        for (size_t i = 0; i < pMission->numPeds(); ++i) {
+            if (auto *p = pMission->ped(i); p && p->id() == 8) {
+                ped8 = p;
+                break;
+            }
+        }
+        REQUIRE(ped8 != nullptr);
+        REQUIRE(ped8->numWeapons() >= 1);
+        CHECK(ped8->weapon(0)->getWeaponType() == expectedWpn);
+
+        misMgr.setMission(nullptr);
+        delete pMission;
     }
 }
 
@@ -388,77 +362,9 @@ TEST_CASE("MissionProperties Multi-Language Briefing Tracking", "[editor][briefi
 }
 
 TEST_CASE("Original Data Structural Verification and Signature", "[data][verification]") {
-    SECTION("computeDataSignature on valid and invalid directories") {
-        std::filesystem::path syndData = "synd/data";
-        if (std::filesystem::exists(syndData)) {
-            std::filesystem::path bakPath;
-            rs_utl::File::getResyndConfFullPath(bakPath);
-            std::string backupContent;
-            bool hadExisting = std::filesystem::exists(bakPath);
-            if (hadExisting) {
-                std::ifstream bakIn(bakPath, std::ios::binary);
-                backupContent.assign((std::istreambuf_iterator<char>(bakIn)), std::istreambuf_iterator<char>());
-            }
-            std::string sig = rs_utl::File::computeDataSignature(syndData);
-            REQUIRE_FALSE(sig.empty());
-            REQUIRE(sig.find(':') != std::string::npos);
-
-            // Calling it again produces the exact same signature
-            std::string sig2 = rs_utl::File::computeDataSignature(syndData);
-            REQUIRE(sig == sig2);
-        }
-
-        // Non-existent directory returns empty
+    SECTION("computeDataSignature returns empty for non-existent directory") {
         std::string emptySig = rs_utl::File::computeDataSignature("non_existent_folder_xyz_123");
         REQUIRE(emptySig.empty());
-    }
-
-    SECTION("verifyOriginalData on valid synd/data") {
-        std::filesystem::path syndData = "synd/data";
-        if (std::filesystem::exists(syndData)) {
-            std::string errorMsg;
-            bool ok = rs_utl::File::verifyOriginalData(syndData, &errorMsg);
-            REQUIRE(ok == true);
-            REQUIRE(errorMsg.empty());
-
-            // verifyDataDirectories also succeeds
-            auto val = rs_eng::verifyDataDirectories(syndData);
-            REQUIRE(val.isValid == true);
-            REQUIRE(val.missingCount == 0);
-            REQUIRE(val.missionCount == 60);
-            REQUIRE(val.originalChecks.size() == 7);
-            REQUIRE(val.originalChecks[6].isPresent == true);
-            REQUIRE(val.hasAmericanRevolt == false);
-            REQUIRE(val.summaryMessage.find(L"Original Syndicate (Base Game)") != std::wstring::npos);
-            REQUIRE(rs_utl::File::hasAmericanRevoltData(syndData) == false);
-        }
-    }
-
-    SECTION("verifyOriginalData on American Revolt / Data Disk directory if present") {
-        std::filesystem::path datadiskData = "synd/DATADISK/DATA";
-        if (!std::filesystem::exists(datadiskData)) {
-            datadiskData = "C:/Games/Syndicate Plus/DATADISK/DATA";
-        }
-        if (std::filesystem::exists(datadiskData)) {
-            std::string errorMsg;
-            bool ok = rs_utl::File::verifyOriginalData(datadiskData, &errorMsg);
-            REQUIRE(ok == true);
-            REQUIRE(errorMsg.empty());
-
-            auto val = rs_eng::verifyDataDirectories(datadiskData);
-            REQUIRE(val.isValid == true);
-            REQUIRE(val.missingCount == 0);
-            REQUIRE(val.originalChecks[2].isPresent == true); // Gameplay Sprites
-            REQUIRE(val.originalChecks[3].isPresent == true); // Menu Sprites
-            REQUIRE(val.hasAmericanRevolt == true);
-            REQUIRE(val.summaryMessage.find(L"Syndicate: American Revolt") != std::wstring::npos);
-            REQUIRE(rs_utl::File::hasAmericanRevoltData(datadiskData) == true);
-        }
-
-        std::filesystem::path syndicatData = "synd/SYNDICAT/DATA";
-        if (std::filesystem::exists(syndicatData)) {
-            REQUIRE(rs_utl::File::hasAmericanRevoltData(syndicatData) == false);
-        }
     }
 
     SECTION("missionRequiresAmericanRevolt detection and AR weapon checks") {
@@ -513,46 +419,6 @@ TEST_CASE("Original Data Structural Verification and Signature", "[data][verific
         cfg.dataSignature = "123:45678:99999";
         REQUIRE(cfg.dataDir == "test_dir");
         REQUIRE(cfg.dataSignature == "123:45678:99999");
-    }
-
-    SECTION("saveOriginalDataDirToResyndConf and signature persistence") {
-        std::filesystem::path syndData = "synd/data";
-        if (std::filesystem::exists(syndData)) {
-            std::filesystem::path bakPath;
-            rs_utl::File::getResyndConfFullPath(bakPath);
-            std::string backupContent;
-            bool hadExisting = std::filesystem::exists(bakPath);
-            if (hadExisting) {
-                std::ifstream bakIn(bakPath, std::ios::binary);
-                backupContent.assign((std::istreambuf_iterator<char>(bakIn)), std::istreambuf_iterator<char>());
-            }
-            std::string sig = rs_utl::File::computeDataSignature(syndData);
-            bool saved = rs_eng::saveOriginalDataDirToResyndConf(syndData.string(), sig);
-            REQUIRE(saved == true);
-
-            // Read resynd.conf back to verify signature persisted under [Paths] while preserving [Game]
-            std::filesystem::path resyndConfPath;
-            REQUIRE(rs_utl::File::getResyndConfFullPath(resyndConfPath) == true);
-            rs_utl::ResyndConfig cfg;
-            REQUIRE(cfg.load(resyndConfPath) == true);
-            REQUIRE(cfg.getString("Paths", "data_signature") == sig);
-            REQUIRE(cfg.getString("Paths", "data_dir") == syndData.string());
-
-            // Verify modifying [Game] preserves [Paths] and vice-versa
-            cfg.setInt("Game", "sound_volume", 77);
-            REQUIRE(cfg.save(resyndConfPath) == true);
-            REQUIRE(rs_eng::saveOriginalDataDirToResyndConf(syndData.string(), sig) == true);
-
-            rs_utl::ResyndConfig cfgAfter;
-            REQUIRE(cfgAfter.load(resyndConfPath) == true);
-            REQUIRE(cfgAfter.getInt("Game", "sound_volume") == 77);
-            REQUIRE(cfgAfter.getString("Paths", "data_signature") == sig);
-
-            if (hadExisting) {
-                std::ofstream bakOut(bakPath, std::ios::binary | std::ios::trunc);
-                bakOut.write(backupContent.data(), static_cast<std::streamsize>(backupContent.size()));
-            }
-        }
     }
 
     SECTION("WeaponManager supports Air Strike and Clone Shield") {
@@ -626,6 +492,130 @@ TEST_CASE("Original Data Structural Verification and Signature", "[data][verific
         std::filesystem::remove(emptyDir);
     }
 
+    SECTION("Round-trip serialization preserves Air Strike and Clone Shield") {
+        PlaytestLoadoutData loadout;
+        loadout.agents[0].weapons = { "airstrike", "cloneshield" };
+
+        auto entries = EditorConfig::loadoutDataToEntries(loadout);
+        PlaytestLoadoutData deserialized;
+        EditorConfig::entriesToLoadoutData(entries, deserialized);
+
+        REQUIRE(deserialized.agents[0].weapons.size() == 2);
+        REQUIRE(deserialized.agents[0].weapons[0] == "airstrike");
+        REQUIRE(deserialized.agents[0].weapons[1] == "cloneshield");
+    }
+}
+
+TEST_CASE("Original Data Directory Verification and Config Signature", "[data][verification][requires-data]") {
+    SECTION("computeDataSignature on valid synd/data directory") {
+        std::filesystem::path syndData = "synd/data";
+        if (std::filesystem::exists(syndData)) {
+            std::filesystem::path bakPath;
+            rs_utl::File::getResyndConfFullPath(bakPath);
+            std::string backupContent;
+            bool hadExisting = std::filesystem::exists(bakPath);
+            if (hadExisting) {
+                std::ifstream bakIn(bakPath, std::ios::binary);
+                backupContent.assign((std::istreambuf_iterator<char>(bakIn)), std::istreambuf_iterator<char>());
+            }
+            std::string sig = rs_utl::File::computeDataSignature(syndData);
+            REQUIRE_FALSE(sig.empty());
+            REQUIRE(sig.find(':') != std::string::npos);
+
+            // Calling it again produces the exact same signature
+            std::string sig2 = rs_utl::File::computeDataSignature(syndData);
+            REQUIRE(sig == sig2);
+        }
+    }
+
+    SECTION("verifyOriginalData on valid synd/data") {
+        std::filesystem::path syndData = "synd/data";
+        if (std::filesystem::exists(syndData)) {
+            std::string errorMsg;
+            bool ok = rs_utl::File::verifyOriginalData(syndData, &errorMsg);
+            REQUIRE(ok == true);
+            REQUIRE(errorMsg.empty());
+
+            // verifyDataDirectories also succeeds
+            auto val = rs_eng::verifyDataDirectories(syndData);
+            REQUIRE(val.isValid == true);
+            REQUIRE(val.missingCount == 0);
+            REQUIRE(val.missionCount == 60);
+            REQUIRE(val.originalChecks.size() == 7);
+            REQUIRE(val.originalChecks[6].isPresent == true);
+            REQUIRE(val.hasAmericanRevolt == false);
+            REQUIRE(val.summaryMessage.find(L"Original Syndicate (Base Game)") != std::wstring::npos);
+            REQUIRE(rs_utl::File::hasAmericanRevoltData(syndData) == false);
+        }
+    }
+
+    SECTION("verifyOriginalData on American Revolt / Data Disk directory if present") {
+        std::filesystem::path datadiskData = "synd/DATADISK/DATA";
+        if (!std::filesystem::exists(datadiskData)) {
+            datadiskData = "C:/Games/Syndicate Plus/DATADISK/DATA";
+        }
+        if (std::filesystem::exists(datadiskData)) {
+            std::string errorMsg;
+            bool ok = rs_utl::File::verifyOriginalData(datadiskData, &errorMsg);
+            REQUIRE(ok == true);
+            REQUIRE(errorMsg.empty());
+
+            auto val = rs_eng::verifyDataDirectories(datadiskData);
+            REQUIRE(val.isValid == true);
+            REQUIRE(val.missingCount == 0);
+            REQUIRE(val.originalChecks[2].isPresent == true); // Gameplay Sprites
+            REQUIRE(val.originalChecks[3].isPresent == true); // Menu Sprites
+            REQUIRE(val.hasAmericanRevolt == true);
+            REQUIRE(val.summaryMessage.find(L"Syndicate: American Revolt") != std::wstring::npos);
+            REQUIRE(rs_utl::File::hasAmericanRevoltData(datadiskData) == true);
+        }
+
+        std::filesystem::path syndicatData = "synd/SYNDICAT/DATA";
+        if (std::filesystem::exists(syndicatData)) {
+            REQUIRE(rs_utl::File::hasAmericanRevoltData(syndicatData) == false);
+        }
+    }
+
+    SECTION("saveOriginalDataDirToResyndConf and signature persistence") {
+        std::filesystem::path syndData = "synd/data";
+        if (std::filesystem::exists(syndData)) {
+            std::filesystem::path bakPath;
+            rs_utl::File::getResyndConfFullPath(bakPath);
+            std::string backupContent;
+            bool hadExisting = std::filesystem::exists(bakPath);
+            if (hadExisting) {
+                std::ifstream bakIn(bakPath, std::ios::binary);
+                backupContent.assign((std::istreambuf_iterator<char>(bakIn)), std::istreambuf_iterator<char>());
+            }
+            std::string sig = rs_utl::File::computeDataSignature(syndData);
+            bool saved = rs_eng::saveOriginalDataDirToResyndConf(syndData.string(), sig);
+            REQUIRE(saved == true);
+
+            // Read resynd.conf back to verify signature persisted under [Paths] while preserving [Game]
+            std::filesystem::path resyndConfPath;
+            REQUIRE(rs_utl::File::getResyndConfFullPath(resyndConfPath) == true);
+            rs_utl::ResyndConfig cfg;
+            REQUIRE(cfg.load(resyndConfPath) == true);
+            REQUIRE(cfg.getString("Paths", "data_signature") == sig);
+            REQUIRE(cfg.getString("Paths", "data_dir") == syndData.string());
+
+            // Verify modifying [Game] preserves [Paths] and vice-versa
+            cfg.setInt("Game", "sound_volume", 77);
+            REQUIRE(cfg.save(resyndConfPath) == true);
+            REQUIRE(rs_eng::saveOriginalDataDirToResyndConf(syndData.string(), sig) == true);
+
+            rs_utl::ResyndConfig cfgAfter;
+            REQUIRE(cfgAfter.load(resyndConfPath) == true);
+            REQUIRE(cfgAfter.getInt("Game", "sound_volume") == 77);
+            REQUIRE(cfgAfter.getString("Paths", "data_signature") == sig);
+
+            if (hadExisting) {
+                std::ofstream bakOut(bakPath, std::ios::binary | std::ios::trunc);
+                bakOut.write(backupContent.data(), static_cast<std::streamsize>(backupContent.size()));
+            }
+        }
+    }
+
     SECTION("sanitizeLoadout preserves AR weapons when data path has AR assets") {
         std::filesystem::path datadiskData = "C:/Games/Syndicate Plus/DATADISK/DATA";
         if (std::filesystem::exists(datadiskData) && rs_utl::File::hasAmericanRevoltData(datadiskData)) {
@@ -638,19 +628,6 @@ TEST_CASE("Original Data Structural Verification and Signature", "[data][verific
             REQUIRE(loadout.agents[0].weapons.size() == 4);
             REQUIRE(loadout.agents[1].weapons.size() == 1);
         }
-    }
-
-    SECTION("Round-trip serialization preserves Air Strike and Clone Shield") {
-        PlaytestLoadoutData loadout;
-        loadout.agents[0].weapons = { "airstrike", "cloneshield" };
-
-        auto entries = EditorConfig::loadoutDataToEntries(loadout);
-        PlaytestLoadoutData deserialized;
-        EditorConfig::entriesToLoadoutData(entries, deserialized);
-
-        REQUIRE(deserialized.agents[0].weapons.size() == 2);
-        REQUIRE(deserialized.agents[0].weapons[0] == "airstrike");
-        REQUIRE(deserialized.agents[0].weapons[1] == "cloneshield");
     }
 }
 
@@ -726,6 +703,45 @@ TEST_CASE("Entity Default Health Alignment With Campaign Missions", "[kernel][ed
         REQUIRE(guard.speed < agent.speed);
         REQUIRE(police.speed < agent.speed);
     }
+}
+
+TEST_CASE("Mission list sorting and formatting validation", "[editor][missions]") {
+    struct TestMission {
+        int id;
+        std::string name;
+    };
+
+    std::vector<TestMission> missions = {
+        {1, "WESTERN EUROPE"},
+        {2, "FAR EAST"},
+        {17, "ALASKA"},
+        {50, "CHINA"},
+        {37, "ATLANTIC ACCELERATOR"}
+    };
+
+    std::sort(missions.begin(), missions.end(), [](const TestMission &a, const TestMission &b) {
+        return a.name < b.name;
+    });
+
+    REQUIRE(missions[0].name == "ALASKA");
+    REQUIRE(missions[0].id == 17);
+    REQUIRE(std::format("{} ({})", missions[0].name, missions[0].id) == "ALASKA (17)");
+
+    REQUIRE(missions[1].name == "ATLANTIC ACCELERATOR");
+    REQUIRE(missions[1].id == 37);
+    REQUIRE(std::format("{} ({})", missions[1].name, missions[1].id) == "ATLANTIC ACCELERATOR (37)");
+
+    REQUIRE(missions[2].name == "CHINA");
+    REQUIRE(missions[2].id == 50);
+    REQUIRE(std::format("{} ({})", missions[2].name, missions[2].id) == "CHINA (50)");
+
+    REQUIRE(missions[3].name == "FAR EAST");
+    REQUIRE(missions[3].id == 2);
+    REQUIRE(std::format("{} ({})", missions[3].name, missions[3].id) == "FAR EAST (2)");
+
+    REQUIRE(missions[4].name == "WESTERN EUROPE");
+    REQUIRE(missions[4].id == 1);
+    REQUIRE(std::format("{} ({})", missions[4].name, missions[4].id) == "WESTERN EUROPE (1)");
 }
 
 

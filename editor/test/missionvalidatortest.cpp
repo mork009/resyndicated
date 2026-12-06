@@ -38,7 +38,7 @@
 #include "rs-kernel/model/objectivedesc.h"
 #include "rs-kernel/ia/behaviour.h"
 
-TEST_CASE("MissionValidator Collective Baseline & Boundary Tests", "[editor][validator]") {
+TEST_CASE("MissionValidator Collective Baseline & Boundary Tests", "[editor][validator][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -377,7 +377,7 @@ TEST_CASE("MissionValidator Collective Baseline & Boundary Tests", "[editor][val
     }
 }
 
-TEST_CASE("New Blank Canvas Mission Setup with 4 Squad Spawn Points Passes Validation", "[editor][validator]") {
+TEST_CASE("New Blank Canvas Mission Setup with 4 Squad Spawn Points Passes Validation", "[editor][validator][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -471,7 +471,7 @@ TEST_CASE("New Blank Canvas Mission Setup with 4 Squad Spawn Points Passes Valid
 
     misMgr.destroyMission();
 }
-TEST_CASE("MissionValidator - Faction Agent Capacity and Slot Allocation", "[validator][factions]") {
+TEST_CASE("MissionValidator - Faction Agent Capacity and Slot Allocation", "[validator][factions][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -550,7 +550,7 @@ TEST_CASE("MissionValidator - Faction Agent Capacity and Slot Allocation", "[val
     misMgr.destroyMission();
 }
 
-TEST_CASE("MissionValidator - Pedestrian Total Capacity (256) and Duplicate ID Detection", "[validator][capacity]") {
+TEST_CASE("MissionValidator - Pedestrian Total Capacity (256) and Duplicate ID Detection", "[validator][capacity][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -660,7 +660,7 @@ TEST_CASE("MissionValidator - Pedestrian Total Capacity (256) and Duplicate ID D
     misMgr.destroyMission();
 }
 
-TEST_CASE("MissionValidator Vehicle Dependencies and Route Step Validation", "[editor][validator][vehicle]") {
+TEST_CASE("MissionValidator Vehicle Dependencies and Route Step Validation", "[editor][validator][vehicle][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
@@ -758,7 +758,7 @@ TEST_CASE("MissionValidator Vehicle Dependencies and Route Step Validation", "[e
     misMgr.destroyMission();
 }
 
-TEST_CASE("MissionValidator flags AI Tactics consistency warnings", "[editor][validator][aitactics]") {
+TEST_CASE("MissionValidator flags AI Tactics consistency warnings", "[editor][validator][aitactics][requires-data]") {
     rs_eng::AppContext ctx;
     auto pSys = rs_eng::System::createSystem();
     initTestDataFolders();
