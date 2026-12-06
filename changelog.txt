@@ -1,3 +1,18 @@
+[1.2.0] - 2026-12-05
+- **New Features & Audio Improvements**:
+  - Added a native **Audio** menu bar entry (Windows & macOS) with **Sound Volume** and **Music Volume** controls (`Increase (+10%)`, `Decrease (-10%)`, and `0%`–`100%` presets) plus `Mute Sound` (`F10`) and `Mute Music` (`F9`) toggles synchronized with hotkeys and `--noaudio`.
+  - Persisted sound volume (`sound_volume`), music volume (`music_volume`), sound mute (`sound_muted`), and music mute (`music_muted`) independently in `resynd.conf` across restarts, added a fading on-screen audio status overlay whenever volume or mute states change, and fixed main-keyboard (`+`/`=`/`-`) and paused-gameplay hotkey handling.
+  - Renamed the `-n, --nosound` CLI flag to `-n, --noaudio` (and updated the Mission Editor playtest `Disable Audio` option) to make clear that it disables both sound effects and music.
+  - Added the **Invulnerability** cheat toggle under `Debug -> Cheats` to protect player agents from dying—including against one-hit weapons—while preserving normal weapon mechanics, and separated it from one-shot cheats (`Apply All Campaign Cheats`).
+  - Persisted game window Size (`window_width`, `window_height`) and Map Zoom (`map_zoom`) selections in `resynd.conf` across restarts.
+- **Editor & Gameplay Fixes**:
+  - Moved `Allow Panning While Paused` from `resynd.conf` to the game's `Debug` menu (disabled by default).
+  - Defaulted the Mission Properties briefing language selector in the Mission Editor to English.
+  - Gated Tracy profiler instrumentation behind `ENABLE_TRACY` (default `OFF`) so normal Debug and Release builds do not open network sockets or trigger OS firewall prompts on launch.
+- **Build & Test Organization**:
+  - Updated Windows release archive naming to include `-win-` (`ReSyndicated-<version>-win-x64.zip`).
+  - Reorganized Catch2 unit test suites into dedicated module directories (`utils/test`, `engine/test`, `kernel/test`, `game/test`, `editor/test`) and expanded zero-asset CI test coverage.
+
 [1.1.0] - 2026-11-29
 - Implemented full runtime parity for all original enemy faction AI tactic modes: Agent Commands (Move/Drive, Follow/Escort, Board/Exit Vehicle, Holster, IPA Boost), Plant Time Bomb, Eliminate Faction, Split/Regroup Squad, Self-Destruct, Wait / Proximity Trigger (timed and 15-tile alert perimeter), Assassinate Target, Persuade Target, and Destroy Vehicle.
 - Added authentic mission-header enemy squad loadout assignment (cyberware tier 0–3, research-scaled and fixed primary weapons, American Revolt random heavy weapons, Time Bomb, and Persuadertron), AI evaluation cadence, enemy target retaliation/line-of-fire filtering, and aligned Wait / Proximity cadence timing with the original game.

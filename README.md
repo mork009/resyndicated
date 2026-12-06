@@ -282,8 +282,8 @@ Saved games are stored in `%USERPROFILE%\.resynd\save\` on Windows or `~/.resynd
   * **Music Volume**: `Increase (+10%)` (`Shift +`), `Decrease (-10%)` (`Shift -`), presets (`100%`, `75%`, `50%`, `25%`, `0%`)
   * `Mute Music` (`F9`)
 * **Debug**:
-  * **Cheats**: `Invulnerability`, `Infinite Ammo`, `Money`, `Reveal Map`, `Quick Kill`
-  * `Show Coordinates`, `Show Agent Paths`, `Show Stats`
+  * `Show Tile Coordinates`, `Show Agent Paths`, `Show Stats`, `Allow Panning While Paused`
+  * **Cheats**: `Invulnerability`, `Apply All Campaign Cheats`, `Play Any Mission`, `Add Max Funds ($100M)`, `Unlock All Weapons & Upgrades`, `Equip All V3 Upgrades`, `Equip Top Weapons & Items`
 * **Help**: `About`
 
 ### Global Audio Controls
