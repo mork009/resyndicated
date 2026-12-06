@@ -364,6 +364,7 @@ bool RSTextureSDL::getColorFromPalette(const int index, rs_eng::RSColor& color) 
 void RSTextureSDL::setColorModulation( rs_eng::RSColor color ) {
     // Modulate texture
     SDL_SetTextureColorMod(pTexture_, color.r, color.g, color.b);
+    SDL_SetTextureAlphaMod(pTexture_, color.a);
 }
 
 }

@@ -4,6 +4,8 @@
 #include <cmath>
 #include "game_menu_macos.h"
 #include "sdl/system_sdl.h"
+#include "rs-engine/sound/musicmanager.h"
+#include "rs-engine/sound/soundmanager.h"
 #include "rs-engine/ui/settings_dialog.h"
 
 using rs_eng::SystemSDL;
@@ -47,6 +49,33 @@ using rs_eng::SystemSDL;
     else if (tag == 5003) checked = self.system->getShowStats();
     else if (tag == 5004) checked = self.system->getAllowPausePanning();
     else if (tag == 3007) checked = self.system->getInvulnerability();
+    else if (tag == rs_eng::kMenuCmdSoundVolUp || tag == rs_eng::kMenuCmdSoundVolDown ||
+             tag == rs_eng::kMenuCmdSoundMute ||
+             (tag >= rs_eng::kMenuCmdSoundPreset0 && tag <= rs_eng::kMenuCmdSoundPreset100)) {
+        const rs_eng::SoundManager *snd = rs_eng::SoundManager::singletonPtr();
+        enabled = (snd != nullptr && !snd->isDisabled());
+        if (enabled) {
+            if (tag == rs_eng::kMenuCmdSoundMute) {
+                checked = snd->isMuted();
+            } else if (tag >= rs_eng::kMenuCmdSoundPreset0 && tag <= rs_eng::kMenuCmdSoundPreset100) {
+                const int targetPct = static_cast<int>(tag - rs_eng::kMenuCmdSoundPreset0) * 25;
+                checked = !snd->isMuted() && (snd->getVolumePercent() == targetPct);
+            }
+        }
+    } else if (tag == rs_eng::kMenuCmdMusicVolUp || tag == rs_eng::kMenuCmdMusicVolDown ||
+               tag == rs_eng::kMenuCmdMusicMute ||
+               (tag >= rs_eng::kMenuCmdMusicPreset0 && tag <= rs_eng::kMenuCmdMusicPreset100)) {
+        const rs_eng::MusicManager *mus = rs_eng::MusicManager::singletonPtr();
+        enabled = (mus != nullptr && !mus->isDisabled());
+        if (enabled) {
+            if (tag == rs_eng::kMenuCmdMusicMute) {
+                checked = mus->isMuted();
+            } else if (tag >= rs_eng::kMenuCmdMusicPreset0 && tag <= rs_eng::kMenuCmdMusicPreset100) {
+                const int targetPct = static_cast<int>(tag - rs_eng::kMenuCmdMusicPreset0) * 25;
+                checked = !mus->isMuted() && (mus->getVolumePercent() == targetPct);
+            }
+        }
+    }
     item.state = checked ? NSControlStateValueOn : NSControlStateValueOff;
     return enabled;
 }
@@ -98,6 +127,29 @@ void *installMacGameMenus(SystemSDL *system, SDL_Window *window) {
     [controller add:@"2×" command:4003 key:@"" to:zoom];
     [controller add:@"Custom Zoom…" command:4004 key:@"" to:zoom];
     [controller add:@"Full Screen" command:2005 key:@"" to:view];
+
+    NSMenu *audio = [controller submenu:@"Audio" inMenu:bar];
+    NSMenu *soundVol = [controller submenu:@"Sound Volume" inMenu:audio];
+    [controller add:@"Increase (+10%)" command:kMenuCmdSoundVolUp key:@"" to:soundVol];
+    [controller add:@"Decrease (-10%)" command:kMenuCmdSoundVolDown key:@"" to:soundVol];
+    [soundVol addItem:[NSMenuItem separatorItem]];
+    [controller add:@"100%" command:kMenuCmdSoundPreset100 key:@"" to:soundVol];
+    [controller add:@"75%" command:kMenuCmdSoundPreset75 key:@"" to:soundVol];
+    [controller add:@"50%" command:kMenuCmdSoundPreset50 key:@"" to:soundVol];
+    [controller add:@"25%" command:kMenuCmdSoundPreset25 key:@"" to:soundVol];
+    [controller add:@"0%" command:kMenuCmdSoundPreset0 key:@"" to:soundVol];
+    [controller add:@"Mute Sound" command:kMenuCmdSoundMute key:@"" to:audio];
+    [audio addItem:[NSMenuItem separatorItem]];
+    NSMenu *musicVol = [controller submenu:@"Music Volume" inMenu:audio];
+    [controller add:@"Increase (+10%)" command:kMenuCmdMusicVolUp key:@"" to:musicVol];
+    [controller add:@"Decrease (-10%)" command:kMenuCmdMusicVolDown key:@"" to:musicVol];
+    [musicVol addItem:[NSMenuItem separatorItem]];
+    [controller add:@"100%" command:kMenuCmdMusicPreset100 key:@"" to:musicVol];
+    [controller add:@"75%" command:kMenuCmdMusicPreset75 key:@"" to:musicVol];
+    [controller add:@"50%" command:kMenuCmdMusicPreset50 key:@"" to:musicVol];
+    [controller add:@"25%" command:kMenuCmdMusicPreset25 key:@"" to:musicVol];
+    [controller add:@"0%" command:kMenuCmdMusicPreset0 key:@"" to:musicVol];
+    [controller add:@"Mute Music" command:kMenuCmdMusicMute key:@"" to:audio];
 
     NSMenu *debug = [controller submenu:@"Debug" inMenu:bar];
     [controller add:@"Show Tile Coordinates" command:5001 key:@"" to:debug];

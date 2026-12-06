@@ -222,7 +222,10 @@ ReSyndicated stores all persistent settings in a single shared configuration fil
   * `test_data`: (`true`/`false`) Forces deep structural verification of data assets on launch.
   * `language`: Language selector (`0` = OS locale, `1` = French, `2` = Italian, `3` = German, `4` = English).
   * `save_data_dir`: Custom directory path for save game files.
-  * `sound_volume`: Global sound effects volume level (`0` to `128`).
+  * `sound_volume`: Global sound effects volume level (`0` to `128`, default: `100`).
+  * `music_volume`: Global music volume level (`0` to `128`, default: `100`).
+  * `sound_muted`: (`true`/`false`) Whether sound effects start muted (default: `false`).
+  * `music_muted`: (`true`/`false`) Whether music starts muted (default: `false`).
   * `time_for_click`: Timeout (ms) to distinguish between click and drag events (default: `80`).
   * `menu_animation_speed`: UI animation speed multiplier (default: `1.5`, set to `1.0` for original speed).
   * `window_width`: Saved game window width in pixels (default: `640`).
@@ -246,7 +249,7 @@ Saved games are stored in `%USERPROFILE%\.resynd\save\` on Windows or `~/.resynd
 | `-u`   | `--conf`         | `<path>`   | Specify directory path containing `resynd.conf` configuration file.                           |
 | `-d`   | `--data`         | `<path>`   | Specify directory path containing original Syndicate data files.                              |
 | —      | `--settings`     | None       | Open graphics and data path setup dialog on launch.                                           |
-| `-n`   | `--nosound`      | None       | Disable all audio and music playback.                                                         |
+| `-n`   | `--noaudio`      | None       | Disable all sound and music playback.                                                         |
 | `-f`   | `--fullscreen`   | None       | Start the game in fullscreen mode.                                                            |
 | `-m`   | `--mission`      | `<id>`     | Jump directly to specified campaign mission briefing (1–50).                                  |
 | `-c`   | `--cheat`        | `<codes>`  | Enable colon-separated list of active cheat codes at launch.                                  |
@@ -273,6 +276,11 @@ Saved games are stored in `%USERPROFILE%\.resynd\save\` on Windows or `~/.resynd
 * **File**: `Settings...` (Configure data path and options), `Exit`
 * **View -> Size**: Window scaling factors `1x` (640×480), `2x` (1280×960), `3x` (1920×1440), `4x` (2560×1920), `Fullscreen` (`F11`)
 * **View -> Zoom**: Map zoom levels from `0.25x` to `4.0x`
+* **Audio**:
+  * **Sound Volume**: `Increase (+10%)` (`+`), `Decrease (-10%)` (`-`), presets (`100%`, `75%`, `50%`, `25%`, `0%`)
+  * `Mute Sound` (`F10`)
+  * **Music Volume**: `Increase (+10%)` (`Shift +`), `Decrease (-10%)` (`Shift -`), presets (`100%`, `75%`, `50%`, `25%`, `0%`)
+  * `Mute Music` (`F9`)
 * **Debug**:
   * **Cheats**: `Invulnerability`, `Infinite Ammo`, `Money`, `Reveal Map`, `Quick Kill`
   * `Show Coordinates`, `Show Agent Paths`, `Show Stats`

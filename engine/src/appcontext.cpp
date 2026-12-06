@@ -43,7 +43,10 @@ AppContext::AppContext() {
     playIntro_ = true;
     language_ = NULL;
     curr_language_ = ENGLISH;
-    soundVolume_ = 0;
+    soundVolume_ = 100;
+    musicVolume_ = 100;
+    soundMuted_ = false;
+    musicMuted_ = false;
     menu_animation_speed_ = 1.5;
     pause_panning_ = false;
     window_width_ = 0;
@@ -98,7 +101,10 @@ void AppContext::readOrCreateResyndConf(const std::string& confFolder) {
 
     playIntro_ = cfg.getBool("Game", "play_intro", true);
     test_files_ = cfg.getBool("Game", "test_data", true);
-    soundVolume_ = cfg.getInt("Game", "sound_volume", 100);
+    soundVolume_ = std::clamp(cfg.getInt("Game", "sound_volume", 100), 0, 128);
+    musicVolume_ = std::clamp(cfg.getInt("Game", "music_volume", 100), 0, 128);
+    soundMuted_ = cfg.getBool("Game", "sound_muted", false);
+    musicMuted_ = cfg.getBool("Game", "music_muted", false);
     const int languageID = cfg.getInt("Game", "language", 0);
     time_for_click_ = cfg.getUInt("Game", "time_for_click", 80u);
     menu_animation_speed_ = cfg.getDouble("Game", "menu_animation_speed", 1.5);
@@ -136,6 +142,9 @@ void AppContext::readOrCreateResyndConf(const std::string& confFolder) {
         cfg.setInt("Game", "language", languageID);
         cfg.setString("Game", "save_data_dir", saveDataDir);
         cfg.setInt("Game", "sound_volume", soundVolume_);
+        cfg.setInt("Game", "music_volume", musicVolume_);
+        cfg.setBool("Game", "sound_muted", soundMuted_);
+        cfg.setBool("Game", "music_muted", musicMuted_);
         cfg.setUInt("Game", "time_for_click", time_for_click_);
         cfg.setDouble("Game", "menu_animation_speed", menu_animation_speed_);
         cfg.setInt("Game", "window_width", window_width_ > 0 ? window_width_ : rs_eng::kScreenWidth);
@@ -240,18 +249,85 @@ void AppContext::deactivateTestFlag() {
 
 /*!
  * Update the sound_volume parameter in the config file 
- * @param volume new volume. Must greater or equal zero
+ * @param volume new volume. Clamped to [0, 128]
  */
 void AppContext::updateSoundVolume(int volume) {
     if (volume < 0) {
         return;
     }
+    volume = std::clamp(volume, 0, 128);
+    soundVolume_ = volume;
+
     std::filesystem::path confPath;
     rs_utl::File::getResyndConfFullPath(confPath);
-    LOG(Log::k_FLG_IO, "AppContext", "updateSoundVolume", ("Updating sound volume to %d in %s", volume, confPath.c_str()))
+    if (confPath.empty()) {
+        return;
+    }
+    LOG(Log::k_FLG_IO, "AppContext", "updateSoundVolume", ("Updating sound volume to %d in %s", volume, confPath.string().c_str()))
     rs_utl::ResyndConfig cfg;
     cfg.load(confPath);
     cfg.setInt("Game", "sound_volume", volume);
+    cfg.save(confPath);
+}
+
+/*!
+ * Update the music_volume parameter in the config file 
+ * @param volume new volume. Clamped to [0, 128]
+ */
+void AppContext::updateMusicVolume(int volume) {
+    if (volume < 0) {
+        return;
+    }
+    volume = std::clamp(volume, 0, 128);
+    musicVolume_ = volume;
+
+    std::filesystem::path confPath;
+    rs_utl::File::getResyndConfFullPath(confPath);
+    if (confPath.empty()) {
+        return;
+    }
+    LOG(Log::k_FLG_IO, "AppContext", "updateMusicVolume", ("Updating music volume to %d in %s", volume, confPath.string().c_str()))
+    rs_utl::ResyndConfig cfg;
+    cfg.load(confPath);
+    cfg.setInt("Game", "music_volume", volume);
+    cfg.save(confPath);
+}
+
+/*!
+ * Update the sound_muted parameter in the config file
+ * @param muted true if sound effects are muted
+ */
+void AppContext::updateSoundMuted(bool muted) {
+    soundMuted_ = muted;
+
+    std::filesystem::path confPath;
+    rs_utl::File::getResyndConfFullPath(confPath);
+    if (confPath.empty()) {
+        return;
+    }
+    LOG(Log::k_FLG_IO, "AppContext", "updateSoundMuted", ("Updating sound_muted to %d in %s", muted ? 1 : 0, confPath.string().c_str()))
+    rs_utl::ResyndConfig cfg;
+    cfg.load(confPath);
+    cfg.setBool("Game", "sound_muted", muted);
+    cfg.save(confPath);
+}
+
+/*!
+ * Update the music_muted parameter in the config file
+ * @param muted true if music is muted
+ */
+void AppContext::updateMusicMuted(bool muted) {
+    musicMuted_ = muted;
+
+    std::filesystem::path confPath;
+    rs_utl::File::getResyndConfFullPath(confPath);
+    if (confPath.empty()) {
+        return;
+    }
+    LOG(Log::k_FLG_IO, "AppContext", "updateMusicMuted", ("Updating music_muted to %d in %s", muted ? 1 : 0, confPath.string().c_str()))
+    rs_utl::ResyndConfig cfg;
+    cfg.load(confPath);
+    cfg.setBool("Game", "music_muted", muted);
     cfg.save(confPath);
 }
 

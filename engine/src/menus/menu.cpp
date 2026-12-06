@@ -332,6 +332,44 @@ void Menu::keyEvent(RS_Key key)
         if (pCaptureInput_->handleKey(key)) {
             return;
         }
+    } else {
+        if (key.keyCode == rs_eng::kKeyCode_F9) { // Music Control
+            g_MusicMgr.toggleMusic();
+            if (menu_manager_) {
+                menu_manager_->showAudioOverlay(true);
+            }
+            return;
+        } else if (key.keyCode == rs_eng::kKeyCode_F10) { // Sound Control
+            g_SoundMgr.toggleSound();
+            if (menu_manager_) {
+                menu_manager_->showAudioOverlay(false);
+            }
+            return;
+        } else if (key.keyCode == rs_eng::kKeyCode_Plus) {
+            // Shift + '+' is for music, '+' is for sound
+            const bool forMusic = g_System.isKeyModStatePressed(rs_eng::KMD_SHIFT);
+            if (forMusic) {
+                g_MusicMgr.increaseVolume();
+            } else {
+                g_SoundMgr.increaseVolume();
+            }
+            if (menu_manager_) {
+                menu_manager_->showAudioOverlay(forMusic);
+            }
+            return;
+        } else if (key.keyCode == rs_eng::kKeyCode_Minus) {
+            // Shift + '-' is for music, '-' is for sound
+            const bool forMusic = g_System.isKeyModStatePressed(rs_eng::KMD_SHIFT);
+            if (forMusic) {
+                g_MusicMgr.decreaseVolume();
+            } else {
+                g_SoundMgr.decreaseVolume();
+            }
+            if (menu_manager_) {
+                menu_manager_->showAudioOverlay(forMusic);
+            }
+            return;
+        }
     }
 
     if (!paused_) {
@@ -351,24 +389,6 @@ void Menu::keyEvent(RS_Key key)
         // Pressing Escape changes the current menu to its parent(like a back)
         if (key.keyCode == kKeyCode_Escape) {
             menu_manager_->gotoMenu(parentId_);
-        } else if (key.keyCode == rs_eng::kKeyCode_F9) { // Music Control
-            g_MusicMgr.toggleMusic();
-        } else if (key.keyCode == rs_eng::kKeyCode_F10) { // Sound Control
-            g_SoundMgr.toggleSound();
-        } else if (key.keyCode == rs_eng::kKeyCode_Plus) {
-            // Shift + '+' is for music, '+' is for sound
-            if (g_System.isKeyModStatePressed(rs_eng::KMD_SHIFT)) {
-                g_MusicMgr.increaseVolume();
-            } else {
-                g_SoundMgr.increaseVolume();
-            }
-        } else if (key.keyCode == rs_eng::kKeyCode_Minus) {
-            // Shift + '-' is for music, '-' is for sound
-            if (g_System.isKeyModStatePressed(rs_eng::KMD_SHIFT)) {
-                g_MusicMgr.decreaseVolume();
-            } else {
-                g_SoundMgr.decreaseVolume();
-            }
         }
     }
 }

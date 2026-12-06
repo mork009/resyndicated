@@ -30,7 +30,12 @@
 #include <format>
 
 #include "rs-engine/appcontext.h"
+#include "rs-engine/base_app.h"
 #include "rs-engine/enginecommon.h"
+#include "rs-engine/menus/menumanager.h"
+#include "rs-engine/sound/audio.h"
+#include "rs-engine/sound/musicmanager.h"
+#include "rs-engine/sound/soundmanager.h"
 #include "rs-utils/io/file.h"
 
 // Test helper to validate scale checking logic independently of display hardware
@@ -269,5 +274,305 @@ TEST_CASE("AppContext pause panning and window/zoom persistence", "[engine][appc
         REQUIRE(reloaded.getWindowHeight() == 960);
         REQUIRE(reloaded.getMapZoom() == Catch::Approx(1.5));
         REQUIRE_FALSE(reloaded.isPausePanningAllowed());
+    }
+
+    SECTION("Audio volume and mute states default, clamp, and persist across restarts") {
+        {
+            std::ofstream out(env.confDir / "resynd.conf");
+            out << "[Game]\nlanguage = 4\n";
+        }
+
+        {
+            rs_eng::AppContext ctx;
+            ctx.readConfiguration(env.confDir.string());
+            REQUIRE(ctx.getSoundVolume() == 100);
+            REQUIRE(ctx.getMusicVolume() == 100);
+            REQUIRE_FALSE(ctx.isSoundMuted());
+            REQUIRE_FALSE(ctx.isMusicMuted());
+
+            ctx.updateSoundVolume(200);
+            ctx.updateMusicVolume(40);
+            ctx.updateSoundMuted(true);
+            ctx.updateMusicMuted(true);
+
+            REQUIRE(ctx.getSoundVolume() == 128);
+            REQUIRE(ctx.getMusicVolume() == 40);
+            REQUIRE(ctx.isSoundMuted());
+            REQUIRE(ctx.isMusicMuted());
+
+            // Negative volume must be ignored
+            ctx.updateSoundVolume(-5);
+            REQUIRE(ctx.getSoundVolume() == 128);
+        }
+
+        rs_eng::AppContext reloaded;
+        reloaded.readConfiguration(env.confDir.string());
+        REQUIRE(reloaded.getSoundVolume() == 128);
+        REQUIRE(reloaded.getMusicVolume() == 40);
+        REQUIRE(reloaded.isSoundMuted());
+        REQUIRE(reloaded.isMusicMuted());
+    }
+}
+
+namespace {
+class MockAudio : public rs_eng::Audio {
+public:
+    bool init(EFrequency, EFormat, EChannel, int) override { initialized_ = true; return true; }
+    bool isInitialized() override { return initialized_; }
+    bool quit() override { initialized_ = false; return true; }
+    int getMaxVolume() override { return 128; }
+    void setMusicVolume(int volume) override { musicVol_ = volume; }
+    int getMusicVolume() override { return musicVol_; }
+    void setSoundVolume(int volume, int) override { soundVol_ = volume; }
+    int getSoundVolume(int) override { return soundVol_; }
+    void stopSound(int) override {}
+    std::unique_ptr<rs_eng::Sound> createSound() override { return nullptr; }
+    bool openFile(std::string) override { return false; }
+    void playMusic(int, bool) override {}
+    void stopMusic() override {}
+    void pauseMusic() override {}
+    void resumeMusic() override {}
+
+    bool initialized_ = true;
+    int soundVol_ = 0;
+    int musicVol_ = 0;
+};
+} // namespace
+
+TEST_CASE("SoundManager and MusicManager persist volume and mute state across restarts", "[engine][audio]") {
+    namespace fs = std::filesystem;
+
+    const fs::path rootDir = fs::temp_directory_path() / "resynd_engine_audio_test";
+    std::error_code ec;
+    fs::remove_all(rootDir, ec);
+    const fs::path confDir = rootDir / "conf";
+    const fs::path emptyOrigDir = rootDir / "orig";
+    fs::create_directories(confDir);
+    fs::create_directories(emptyOrigDir);
+    fs::create_directories(rootDir / "data" / "ref");
+    fs::create_directories(rootDir / "data" / "lang");
+    std::ofstream(rootDir / "data" / "ref" / "characters.dat") << "";
+    std::ofstream(rootDir / "data" / "lang" / "english.lng") << "TEST = ok\n";
+
+    const fs::path origCwd = fs::current_path();
+    fs::current_path(rootDir);
+
+    struct CleanupGuard {
+        fs::path origCwd;
+        fs::path rootDir;
+        ~CleanupGuard() {
+            std::error_code e;
+            fs::current_path(origCwd, e);
+            fs::remove_all(rootDir, e);
+            rs_utl::File::getOrCreateUserConfFolder("");
+        }
+    } cleanup{origCwd, rootDir};
+
+    {
+        std::ofstream out(confDir / "resynd.conf");
+        out << "[Paths]\ndata_dir = " << emptyOrigDir.string() << "\n"
+            << "[Game]\nlanguage = 4\n";
+    }
+
+    SECTION("Volume and mute transitions persist and restore cleanly") {
+        MockAudio audio;
+        {
+            rs_eng::AppContext ctx;
+            ctx.readConfiguration(confDir.string());
+            rs_eng::SoundManager snd;
+            rs_eng::MusicManager mus;
+            snd.initialize(&audio, false, false);
+            mus.initialize(false, &audio);
+
+            REQUIRE(snd.getSavedVolume() == 100);
+            REQUIRE(snd.getVolume() == 100);
+            REQUIRE_FALSE(snd.isMuted());
+            REQUIRE(mus.getSavedVolume() == 100);
+            REQUIRE(mus.getVolume() == 100);
+            REQUIRE_FALSE(mus.isMuted());
+
+            // Decrease sound and mute it; lowering while muted updates saved volume without unmuting
+            snd.decreaseVolume(10); // 100 - 12 = 88
+            REQUIRE(snd.getSavedVolume() == 88);
+            REQUIRE(snd.getVolume() == 88);
+
+            snd.toggleSound();
+            REQUIRE(snd.isMuted());
+            REQUIRE(snd.getVolume() == 0);
+            REQUIRE(snd.getSavedVolume() == 88);
+
+            snd.decreaseVolume(10); // 88 - 12 = 76, remains muted
+            REQUIRE(snd.isMuted());
+            REQUIRE(snd.getVolume() == 0);
+            REQUIRE(snd.getSavedVolume() == 76);
+
+            // Mute music, then increaseVolume -> must unmute and raise saved volume
+            mus.toggleMusic();
+            REQUIRE(mus.isMuted());
+            REQUIRE(mus.getVolume() == 0);
+            mus.increaseVolume(10); // 100 + 12 = 112, unmuted
+            REQUIRE_FALSE(mus.isMuted());
+            REQUIRE(mus.getSavedVolume() == 112);
+            REQUIRE(mus.getVolume() == 112);
+        }
+
+        // Simulate restart: new AppContext, MockAudio, SoundManager, MusicManager
+        {
+            MockAudio audio2;
+            rs_eng::AppContext ctx2;
+            ctx2.readConfiguration(confDir.string());
+            {
+                rs_eng::SoundManager snd2;
+                rs_eng::MusicManager mus2;
+                snd2.initialize(&audio2, false, false);
+                mus2.initialize(false, &audio2);
+
+                REQUIRE(snd2.isMuted());
+                REQUIRE(snd2.getSavedVolume() == 76);
+                REQUIRE(snd2.getVolume() == 0);
+                REQUIRE_FALSE(mus2.isMuted());
+                REQUIRE(mus2.getSavedVolume() == 112);
+                REQUIRE(mus2.getVolume() == 112);
+
+                // Unmuting after restart restores saved volume (76)
+                snd2.toggleSound();
+                REQUIRE_FALSE(snd2.isMuted());
+                REQUIRE(snd2.getVolume() == 76);
+            }
+
+            // Disabled mode (--noaudio) must not overwrite saved resynd.conf settings
+            {
+                MockAudio audio3;
+                rs_eng::SoundManager sndDisabled;
+                rs_eng::MusicManager musDisabled;
+                sndDisabled.initialize(&audio3, true, false);
+                musDisabled.initialize(true, &audio3);
+                sndDisabled.toggleSound();
+                musDisabled.toggleMusic();
+                sndDisabled.increaseVolume(10);
+                musDisabled.decreaseVolume(10);
+            }
+        }
+
+        rs_eng::AppContext ctx3;
+        ctx3.readConfiguration(confDir.string());
+        REQUIRE(ctx3.getSoundVolume() == 76);
+        REQUIRE_FALSE(ctx3.isSoundMuted());
+        REQUIRE(ctx3.getMusicVolume() == 112);
+        REQUIRE_FALSE(ctx3.isMusicMuted());
+    }
+
+    SECTION("Volume percentage presets map cleanly, unmute when non-zero, and persist") {
+        {
+            MockAudio audio;
+            rs_eng::AppContext ctx;
+            ctx.readConfiguration(confDir.string());
+            rs_eng::SoundManager snd;
+            rs_eng::MusicManager mus;
+            snd.initialize(&audio, false, false);
+            mus.initialize(false, &audio);
+
+            const struct { int pct; int expectedVol; } cases[] = {
+                { 0, 0 }, { 25, 32 }, { 50, 64 }, { 75, 96 }, { 100, 128 }
+            };
+            for (const auto &c : cases) {
+                snd.setVolumePercent(c.pct);
+                REQUIRE(snd.getSavedVolume() == c.expectedVol);
+                REQUIRE(snd.getVolumePercent() == c.pct);
+
+                mus.setVolumePercent(c.pct);
+                REQUIRE(mus.getSavedVolume() == c.expectedVol);
+                REQUIRE(mus.getVolumePercent() == c.pct);
+            }
+
+            // Clamping out-of-range percentages
+            snd.setVolumePercent(-20);
+            REQUIRE(snd.getSavedVolume() == 0);
+            REQUIRE(snd.getVolumePercent() == 0);
+            snd.setVolumePercent(150);
+            REQUIRE(snd.getSavedVolume() == 128);
+            REQUIRE(snd.getVolumePercent() == 100);
+
+            // Setting 0% while muted preserves muted state
+            snd.toggleSound();
+            REQUIRE(snd.isMuted());
+            snd.setVolumePercent(0);
+            REQUIRE(snd.isMuted());
+            REQUIRE(snd.getSavedVolume() == 0);
+            REQUIRE(snd.getVolume() == 0);
+
+            // Non-zero preset unmutes and applies exact volume
+            snd.setVolumePercent(75);
+            REQUIRE_FALSE(snd.isMuted());
+            REQUIRE(snd.getSavedVolume() == 96);
+            REQUIRE(snd.getVolume() == 96);
+
+            mus.toggleMusic();
+            REQUIRE(mus.isMuted());
+            mus.setVolumePercent(50);
+            REQUIRE_FALSE(mus.isMuted());
+            REQUIRE(mus.getSavedVolume() == 64);
+            REQUIRE(mus.getVolume() == 64);
+        }
+
+        rs_eng::AppContext reloaded;
+        reloaded.readConfiguration(confDir.string());
+        REQUIRE(reloaded.getSoundVolume() == 96);
+        REQUIRE_FALSE(reloaded.isSoundMuted());
+        REQUIRE(reloaded.getMusicVolume() == 64);
+        REQUIRE_FALSE(reloaded.isMusicMuted());
+    }
+}
+
+TEST_CASE("MenuManager audio overlay fade calculation", "[engine][audio]") {
+    REQUIRE(rs_eng::MenuManager::computeAudioOverlayAlpha(0) == 0);
+    REQUIRE(rs_eng::MenuManager::computeAudioOverlayAlpha(rs_eng::MenuManager::kAudioOverlayDurationMs) == 255);
+    REQUIRE(rs_eng::MenuManager::computeAudioOverlayAlpha(rs_eng::MenuManager::kAudioOverlayFadeMs) == 255);
+
+    const uint8_t midAlpha = rs_eng::MenuManager::computeAudioOverlayAlpha(rs_eng::MenuManager::kAudioOverlayFadeMs / 2);
+    REQUIRE(midAlpha > 0);
+    REQUIRE(midAlpha < 255);
+
+    uint8_t prev = 0;
+    for (uint32_t ms = 0; ms <= rs_eng::MenuManager::kAudioOverlayDurationMs; ms += 100) {
+        const uint8_t a = rs_eng::MenuManager::computeAudioOverlayAlpha(ms);
+        REQUIRE(a >= prev);
+        prev = a;
+    }
+}
+
+TEST_CASE("CliParam recognizes -n and --noaudio and rejects --nosound", "[engine][cli]") {
+    SECTION("Default without audio flag") {
+        rs_eng::CliParam param;
+        char arg0[] = "resynd_game";
+        char *argv[] = { arg0 };
+        REQUIRE(param.parseCommandLine(1, argv) == 0);
+        REQUIRE_FALSE(param.isAudioDisabled());
+    }
+
+    SECTION("Short flag -n disables audio") {
+        rs_eng::CliParam param;
+        char arg0[] = "resynd_game";
+        char arg1[] = "-n";
+        char *argv[] = { arg0, arg1 };
+        REQUIRE(param.parseCommandLine(2, argv) == 0);
+        REQUIRE(param.isAudioDisabled());
+    }
+
+    SECTION("Long flag --noaudio disables audio") {
+        rs_eng::CliParam param;
+        char arg0[] = "resynd_game";
+        char arg1[] = "--noaudio";
+        char *argv[] = { arg0, arg1 };
+        REQUIRE(param.parseCommandLine(2, argv) == 0);
+        REQUIRE(param.isAudioDisabled());
+    }
+
+    SECTION("Legacy --nosound is rejected") {
+        rs_eng::CliParam param;
+        char arg0[] = "resynd_game";
+        char arg1[] = "--nosound";
+        char *argv[] = { arg0, arg1 };
+        REQUIRE(param.parseCommandLine(2, argv) == 1);
     }
 }

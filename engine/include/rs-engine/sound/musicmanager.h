@@ -81,8 +81,20 @@ public:
 
     //! Sets the music volume to the given level
     void setVolume(int volume);
-    //! Returns the current volume
+    //! Sets the music volume to the given percentage (0-100), unmuting if non-zero
+    void setVolumePercent(int percentage);
+    //! Returns the current effective volume
     int getVolume();
+    //! Returns the configured unmuted volume level
+    int getSavedVolume() const { return savedVolume_; }
+    //! Returns the configured unmuted volume as a percentage (0-100)
+    int getVolumePercent() const;
+    //! Returns the maximum volume supported by the audio backend
+    int getMaxVolume() const;
+    //! Returns whether music is muted
+    bool isMuted() const { return muted_; }
+    //! Returns whether music playback is disabled
+    bool isDisabled() const { return disabled_; }
     //! Increase volume with the given percentage (0-100)
     int increaseVolume(int percentage = 10);
     //! Decrease volume with the given percentage (0-100)
@@ -92,6 +104,7 @@ public:
 
 protected:
     bool isAudioInitialized();
+    bool canUseAudio();
 
 protected:
     //! store the current loaded file
@@ -99,10 +112,11 @@ protected:
     //! store the currently playing song
     MusicSong currentSong_;
     /*!
-    * Saves the volume level before a mute so
-    * we can restore it after a unmute.
+    * Saves the configured music volume level so
+    * we can restore it after an unmute or restart.
     */
-    int volumeBeforeMute_;
+    int savedVolume_;
+    bool muted_;
     bool disabled_;
     Audio* audio_;
 };

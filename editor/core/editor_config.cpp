@@ -402,7 +402,7 @@ bool EditorConfig::loadLoadoutConfig(PlaytestLoadoutData &data) {
         if (kv.first == "window_scale") data.launch.windowScale = std::atoi(kv.second.c_str());
         else if (kv.first == "map_zoom") data.launch.mapZoom = static_cast<float>(std::atof(kv.second.c_str()));
         else if (kv.first == "fullscreen") data.launch.fullscreen = (kv.second == "1" || kv.second == "true");
-        else if (kv.first == "no_sound") data.launch.noSound = (kv.second == "1" || kv.second == "true");
+        else if (kv.first == "no_audio") data.launch.noAudio = (kv.second == "1" || kv.second == "true");
         else if (kv.first == "log_option") data.launch.logOption = kv.second;
         else if (kv.first == "custom_log_flags") data.launch.customLogFlags = kv.second;
         else if (kv.first == "show_coordinates") data.launch.showCoordinates = (kv.second == "1" || kv.second == "true");
@@ -424,7 +424,7 @@ bool EditorConfig::saveLoadoutConfig(const PlaytestLoadoutData &data) {
         { "window_scale", std::to_string(data.launch.windowScale) },
         { "map_zoom", std::format("{:.1f}", data.launch.mapZoom) },
         { "fullscreen", data.launch.fullscreen ? "1" : "0" },
-        { "no_sound", data.launch.noSound ? "1" : "0" },
+        { "no_audio", data.launch.noAudio ? "1" : "0" },
         { "log_option", data.launch.logOption },
         { "custom_log_flags", data.launch.customLogFlags },
         { "show_coordinates", data.launch.showCoordinates ? "1" : "0" },

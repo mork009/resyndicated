@@ -5,7 +5,7 @@ Options:
   -u,--conf <path>             Specify directory path containing resynd.conf configuration file.
   -d,--data <path>             Specify directory path containing original Syndicate data files.
   --settings                   Open settings dialog to configure original data path.
-  -n,--nosound                 Disable all sound and music playback.
+  -n,--noaudio                 Disable all sound and music playback.
   -f,--fullscreen              Start the game in fullscreen mode.
   -m,--mission <id>            Jump directly to specified mission briefing (1–50).
   -c,--cheat <codes>           Enable colon-separated list of active cheat codes at launch.

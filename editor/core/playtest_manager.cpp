@@ -253,7 +253,7 @@ bool PlaytestManager::launchPlaytest(HWND hParent,
         cmd += std::format(" -z {:.1f}", playtestConfig.launch.mapZoom);
     }
 
-    if (playtestConfig.launch.noSound) {
+    if (playtestConfig.launch.noAudio) {
         cmd += " -n";
     }
 

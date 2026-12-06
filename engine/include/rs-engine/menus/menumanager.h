@@ -119,6 +119,15 @@ public:
     //! Displays the current menu
     void renderMenu();
 
+    //! Duration (ms) for which the audio overlay remains visible after a change
+    static constexpr uint32_t kAudioOverlayDurationMs = 2500;
+    //! Duration (ms) of the fade-out tail at the end of the audio overlay
+    static constexpr uint32_t kAudioOverlayFadeMs = 700;
+    //! Computes overlay alpha [0..255] from remaining display time in ms
+    static uint8_t computeAudioOverlayAlpha(uint32_t remainingMs);
+    //! Triggers or refreshes the audio volume/mute status overlay
+    void showAudioOverlay(bool highlightMusic);
+
     //! Called before we save background for rendering menu
     void preSaveBackground();
     //! Called after background is saved
@@ -170,6 +179,8 @@ protected:
 private:
     //! Loads the palette used in menu sprites
     void loadMenuPalette();
+    //! Draws the fading audio volume/mute overlay if active
+    void renderAudioOverlay();
 
 private:
     /** The menu factory.*/
@@ -198,6 +209,10 @@ private:
     bool mouseup_was_;
     //! This texture is used to draw the background for menus
     std::unique_ptr<RSTexture> pBackgroundTexture_;
+    //! Remaining display time (ms) for the audio status overlay
+    uint32_t audioOverlayRemainingMs_{0};
+    //! True when the most recent audio change targeted Music instead of Sound
+    bool audioOverlayHighlightMusic_{false};
 };
 }
 

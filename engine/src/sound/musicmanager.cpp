@@ -27,6 +27,10 @@
 
 #include "rs-engine/sound/musicmanager.h"
 
+#include <algorithm>
+
+#include "rs-engine/appcontext.h"
+#include "rs-engine/system/system.h"
 #include "rs-utils/io/file.h"
 #include "rs-utils/log/log.h"
 
@@ -34,9 +38,8 @@ namespace rs_eng {
 
 MusicManager::MusicManager()
 {
-    // -1 means music is not mute
-    // other value stores music volume before mute
-    volumeBeforeMute_ = -1;
+    savedVolume_ = 100;
+    muted_ = false;
     audio_ = NULL;
     disabled_ = false;
     currentFile_ = kMusicFileNoFile;
@@ -51,10 +54,13 @@ bool MusicManager::isAudioInitialized() {
     return audio_ != NULL && audio_->isInitialized();
 }
 
+bool MusicManager::canUseAudio() {
+    return !disabled_ && isAudioInitialized();
+}
+
 void MusicManager::initialize(bool disabled, Audio* audio)
 {
     LOG(Log::k_FLG_SND, "MusicManager", "initialize", ("Initialize MusicManager..."))
-    audio_ = audio;
     audio_ = audio;
     disabled_ = disabled;
     currentFile_ = kMusicFileNoFile;
@@ -62,12 +68,15 @@ void MusicManager::initialize(bool disabled, Audio* audio)
     if (disabled_) {
         RSINFO(Log::k_FLG_SND, "MusicManager", "initialize", ("Music will be disabled\n"))
     }
-    // If audio has not been initialized -> do nothing
-    if (!isAudioInitialized()) {
-        return;
+    savedVolume_ = std::clamp(g_Ctx.getMusicVolume(), 0, getMaxVolume());
+    muted_ = g_Ctx.isMusicMuted();
+    if (canUseAudio()) {
+        audio_->setMusicVolume(muted_ ? 0 : savedVolume_);
+        LOG(Log::k_FLG_SND, "MusicManager", "initialize", ("Music initialized"))
     }
-
-    LOG(Log::k_FLG_SND, "MusicManager", "initialize", ("Music initialized"))
+    if (System::singletonPtr()) {
+        g_System.syncAudioMenuState();
+    }
 }
 
 /*!
@@ -146,14 +155,41 @@ void MusicManager::resume() {
     audio_->resumeMusic();
 }
 
+int MusicManager::getMaxVolume() const {
+    return audio_ ? audio_->getMaxVolume() : 128;
+}
+
+int MusicManager::getVolumePercent() const {
+    const int safeMax = std::max(1, getMaxVolume());
+    return std::clamp((savedVolume_ * 100 + safeMax / 2) / safeMax, 0, 100);
+}
+
 void MusicManager::setVolume(int volume) {
-    if (isAudioInitialized()) {
-        audio_->setMusicVolume(volume);
+    if (canUseAudio()) {
+        savedVolume_ = std::clamp(volume, 0, audio_->getMaxVolume());
+        audio_->setMusicVolume(muted_ ? 0 : savedVolume_);
+        g_Ctx.updateMusicVolume(savedVolume_);
+        if (System::singletonPtr()) {
+            g_System.syncAudioMenuState();
+        }
     }
 }
 
+void MusicManager::setVolumePercent(int percentage) {
+    if (!canUseAudio()) {
+        return;
+    }
+    const int clampedPct = std::clamp(percentage, 0, 100);
+    if (clampedPct > 0 && muted_) {
+        muted_ = false;
+        g_Ctx.updateMusicMuted(false);
+    }
+    const int vol = (clampedPct * audio_->getMaxVolume() + 50) / 100;
+    setVolume(vol);
+}
+
 int MusicManager::getVolume() {
-    if (isAudioInitialized()) {
+    if (canUseAudio()) {
         return audio_->getMusicVolume();
     } else {
         return 0;
@@ -162,52 +198,62 @@ int MusicManager::getVolume() {
 
 /*!
  * Increase volume with the given percentage (0-100).
- * Cannot be higher the max volume.
+ * Unmutes music if currently muted. Cannot be higher than max volume.
  * @param percentage 
  * @return the new volume
  */
 int MusicManager::increaseVolume(int percentage) {
+    if (!canUseAudio()) {
+        return getVolume();
+    }
+    if (muted_) {
+        muted_ = false;
+        g_Ctx.updateMusicMuted(false);
+    }
     int incr = percentage * audio_->getMaxVolume() / 100;
-    setVolume(getVolume() + incr);
+    if (incr <= 0 && percentage > 0) {
+        incr = 1;
+    }
+    setVolume(savedVolume_ + incr);
     return getVolume();
 }
 
 
 /*!
  * Decrease volume with the given percentage (0-100).
- * Cannot be lower than zero
+ * Cannot be lower than zero.
  * @param percentage 
  * @return the new volume
  */
 int MusicManager::decreaseVolume(int percentage) {
-    int decr = percentage * audio_->getMaxVolume() / 100;
-    if (decr > getVolume()) {
-        setVolume(0);
-    } else {
-        setVolume(getVolume() - decr);
+    if (!canUseAudio()) {
+        return getVolume();
     }
-    
+    int decr = percentage * audio_->getMaxVolume() / 100;
+    if (decr <= 0 && percentage > 0) {
+        decr = 1;
+    }
+    setVolume(std::max(0, savedVolume_ - decr));
     return getVolume();
 }
 
 /*!
-* Turns the music on/off.
-* The method watches for the value of field volumeBeforeMute_ :
-*  - if it's value is -1 : then music volume is on. So the method
-*    saves the level into volumeBeforeMute_ and sets the volume to zero
-*  - else it means volume is mute so the methods restores the original
-*    volume level.
+* Turns the music on/off and persists mute state.
 */
 void MusicManager::toggleMusic() {
-    if (isAudioInitialized()) {
-        if (volumeBeforeMute_ == -1) {
-            volumeBeforeMute_ = audio_->getMusicVolume();
-            LOG(Log::k_FLG_SND, "MusicManager", "toggleMusic", ("Turning music off (volume before was %d)", volumeBeforeMute_))
+    if (canUseAudio()) {
+        muted_ = !muted_;
+        if (muted_) {
+            LOG(Log::k_FLG_SND, "MusicManager", "toggleMusic", ("Turning music off (volume before was %d)", savedVolume_))
             audio_->setMusicVolume(0);
         } else {
-            LOG(Log::k_FLG_SND, "MusicManager", "toggleMusic", ("Turning music on (volume is %d)", volumeBeforeMute_))
-            audio_->setMusicVolume(volumeBeforeMute_);
-            volumeBeforeMute_ = -1;
+            LOG(Log::k_FLG_SND, "MusicManager", "toggleMusic", ("Turning music on (volume is %d)", savedVolume_))
+            audio_->setMusicVolume(savedVolume_);
+        }
+        g_Ctx.updateMusicMuted(muted_);
+        g_Ctx.updateMusicVolume(savedVolume_);
+        if (System::singletonPtr()) {
+            g_System.syncAudioMenuState();
         }
     }
 }

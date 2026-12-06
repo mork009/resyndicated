@@ -44,7 +44,7 @@ struct PlaytestLaunchSettings {
     int windowScale = 2; // 1, 2, 3, 4
     float mapZoom = 1.0f; // 1.0, 1.5, 2.0, 2.5, 3.0
     bool fullscreen = false;
-    bool noSound = false;
+    bool noAudio = false;
     std::string logOption = "None"; // "None", "ALL", "GAME", "KERNEL", "Custom"
     std::string customLogFlags;
     bool showCoordinates = false;

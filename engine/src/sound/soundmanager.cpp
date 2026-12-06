@@ -27,9 +27,11 @@
 
 #include "rs-engine/sound/soundmanager.h"
 
+#include <algorithm>
 #include <memory>
 
 #include "rs-engine/sound/audio.h"
+#include "rs-engine/system/system.h"
 #include "rs-utils/io/file.h"
 #include "rs-utils/log/log.h"
 #include "rs-engine/appcontext.h"
@@ -38,7 +40,8 @@ namespace rs_eng {
 
 SoundManager::SoundManager():tabentry_startoffset_(58), tabentry_offset_(32)
 {
-    volumeBeforeMute_ = -1;
+    savedVolume_ = 100;
+    muted_ = false;
     disabled_ = false;
     audio_ = nullptr;
 }
@@ -65,7 +68,6 @@ Sound *SoundManager::soundFromIntro(size_t sample)
 
 void SoundManager::initialize(Audio* audio, bool disabled, bool doLoadIntroSounds) {
     audio_ = audio;
-    audio_ = audio;
     disabled_ = disabled;
     sounds_.clear();
     introSounds_.clear();
@@ -83,7 +85,14 @@ void SoundManager::initialize(Audio* audio, bool disabled, bool doLoadIntroSound
         }
     }
 
-    audio_->setSoundVolume(g_Ctx.getSoundVolume());
+    savedVolume_ = std::clamp(g_Ctx.getSoundVolume(), 0, getMaxVolume());
+    muted_ = g_Ctx.isSoundMuted();
+    if (canUseAudio()) {
+        audio_->setSoundVolume(muted_ ? 0 : savedVolume_);
+    }
+    if (System::singletonPtr()) {
+        g_System.syncAudioMenuState();
+    }
 }
 
 void SoundManager::loadSounds(SampleSet set)
@@ -311,10 +320,37 @@ void SoundManager::stop(int channel) {
     }
 }
 
+int SoundManager::getMaxVolume() const {
+    return audio_ ? audio_->getMaxVolume() : 128;
+}
+
+int SoundManager::getVolumePercent() const {
+    const int safeMax = std::max(1, getMaxVolume());
+    return std::clamp((savedVolume_ * 100 + safeMax / 2) / safeMax, 0, 100);
+}
+
 void SoundManager::setVolume(int volume) {
     if (canUseAudio()) {
-        audio_->setSoundVolume(volume);
+        savedVolume_ = std::clamp(volume, 0, audio_->getMaxVolume());
+        audio_->setSoundVolume(muted_ ? 0 : savedVolume_);
+        g_Ctx.updateSoundVolume(savedVolume_);
+        if (System::singletonPtr()) {
+            g_System.syncAudioMenuState();
+        }
     }
+}
+
+void SoundManager::setVolumePercent(int percentage) {
+    if (!canUseAudio()) {
+        return;
+    }
+    const int clampedPct = std::clamp(percentage, 0, 100);
+    if (clampedPct > 0 && muted_) {
+        muted_ = false;
+        g_Ctx.updateSoundMuted(false);
+    }
+    const int vol = (clampedPct * audio_->getMaxVolume() + 50) / 100;
+    setVolume(vol);
 }
 
 int SoundManager::getVolume() {
@@ -327,52 +363,62 @@ int SoundManager::getVolume() {
 
 /*!
  * Increase volume with the given percentage (0-100).
- * Cannot be higher the max volume.
+ * Unmutes sound if currently muted. Cannot be higher than max volume.
  * @param percentage 
  * @return the new volume
  */
 int SoundManager::increaseVolume(int percentage) {
+    if (!canUseAudio()) {
+        return getVolume();
+    }
+    if (muted_) {
+        muted_ = false;
+        g_Ctx.updateSoundMuted(false);
+    }
     int incr = percentage * audio_->getMaxVolume() / 100;
-    setVolume(getVolume() + incr);
+    if (incr <= 0 && percentage > 0) {
+        incr = 1;
+    }
+    setVolume(savedVolume_ + incr);
     return getVolume();
 }
 
 
 /*!
  * Decrease volume with the given percentage (0-100).
- * Cannot be lower than zero
+ * Cannot be lower than zero.
  * @param percentage 
  * @return the new volume
  */
 int SoundManager::decreaseVolume(int percentage) {
-    int decr = percentage * audio_->getMaxVolume() / 100;
-    if (decr > getVolume()) {
-        setVolume(0);
-    } else {
-        setVolume(getVolume() - decr);
+    if (!canUseAudio()) {
+        return getVolume();
     }
-    
+    int decr = percentage * audio_->getMaxVolume() / 100;
+    if (decr <= 0 && percentage > 0) {
+        decr = 1;
+    }
+    setVolume(std::max(0, savedVolume_ - decr));
     return getVolume();
 }
 
 /*!
- * Turns the music on/off.
- * The method watches for the value of field volumeBeforeMute_ :
- *  - if it's value is -1 : then music volume is on. So the method
- *    saves the level into volumeBeforeMute_ and sets the volume to zero
- *  - else it means volume is mute so the methods restores the original
- *    volume level.
+ * Turns the sound on/off and persists mute state.
  */
 void SoundManager::toggleSound() {
     if (canUseAudio()) {
-        if (volumeBeforeMute_ == -1) {
-            volumeBeforeMute_ = audio_->getSoundVolume();
-            LOG(Log::k_FLG_SND, "SoundManager", "toggleSound", ("Turning sound off : %d", volumeBeforeMute_))
+        muted_ = !muted_;
+        if (muted_) {
+            LOG(Log::k_FLG_SND, "SoundManager", "toggleSound", ("Turning sound off : %d", savedVolume_))
             audio_->setSoundVolume(0);
         } else {
-            LOG(Log::k_FLG_SND, "SoundManager", "toggleSound", ("Turning sound on : %d", volumeBeforeMute_))
-            audio_->setSoundVolume(volumeBeforeMute_);
-            volumeBeforeMute_ = -1;
+            LOG(Log::k_FLG_SND, "SoundManager", "toggleSound", ("Turning sound on : %d", savedVolume_))
+            audio_->setSoundVolume(savedVolume_);
+        }
+        g_Ctx.updateSoundMuted(muted_);
+        g_Ctx.updateSoundVolume(savedVolume_);
+        if (System::singletonPtr()) {
+            g_System.syncAudioMenuState();
         }
     }
 }

@@ -68,15 +68,27 @@ public:
     //! Stops a channel or all channel if -1
     void stop(int channel = -1);
 
-    //! Sets the music volume to the given level
+    //! Sets the sound volume to the given level
     void setVolume(int volume);
-    //! Returns the current volume
+    //! Sets the sound volume to the given percentage (0-100), unmuting if non-zero
+    void setVolumePercent(int percentage);
+    //! Returns the current effective volume
     int getVolume();
+    //! Returns the configured unmuted volume level
+    int getSavedVolume() const { return savedVolume_; }
+    //! Returns the configured unmuted volume as a percentage (0-100)
+    int getVolumePercent() const;
+    //! Returns the maximum volume supported by the audio backend
+    int getMaxVolume() const;
+    //! Returns whether sound effects are muted
+    bool isMuted() const { return muted_; }
+    //! Returns whether sound playback is disabled
+    bool isDisabled() const { return disabled_; }
     //! Increase volume with the given percentage (0-100)
     int increaseVolume(int percentage = 10);
     //! Decrease volume with the given percentage (0-100)
     int decreaseVolume(int percentage = 10);
-    //! Mute / unmute the music
+    //! Mute / unmute the sound
     void toggleSound();
 
     //! Clear sound playback debouncing timestamps
@@ -99,10 +111,11 @@ protected:
     //! Store the sounds used only for the intro
     std::vector<std::unique_ptr<Sound>> introSounds_;
     /*!
-     * Saves the volume level before a mute so
-     * we can restore it after a unmute.
+     * Saves the configured sound volume level so
+     * we can restore it after an unmute or restart.
      */
-    int volumeBeforeMute_{-1};
+    int savedVolume_{100};
+    bool muted_{false};
     bool disabled_{false};
     Audio *audio_{nullptr};
     std::unordered_map<size_t, std::chrono::steady_clock::time_point> lastPlayedTime_;

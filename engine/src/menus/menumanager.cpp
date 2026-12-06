@@ -27,7 +27,9 @@
 
 #include "rs-engine/menus/menumanager.h"
 
+#include <algorithm>
 #include <cassert>
+#include <format>
 
 #ifdef TRACY_ENABLE
 #include "tracy/Tracy.hpp"
@@ -43,6 +45,9 @@
 #include "rs-engine/menus/fliplayer.h"
 #include "rs-engine/menus/logoutmenu.h"
 #include "rs-engine/menus/flimenu.h"
+#include "rs-engine/sound/musicmanager.h"
+#include "rs-engine/sound/soundmanager.h"
+#include "rs-engine/system/system.h"
 
 namespace rs_eng {
 
@@ -277,6 +282,12 @@ FliMenu *MenuManager::getFliTransitionMenu() {
 
 void MenuManager::handleTick(uint32_t elapsed) {
     ZoneScoped;
+    if (audioOverlayRemainingMs_ > elapsed) {
+        audioOverlayRemainingMs_ -= elapsed;
+    } else {
+        audioOverlayRemainingMs_ = 0;
+    }
+
     if (current_) {
         if (!current_->handleTick(elapsed)) {
             g_System.showError(rs_utl::Error::getError().c_str());
@@ -419,6 +430,90 @@ void MenuManager::copyFromBackground(Point2D pos, int width, int height) {
 }
 
 
+uint8_t MenuManager::computeAudioOverlayAlpha(uint32_t remainingMs) {
+    if (remainingMs == 0) {
+        return 0;
+    }
+    if (remainingMs >= kAudioOverlayFadeMs) {
+        return 255;
+    }
+    return static_cast<uint8_t>((remainingMs * 255u) / kAudioOverlayFadeMs);
+}
+
+void MenuManager::showAudioOverlay(bool highlightMusic) {
+    audioOverlayRemainingMs_ = kAudioOverlayDurationMs;
+    audioOverlayHighlightMusic_ = highlightMusic;
+}
+
+void MenuManager::renderAudioOverlay() {
+    if (audioOverlayRemainingMs_ == 0) {
+        return;
+    }
+
+    const uint8_t alpha = computeAudioOverlayAlpha(audioOverlayRemainingMs_);
+    if (alpha == 0) {
+        return;
+    }
+
+    GameFont *pFont = fonts_.gameFont();
+    if (!pFont) {
+        return;
+    }
+
+    auto scaleAlpha = [alpha](uint8_t baseA) -> uint8_t {
+        return static_cast<uint8_t>((static_cast<uint32_t>(baseA) * alpha) / 255u);
+    };
+
+    const int boxW = 228;
+    const int boxH = 52;
+    const int margin = 12;
+    const int boxX = rs_eng::kScreenWidth - boxW - margin;
+    const int boxY = margin;
+
+    g_System.drawFillRect({boxX, boxY}, boxW, boxH, {10, 20, 14, scaleAlpha(210)});
+    g_System.drawRect({boxX, boxY}, boxW, boxH,
+                      {kMenuColorLightGreen.r, kMenuColorLightGreen.g, kMenuColorLightGreen.b, scaleAlpha(235)});
+
+    auto drawRow = [&](int rowY, const std::string &label, int savedVol, int maxVol,
+                       bool muted, bool disabled, bool highlighted) {
+        const RSColor labelColor = highlighted
+            ? RSColor{kMenuColorYellow.r, kMenuColorYellow.g, kMenuColorYellow.b, alpha}
+            : RSColor{kMenuColorWhite.r, kMenuColorWhite.g, kMenuColorWhite.b, alpha};
+        pFont->drawText(boxX + 10, rowY, label, labelColor);
+
+        const int barX = boxX + 72;
+        const int barY = rowY + 3;
+        const int barW = 84;
+        const int barH = 9;
+        g_System.drawFillRect({barX, barY}, barW, barH, {28, 36, 32, scaleAlpha(220)});
+        g_System.drawRect({barX, barY}, barW, barH, {80, 110, 90, scaleAlpha(220)});
+
+        const int safeMax = std::max(1, maxVol);
+        const int clampedVol = std::clamp(savedVol, 0, safeMax);
+        const int fillW = (muted || disabled)
+            ? 0
+            : std::clamp((clampedVol * (barW - 2) + safeMax / 2) / safeMax, 0, barW - 2);
+        if (fillW > 0) {
+            const RSColor fillColor = highlighted
+                ? RSColor{kMenuColorLightGreen.r, kMenuColorLightGreen.g, kMenuColorLightGreen.b, alpha}
+                : RSColor{48, 150, 92, alpha};
+            g_System.drawFillRect({barX + 1, barY + 1}, fillW, barH - 2, fillColor);
+        }
+
+        const int pct = std::clamp((clampedVol * 100 + safeMax / 2) / safeMax, 0, 100);
+        const std::string statusText = disabled ? "OFF" : (muted ? "MUTED" : std::format("{}%", pct));
+        const RSColor statusColor = (disabled || muted)
+            ? RSColor{220, 90, 90, alpha}
+            : labelColor;
+        pFont->drawText(barX + barW + 8, rowY, statusText, statusColor);
+    };
+
+    drawRow(boxY + 9, "SOUND", g_SoundMgr.getSavedVolume(), g_SoundMgr.getMaxVolume(),
+            g_SoundMgr.isMuted(), g_SoundMgr.isDisabled(), !audioOverlayHighlightMusic_);
+    drawRow(boxY + 30, "MUSIC", g_MusicMgr.getSavedVolume(), g_MusicMgr.getMaxVolume(),
+            g_MusicMgr.isMuted(), g_MusicMgr.isDisabled(), audioOverlayHighlightMusic_);
+}
+
 /*!
  * Renders the current menu if there is one
  * and if it needs to be refreshed.
@@ -431,6 +526,7 @@ void MenuManager::renderMenu() {
         }
         current_->render();
     }
+    renderAudioOverlay();
 }
 
 void MenuManager::handleEvent(const RS_Event& evt) {
@@ -482,6 +578,9 @@ void MenuManager::handleEvent(const RS_Event& evt) {
         if (reloadAssetsCallback) {
             reloadAssetsCallback();
         }
+        break;
+    case EVT_AUDIO_CHANGED:
+        showAudioOverlay(evt.audio.forMusic);
         break;
     case EVT_NONE:
         break;

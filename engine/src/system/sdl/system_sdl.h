@@ -45,6 +45,25 @@
 
 namespace rs_eng {
 
+enum GameMenuAudioCommand {
+    kMenuCmdSoundVolUp = 7001,
+    kMenuCmdSoundVolDown = 7002,
+    kMenuCmdSoundMute = 7003,
+    kMenuCmdMusicVolUp = 7004,
+    kMenuCmdMusicVolDown = 7005,
+    kMenuCmdMusicMute = 7006,
+    kMenuCmdSoundPreset0 = 7010,
+    kMenuCmdSoundPreset25 = 7011,
+    kMenuCmdSoundPreset50 = 7012,
+    kMenuCmdSoundPreset75 = 7013,
+    kMenuCmdSoundPreset100 = 7014,
+    kMenuCmdMusicPreset0 = 7020,
+    kMenuCmdMusicPreset25 = 7021,
+    kMenuCmdMusicPreset50 = 7022,
+    kMenuCmdMusicPreset75 = 7023,
+    kMenuCmdMusicPreset100 = 7024
+};
+
 /*! \brief Implementation of the System interface for SDL.
  *
  * This class implements the System interface based on the SDL3 library.
@@ -155,6 +174,8 @@ public:
     bool getInvulnerability() const override { return invulnerabilityEnabled_; }
     void setInvulnerability(bool enabled) override;
 
+    void syncAudioMenuState() override;
+
 protected:
     //! Creates a SDL window either for fullscreen or not
     SDL_Window * createWindow(bool fullscreen);
@@ -190,6 +211,9 @@ protected:
     void *hWindowMenu_;
     void *hMapZoomMenu_;
     void *hViewMenu_;
+    void *hAudioMenu_;
+    void *hSoundVolMenu_;
+    void *hMusicVolMenu_;
     void *hDebugMenu_;
     void *hCheatsMenu_;
 #elif defined(__APPLE__)

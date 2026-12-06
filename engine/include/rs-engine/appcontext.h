@@ -52,7 +52,13 @@ public:
 
     bool isTestFiles() { return test_files_; }
     //! Return the sound volume parameter
-    int getSoundVolume() { return soundVolume_; }
+    int getSoundVolume() const { return soundVolume_; }
+    //! Return the music volume parameter
+    int getMusicVolume() const { return musicVolume_; }
+    //! Return whether sound effects are muted
+    bool isSoundMuted() const { return soundMuted_; }
+    //! Return whether music is muted
+    bool isMusicMuted() const { return musicMuted_; }
 
     //! Sets the intro flag to false in the config file
     void updateIntroFlag();
@@ -60,6 +66,12 @@ public:
     void deactivateTestFlag();
     //! Sets the sound volume parameter to the given value in the config file
     void updateSoundVolume(int volume);
+    //! Sets the music volume parameter to the given value in the config file
+    void updateMusicVolume(int volume);
+    //! Sets the sound muted parameter to the given value in the config file
+    void updateSoundMuted(bool muted);
+    //! Sets the music muted parameter to the given value in the config file
+    void updateMusicMuted(bool muted);
 
     uint32_t getTimeForClick() { return time_for_click_; }
 
@@ -103,6 +115,12 @@ private:
     rs_eng::RS_Lang curr_language_;
     //! Volume of sound : from 0 to 128
     int soundVolume_;
+    //! Volume of music : from 0 to 128
+    int musicVolume_;
+    //! True means sound effects are muted
+    bool soundMuted_;
+    //! True means music is muted
+    bool musicMuted_;
     double menu_animation_speed_;
     //! True means panning map while game is paused is allowed
     bool pause_panning_;

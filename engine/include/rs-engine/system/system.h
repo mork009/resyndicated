@@ -51,7 +51,8 @@ enum RS_EventType {
     EVT_KEY_DOWN = 5,
     EVT_CHEAT = 6,
     EVT_ZOOM = 7,
-    EVT_RELOAD_ASSETS = 8
+    EVT_RELOAD_ASSETS = 8,
+    EVT_AUDIO_CHANGED = 9
 };
 
 /** The "quit requested" event */
@@ -89,6 +90,11 @@ struct RS_ZoomEvent {
     double zoomFactor;
 };
 
+struct RS_AudioEvent {
+    RS_EventType type;
+    bool forMusic;
+};
+
 /** General event structure */
 union RS_Event {
     RS_EventType type;
@@ -99,6 +105,7 @@ union RS_Event {
     RS_KeyEvent key;
     RS_CheatEvent cheat;
     RS_ZoomEvent zoom;
+    RS_AudioEvent audio;
 };
 
 /*!
@@ -225,6 +232,9 @@ public:
 
     virtual bool getInvulnerability() const { return false; }
     virtual void setInvulnerability([[maybe_unused]] bool enabled) {}
+
+    //! Synchronize native menu bar state for audio volume and mute items
+    virtual void syncAudioMenuState() {}
 
 protected:
     std::unique_ptr<rs_eng::Audio> audio_;

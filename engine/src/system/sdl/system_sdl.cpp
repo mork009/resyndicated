@@ -41,6 +41,8 @@
 
 #include "rs-engine/config.h"
 #include "rs-engine/sound/audio.h"
+#include "rs-engine/sound/musicmanager.h"
+#include "rs-engine/sound/soundmanager.h"
 #include "rs-utils/io/file.h"
 #include "rs-utils/log/log.h"
 #include "rstexture_sdl.h"
@@ -893,6 +895,9 @@ SystemSDL::SystemSDL() {
     hWindowMenu_ = nullptr;
     hMapZoomMenu_ = nullptr;
     hViewMenu_ = nullptr;
+    hAudioMenu_ = nullptr;
+    hSoundVolMenu_ = nullptr;
+    hMusicVolMenu_ = nullptr;
     hDebugMenu_ = nullptr;
     hCheatsMenu_ = nullptr;
 #endif
@@ -989,6 +994,34 @@ void SystemSDL::initialize(bool fullscreen) {
         }
         AppendMenuW(hMenuBar, MF_POPUP, (UINT_PTR)hViewMenu_, L"View");
 
+        hSoundVolMenu_ = CreateMenu();
+        AppendMenuW((HMENU)hSoundVolMenu_, MF_STRING, kMenuCmdSoundVolUp, L"Increase (+10%)\t+");
+        AppendMenuW((HMENU)hSoundVolMenu_, MF_STRING, kMenuCmdSoundVolDown, L"Decrease (-10%)\t-");
+        AppendMenuW((HMENU)hSoundVolMenu_, MF_SEPARATOR, 0, NULL);
+        AppendMenuW((HMENU)hSoundVolMenu_, MF_STRING, kMenuCmdSoundPreset100, L"100%");
+        AppendMenuW((HMENU)hSoundVolMenu_, MF_STRING, kMenuCmdSoundPreset75, L"75%");
+        AppendMenuW((HMENU)hSoundVolMenu_, MF_STRING, kMenuCmdSoundPreset50, L"50%");
+        AppendMenuW((HMENU)hSoundVolMenu_, MF_STRING, kMenuCmdSoundPreset25, L"25%");
+        AppendMenuW((HMENU)hSoundVolMenu_, MF_STRING, kMenuCmdSoundPreset0, L"0%");
+
+        hMusicVolMenu_ = CreateMenu();
+        AppendMenuW((HMENU)hMusicVolMenu_, MF_STRING, kMenuCmdMusicVolUp, L"Increase (+10%)\tShift++");
+        AppendMenuW((HMENU)hMusicVolMenu_, MF_STRING, kMenuCmdMusicVolDown, L"Decrease (-10%)\tShift+-");
+        AppendMenuW((HMENU)hMusicVolMenu_, MF_SEPARATOR, 0, NULL);
+        AppendMenuW((HMENU)hMusicVolMenu_, MF_STRING, kMenuCmdMusicPreset100, L"100%");
+        AppendMenuW((HMENU)hMusicVolMenu_, MF_STRING, kMenuCmdMusicPreset75, L"75%");
+        AppendMenuW((HMENU)hMusicVolMenu_, MF_STRING, kMenuCmdMusicPreset50, L"50%");
+        AppendMenuW((HMENU)hMusicVolMenu_, MF_STRING, kMenuCmdMusicPreset25, L"25%");
+        AppendMenuW((HMENU)hMusicVolMenu_, MF_STRING, kMenuCmdMusicPreset0, L"0%");
+
+        hAudioMenu_ = CreateMenu();
+        AppendMenuW((HMENU)hAudioMenu_, MF_POPUP, (UINT_PTR)hSoundVolMenu_, L"Sound Volume");
+        AppendMenuW((HMENU)hAudioMenu_, MF_STRING, kMenuCmdSoundMute, L"Mute Sound\tF10");
+        AppendMenuW((HMENU)hAudioMenu_, MF_SEPARATOR, 0, NULL);
+        AppendMenuW((HMENU)hAudioMenu_, MF_POPUP, (UINT_PTR)hMusicVolMenu_, L"Music Volume");
+        AppendMenuW((HMENU)hAudioMenu_, MF_STRING, kMenuCmdMusicMute, L"Mute Music\tF9");
+        AppendMenuW(hMenuBar, MF_POPUP, (UINT_PTR)hAudioMenu_, L"Audio");
+
         hCheatsMenu_ = CreateMenu();
         AppendMenuW((HMENU)hCheatsMenu_, MF_STRING, 3007, L"Invulnerability");
         CheckMenuItem((HMENU)hCheatsMenu_, 3007, MF_BYCOMMAND | (invulnerabilityEnabled_ ? MF_CHECKED : MF_UNCHECKED));
@@ -1018,6 +1051,7 @@ void SystemSDL::initialize(bool fullscreen) {
         AppendMenuW(hMenuBar, MF_POPUP, (UINT_PTR)hHelpMenu, L"&Help");
         
         SetMenu(hwnd, hMenuBar);
+        syncAudioMenuState();
         
         if (!fullscreen) {
             SDL_SetWindowSize(pWindow_, rs_eng::kScreenWidth, rs_eng::kScreenHeight);
@@ -1390,8 +1424,15 @@ void SystemSDL::fillKeyEvent(const SDL_KeyboardEvent &keyEvt, RS_Event &evtOut) 
         case SDLK_Z:
             key.keyCode = static_cast < RS_KeyCode > (kKeyCode_A + (sym - SDLK_A));
             break;
-        case SDLK_KP_PLUS: key.keyCode = kKeyCode_Plus; break;
-        case SDLK_KP_MINUS: key.keyCode = kKeyCode_Minus; break;
+        case SDLK_PLUS:
+        case SDLK_EQUALS:
+        case SDLK_KP_PLUS:
+            key.keyCode = kKeyCode_Plus;
+            break;
+        case SDLK_MINUS:
+        case SDLK_KP_MINUS:
+            key.keyCode = kKeyCode_Minus;
+            break;
         default:
             break;
     }
@@ -1535,6 +1576,40 @@ void SystemSDL::handleMenuCommand(int wmId) {
         setAllowPausePanning(!allowPausePanning_);
     } else if (wmId == 6001) {
         showGameAboutDialog(hParent);
+    } else if (wmId == kMenuCmdSoundVolUp || wmId == kMenuCmdSoundVolDown || wmId == kMenuCmdSoundMute ||
+               (wmId >= kMenuCmdSoundPreset0 && wmId <= kMenuCmdSoundPreset100)) {
+        if (SoundManager *snd = SoundManager::singletonPtr(); snd && !snd->isDisabled()) {
+            if (wmId == kMenuCmdSoundVolUp) {
+                snd->increaseVolume();
+            } else if (wmId == kMenuCmdSoundVolDown) {
+                snd->decreaseVolume();
+            } else if (wmId == kMenuCmdSoundMute) {
+                snd->toggleSound();
+            } else {
+                snd->setVolumePercent((wmId - kMenuCmdSoundPreset0) * 25);
+            }
+            RS_Event evt;
+            evt.type = EVT_AUDIO_CHANGED;
+            evt.audio.forMusic = false;
+            pendingEvents_.push(evt);
+        }
+    } else if (wmId == kMenuCmdMusicVolUp || wmId == kMenuCmdMusicVolDown || wmId == kMenuCmdMusicMute ||
+               (wmId >= kMenuCmdMusicPreset0 && wmId <= kMenuCmdMusicPreset100)) {
+        if (MusicManager *mus = MusicManager::singletonPtr(); mus && !mus->isDisabled()) {
+            if (wmId == kMenuCmdMusicVolUp) {
+                mus->increaseVolume();
+            } else if (wmId == kMenuCmdMusicVolDown) {
+                mus->decreaseVolume();
+            } else if (wmId == kMenuCmdMusicMute) {
+                mus->toggleMusic();
+            } else {
+                mus->setVolumePercent((wmId - kMenuCmdMusicPreset0) * 25);
+            }
+            RS_Event evt;
+            evt.type = EVT_AUDIO_CHANGED;
+            evt.audio.forMusic = true;
+            pendingEvents_.push(evt);
+        }
     }
 }
 
@@ -1754,6 +1829,45 @@ void SystemSDL::setInvulnerability(bool enabled) {
 #endif
 }
 
+void SystemSDL::syncAudioMenuState() {
+#ifdef _WIN32
+    if (!hAudioMenu_) {
+        return;
+    }
+    const SoundManager *snd = SoundManager::singletonPtr();
+    const MusicManager *mus = MusicManager::singletonPtr();
+
+    auto syncChannel = [this](HMENU hSubMenu, int upCmd, int downCmd, int muteCmd, int presetBase,
+                              bool enabled, bool muted, int volPct) {
+        const UINT enableFlags = MF_BYCOMMAND | (enabled ? MF_ENABLED : (MF_GRAYED | MF_DISABLED));
+        EnableMenuItem((HMENU)hAudioMenu_, muteCmd, enableFlags);
+        CheckMenuItem((HMENU)hAudioMenu_, muteCmd,
+                      MF_BYCOMMAND | (enabled && muted ? MF_CHECKED : MF_UNCHECKED));
+        if (hSubMenu) {
+            EnableMenuItem(hSubMenu, upCmd, enableFlags);
+            EnableMenuItem(hSubMenu, downCmd, enableFlags);
+            constexpr int kPresets[5] = { 0, 25, 50, 75, 100 };
+            for (int i = 0; i < 5; ++i) {
+                const int cmd = presetBase + i;
+                EnableMenuItem(hSubMenu, cmd, enableFlags);
+                const bool match = enabled && !muted && (volPct == kPresets[i]);
+                CheckMenuItem(hSubMenu, cmd, MF_BYCOMMAND | (match ? MF_CHECKED : MF_UNCHECKED));
+            }
+        }
+    };
+
+    const bool sndEnabled = snd && !snd->isDisabled();
+    syncChannel((HMENU)hSoundVolMenu_, kMenuCmdSoundVolUp, kMenuCmdSoundVolDown, kMenuCmdSoundMute,
+                kMenuCmdSoundPreset0, sndEnabled, sndEnabled && snd->isMuted(),
+                snd ? snd->getVolumePercent() : 0);
+
+    const bool musEnabled = mus && !mus->isDisabled();
+    syncChannel((HMENU)hMusicVolMenu_, kMenuCmdMusicVolUp, kMenuCmdMusicVolDown, kMenuCmdMusicMute,
+                kMenuCmdMusicPreset0, musEnabled, musEnabled && mus->isMuted(),
+                mus ? mus->getVolumePercent() : 0);
+#endif
+}
+
 void SystemSDL::delay(uint32_t msec) {
     SDL_Delay(msec);
 }
@@ -1887,8 +2001,15 @@ void SystemSDL::drawLine(Point2D start, Point2D end, rs_eng::RSColor color) {
 void SystemSDL::drawRect(Point2D pos, int width, int height, rs_eng::RSColor color) {
     SDL_FRect outlineRect = { static_cast<float>(pos.x), static_cast<float>(pos.y),
                               static_cast<float>(width), static_cast<float>(height) };
+    const bool useBlend = (color.a < 255);
+    if (useBlend) {
+        SDL_SetRenderDrawBlendMode(pRenderer_, SDL_BLENDMODE_BLEND);
+    }
     SDL_SetRenderDrawColor(pRenderer_, color.r, color.g, color.b, color.a);
     SDL_RenderRect(pRenderer_, &outlineRect);
+    if (useBlend) {
+        SDL_SetRenderDrawBlendMode(pRenderer_, SDL_BLENDMODE_NONE);
+    }
 }
 
 /*!

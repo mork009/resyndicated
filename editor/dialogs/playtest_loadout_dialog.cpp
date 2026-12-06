@@ -239,7 +239,7 @@ struct LoadoutDlgState {
     HWND hComboWindowScale = nullptr;
     HWND hComboMapZoom = nullptr;
     HWND hCheckFullscreen = nullptr;
-    HWND hCheckNoSound = nullptr;
+    HWND hCheckNoAudio = nullptr;
 
     HWND hComboLogOption = nullptr;
     HWND hEditCustomLogFlags = nullptr;
@@ -292,7 +292,7 @@ static const int IDC_BTN_MODS_V3      = 2025;
 static const int IDC_COMBO_WIN_SCALE   = 2030;
 static const int IDC_COMBO_MAP_ZOOM    = 2032;
 static const int IDC_CHECK_FULLSCREEN  = 2033;
-static const int IDC_CHECK_NO_SOUND    = 2034;
+static const int IDC_CHECK_NO_AUDIO    = 2034;
 static const int IDC_COMBO_LOG_OPTION  = 2035;
 static const int IDC_EDIT_LOG_FLAGS    = 2036;
 static const int IDC_CHECK_SHOW_COORDS = 2037;
@@ -394,7 +394,7 @@ static void syncFromUIToLaunchSettings(LoadoutDlgState *pState) {
     }
 
     ls.fullscreen = (Button_GetCheck(pState->hCheckFullscreen) == BST_CHECKED);
-    ls.noSound = (Button_GetCheck(pState->hCheckNoSound) == BST_CHECKED);
+    ls.noAudio = (Button_GetCheck(pState->hCheckNoAudio) == BST_CHECKED);
 
     int logSel = ComboBox_GetCurSel(pState->hComboLogOption);
     const char *logOpts[] = { "None", "ALL", "GAME", "KERNEL", "Custom" };
@@ -436,7 +436,7 @@ static void syncLaunchSettingsToUI(LoadoutDlgState *pState) {
     ComboBox_SetCurSel(pState->hComboMapZoom, zoomSel);
 
     Button_SetCheck(pState->hCheckFullscreen, ls.fullscreen ? BST_CHECKED : BST_UNCHECKED);
-    Button_SetCheck(pState->hCheckNoSound, ls.noSound ? BST_CHECKED : BST_UNCHECKED);
+    Button_SetCheck(pState->hCheckNoAudio, ls.noAudio ? BST_CHECKED : BST_UNCHECKED);
 
     const char *logOpts[] = { "None", "ALL", "GAME", "KERNEL", "Custom" };
     int logSel = 0;
@@ -883,9 +883,9 @@ static LRESULT CALLBACK DlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
                 WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
                 560, 347, 135, 22, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHECK_FULLSCREEN)), hInst, nullptr);
 
-            pState->hCheckNoSound = CreateWindowExW(0, WC_BUTTONW, L"Disable Sound",
+            pState->hCheckNoAudio = CreateWindowExW(0, WC_BUTTONW, L"Disable Audio",
                 WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-                705, 347, 140, 22, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHECK_NO_SOUND)), hInst, nullptr);
+                705, 347, 140, 22, hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHECK_NO_AUDIO)), hInst, nullptr);
 
             CreateWindowExW(0, WC_STATICW, L"Log (-l):", WS_CHILD | WS_VISIBLE, 560, 376, 55, 18, hWnd, nullptr, hInst, nullptr);
             pState->hComboLogOption = CreateWindowExW(0, WC_COMBOBOXW, L"",

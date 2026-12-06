@@ -49,14 +49,14 @@
 namespace rs_eng {
 
 CliParam::CliParam() {
-    disableSound_ = false;
+    disableAudio_ = false;
 }
 
 int CliParam::parseCommandLine(int argc, char *argv[]) {
     CLI::App app;
     app.set_help_flag("-h,--help", "Display command line options and exit.");
 
-    app.add_flag("-n,--nosound", disableSound_, "Disable sound");
+    app.add_flag("-n,--noaudio", disableAudio_, "Disable all sound and music playback.");
     app.add_flag("-f,--fullscreen", fullscreen_, "Start the game in fullscreen mode.");
     app.add_option("-d,--data", customDataDir_, "Specify the path to the original Syndicate data files.")->option_text("<path>");
     app.add_flag("--settings", forceSettingsDialog_, "Open settings dialog to configure data path.");
@@ -282,9 +282,9 @@ bool BaseApp::initialize() {
         loader.loadAnimations(animationManager_);
         animationManager_.checkLoadIsOk();
 
-        soundManager_.initialize(system_->getAudio(), param.isSoundDisabled(), isLoadIntroResources());
+        soundManager_.initialize(system_->getAudio(), param.isAudioDisabled(), isLoadIntroResources());
 
-        music_.initialize(param.isSoundDisabled(), system_->getAudio());
+        music_.initialize(param.isAudioDisabled(), system_->getAudio());
 
         bool resInit = doInitialize();
         if (resInit) {
@@ -337,8 +337,8 @@ void BaseApp::reloadAssets() {
         loader.loadAnimations(animationManager_);
         animationManager_.checkLoadIsOk();
 
-        soundManager_.initialize(system_->getAudio(), param.isSoundDisabled(), isLoadIntroResources());
-        music_.initialize(param.isSoundDisabled(), system_->getAudio());
+        soundManager_.initialize(system_->getAudio(), param.isAudioDisabled(), isLoadIntroResources());
+        music_.initialize(param.isAudioDisabled(), system_->getAudio());
 
         doReloadAssets();
     } catch (InitializationFailedException &e) {
@@ -398,7 +398,6 @@ void BaseApp::waitForKeyPress() {
 
 void BaseApp::onQuitHandler([[maybe_unused]] QuitEvent *evt) {
     LOG(Log::k_FLG_INFO, "BaseApp", "onQuitHandler", ("Received Quit Evt : quitting"))
-    context_->updateSoundVolume(soundManager_.getVolume());
     running_ = false;
 }
 

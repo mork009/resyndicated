@@ -53,7 +53,7 @@ public:
     //! Parse command line parameters
     int parseCommandLine(int argc, char *argv[]);
 
-    bool isSoundDisabled() const { return disableSound_; }
+    bool isAudioDisabled() const { return disableAudio_; }
     bool isFullscreen() const { return fullscreen_; }
 
     std::string getLogMask() const { return logMask_; }
@@ -85,9 +85,9 @@ private:
     bool showAgentPaths_ = false;
     bool showStats_ = false;
     /*!
-     * Set to true to mute the sound and music using CLI param "--nosound".
+     * Set to true to disable all sound and music using CLI param "-n, --noaudio".
      */
-    bool disableSound_;
+    bool disableAudio_;
     //! Set to true to start game in fullscreen mode using CLI param "-f, --fullscreen".
     bool fullscreen_ = false;
     //! This variable stores the log mask to init log. By default we activate all logs
