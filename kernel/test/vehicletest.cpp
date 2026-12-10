@@ -707,5 +707,129 @@ TEST_CASE( "Mission 3 Off-Road Car Glides Into Correct Eastbound Lane", "[kernel
     misMgr.destroyMission();
 }
 
+TEST_CASE( "Mission 1 Bidirectional Lanes And Off-Road Car Merge", "[kernel][vehicle][mission1][requires-data]" ) {
+    rs_eng::AppContext ctx;
+    auto pSys = rs_eng::System::createSystem();
+    initTestDataFolders();
+    rs_eng::AnimationManager animMgr;
+    rs_eng::OriginalFilesAnimationLoader animLoader;
+    animLoader.loadAnimations(animMgr);
+    rs_knl::ModManager modMgr;
+    modMgr.reset();
+    rs_knl::WeaponManager weaponMgr;
+    weaponMgr.reset();
+    rs_knl::AgentManager agentMgr;
+    agentMgr.setModManager(&modMgr);
+    agentMgr.setWeaponManager(&weaponMgr);
+    agentMgr.reset();
+    rs_eng::TileManager tileMgr;
+    REQUIRE(tileMgr.loadTiles());
+    rs_knl::MissionManager misMgr(&tileMgr);
+
+    LevelData::LevelDataAll levelData;
+    REQUIRE(misMgr.load_level_data(1, levelData));
+    rs_knl::Mission *pMission = misMgr.create_mission(levelData);
+    REQUIRE(pMission != nullptr);
+    misMgr.setMission(pMission);
+
+    auto *pCar = dynamic_cast<rs_knl::GenericCar *>(pMission->vehicle(0));
+    REQUIRE(pCar != nullptr);
+    REQUIRE(pCar->tileX() == 60);
+    REQUIRE(pCar->tileY() == 35);
+
+    pMission->start(weaponMgr);
+
+    SECTION( "On-road opposite lane click routes via U-turn loop instead of mid-road turnaround" ) {
+        // Eastbound y=37 -> Westbound y=36 must drive to East U-turn loop (x >= 64)
+        pCar->setPosition(58, 37, 2, rs_knl::GenericCar::kLaneOffsetMiddle, rs_knl::GenericCar::kLaneOffsetLow, 64);
+        REQUIRE(pCar->initMovementToDestination(pMission, rs_knl::TilePoint(58, 36, 2)));
+        REQUIRE_FALSE(pCar->destPath().empty());
+        int maxTx = 0;
+        for (const auto &wp : pCar->destPath()) {
+            if (wp.tx > maxTx) {
+                maxTx = wp.tx;
+            }
+        }
+        CHECK(maxTx >= 64);
+
+        // Westbound y=36 -> Eastbound y=37 must not jump mid-road or cut (51,37)->(52,37);
+        // must drive down Southbound lane around the South U-turn loop (y >= 78)
+        pCar->setPosition(58, 36, 2, rs_knl::GenericCar::kLaneOffsetMiddle, rs_knl::GenericCar::kLaneOffsetHigh, 192);
+        REQUIRE(pCar->initMovementToDestination(pMission, rs_knl::TilePoint(58, 37, 2)));
+        REQUIRE_FALSE(pCar->destPath().empty());
+        int maxTy = 0;
+        for (const auto &wp : pCar->destPath()) {
+            if (wp.ty > maxTy) {
+                maxTy = wp.ty;
+            }
+        }
+        CHECK(maxTy >= 78);
+
+        // Southbound x=51 near crosswalks at y=76 -> Northbound x=52 must loop through y >= 78,
+        // not U-turn directly across the paired 225 crosswalk tiles at y=76
+        pCar->setPosition(51, 75, 2, rs_knl::GenericCar::kLaneOffsetHigh, rs_knl::GenericCar::kLaneOffsetMiddle, 0);
+        REQUIRE(pCar->initMovementToDestination(pMission, rs_knl::TilePoint(52, 75, 2)));
+        REQUIRE_FALSE(pCar->destPath().empty());
+        maxTy = 0;
+        for (const auto &wp : pCar->destPath()) {
+            if (wp.ty > maxTy) {
+                maxTy = wp.ty;
+            }
+        }
+        CHECK(maxTy >= 78);
+    }
+
+    SECTION( "Parked car at spawn (60, 35) merges forward without perpendicular crabbing" ) {
+        // Westbound click ahead along Westbound lane
+        REQUIRE(pCar->initMovementToDestination(pMission, rs_knl::TilePoint(56, 36, 2)));
+        REQUIRE_FALSE(pCar->destPath().empty());
+        const rs_knl::TilePoint &westFirst = pCar->destPath().front();
+        CHECK(westFirst.ty == 36);
+        CHECK(westFirst.tx <= 58);
+        CHECK(westFirst.oy == rs_knl::GenericCar::kLaneOffsetHigh);
+        for (int tick = 0; tick < 40 && !pCar->destPath().empty(); ++tick) {
+            pCar->doMove(50);
+            CHECK(pCar->getDiscreteDirection(4) == 3); // West, never perpendicular SW (0)
+        }
+
+        // Eastbound click ahead along Eastbound lane
+        pCar->setPosition(60, 35, 2, 136, 184, 0);
+        REQUIRE(pCar->initMovementToDestination(pMission, rs_knl::TilePoint(64, 37, 2)));
+        REQUIRE_FALSE(pCar->destPath().empty());
+        const rs_knl::TilePoint &eastFirst = pCar->destPath().front();
+        CHECK(eastFirst.ty == 37);
+        CHECK(eastFirst.tx >= 62);
+        CHECK(eastFirst.oy == rs_knl::GenericCar::kLaneOffsetLow);
+        for (int tick = 0; tick < 40 && !pCar->destPath().empty(); ++tick) {
+            pCar->doMove(50);
+            CHECK(pCar->getDiscreteDirection(4) == 1); // East, never perpendicular SW (0)
+        }
+
+        // Nearby click right next to parked car on Westbound (59, 36) avoids perpendicular crabbing
+        pCar->setPosition(60, 35, 2, 136, 184, 0);
+        REQUIRE(pCar->initMovementToDestination(pMission, rs_knl::TilePoint(59, 36, 2)));
+        REQUIRE_FALSE(pCar->destPath().empty());
+        CHECK(pCar->destPath().front().tx != 59);
+        for (int tick = 0; tick < 30 && !pCar->destPath().empty(); ++tick) {
+            pCar->doMove(50);
+            uint8_t quad = pCar->getDiscreteDirection(4);
+            CHECK((quad == 1 || quad == 3)); // Strictly aligned with EW road, never SW (0) or NE (2)
+        }
+
+        // Nearby click across the road on Eastbound (59, 37) merges forward Westbound (tx <= 58) instead of cutting across SW
+        pCar->setPosition(60, 35, 2, 136, 184, 0);
+        REQUIRE(pCar->initMovementToDestination(pMission, rs_knl::TilePoint(59, 37, 2)));
+        REQUIRE_FALSE(pCar->destPath().empty());
+        CHECK(pCar->destPath().front().ty == 36);
+        CHECK(pCar->destPath().front().tx <= 58);
+        for (int tick = 0; tick < 30 && !pCar->destPath().empty(); ++tick) {
+            pCar->doMove(50);
+            CHECK(pCar->getDiscreteDirection(4) == 3); // Westbound merge, never SW perpendicular
+        }
+    }
+
+    misMgr.destroyMission();
+}
+
 
 

@@ -956,32 +956,27 @@ void WinMapViewport::renderMapToDIB() {
 
     for (int inc = 0; inc < zr; ++inc) {
         int ye = sh + inc;
-        int ys = ye - maxTz - 2;
-        int tile_z = maxTz + 1;
-        for (int yb = ys; yb < ye; ++yb) {
-            if (yb < 0 || yb < sh || yb >= shm) {
-                --tile_z;
-                continue;
-            }
-            int tile_y = yb;
-            for (int tile_x = sw; tile_y >= chky && tile_x < maxTx; ++tile_x) {
-                if (tile_x < 0 || tile_y >= maxTy) {
-                    --tile_y;
-                    continue;
-                }
-                int screen_w = (maxTx + (tile_x - tile_y)) * (rs_eng::Tile::kTileWidth / 2);
-                int coord_h = ((maxTz + tile_x + tile_y) - (tile_z - 1)) * (rs_eng::Tile::kTileHeight / 3);
-                if (screen_w + 64 >= minScreenX && screen_w <= maxScreenX &&
-                    coord_h + 48 >= minScreenY && coord_h <= maxScreenY) {
-
-                    // 1. Draw entities on tile_z - 1 first so tile_z can clip them
-                    if (tile_z - 1 >= 0) {
-                        int prev_z = tile_z - 1;
-                        if (!isolateActiveZ_ || prev_z <= activeZ_) {
-                            // If there is a non-wall-mounted entity (ped/car) on prev_z,
+        // Scan ascending in s (elevation) within each isometric diagonal so lower floor tiles
+        // (z < s) draw strictly before entities at prev_z = s, while same-level walls (z = s)
+        // and overhead roofs (z > s) draw after them.
+        for (int s = 0; s <= maxTz; ++s) {
+            int obj_yb = ye - 2 - s;
+            if (obj_yb >= 0 && obj_yb >= sh && obj_yb < shm) {
+                int tile_y = obj_yb;
+                for (int tile_x = sw; tile_y >= chky && tile_x < maxTx; ++tile_x) {
+                    if (tile_x < 0 || tile_y >= maxTy) {
+                        --tile_y;
+                        continue;
+                    }
+                    int screen_w = (maxTx + (tile_x - tile_y)) * (rs_eng::Tile::kTileWidth / 2);
+                    int coord_h = ((maxTz + tile_x + tile_y) - s) * (rs_eng::Tile::kTileHeight / 3);
+                    if (screen_w + 64 >= minScreenX && screen_w <= maxScreenX &&
+                        coord_h + 48 >= minScreenY && coord_h <= maxScreenY) {
+                        if (!isolateActiveZ_ || s <= activeZ_) {
+                            // If there is a non-wall-mounted entity (ped/car) on s,
                             // draw any wall statics (windows/signs) above it (dz = 1..3) first
                             bool hasNonWallObj = false;
-                            uint32_t curKey = makeTileKey(tile_x, tile_y, prev_z);
+                            uint32_t curKey = makeTileKey(tile_x, tile_y, s);
                             auto curIt = entityBuckets.find(curKey);
                             if (curIt != entityBuckets.end()) {
                                 for (const auto &item : curIt->second) {
@@ -993,41 +988,55 @@ void WinMapViewport::renderMapToDIB() {
                             }
                             if (hasNonWallObj) {
                                 for (int dz = 1; dz <= 3; ++dz) {
-                                    drawEntitiesAt(tile_x, tile_y, prev_z + dz, true);
+                                    drawEntitiesAt(tile_x, tile_y, s + dz, true);
                                 }
                             }
-                            drawEntitiesAt(tile_x, tile_y, prev_z, false);
+                            drawEntitiesAt(tile_x, tile_y, s, false);
                         }
                     }
+                    --tile_y;
+                }
+            }
 
-                    // 2. Draw static map tile at tile_z
-                    if (tile_z < maxTz) {
-                        if (!isolateActiveZ_ || tile_z <= activeZ_) {
-                            rs_eng::Tile *t = pMap->getTileAt(tile_x, tile_y, tile_z);
-                            if (t && t->id() != 0) {
-                                bool skipTile = false;
-                                if (!filterBuildings_) {
-                                    if (isBuildingOrStructureTile(pMap, tile_x, tile_y, tile_z, static_cast<uint8_t>(t->id()))) {
-                                        skipTile = true;
+            if (s < maxTz) {
+                int tile_yb = ye - 1 - s;
+                if (tile_yb >= 0 && tile_yb >= sh && tile_yb < shm) {
+                    int tile_y = tile_yb;
+                    for (int tile_x = sw; tile_y >= chky && tile_x < maxTx; ++tile_x) {
+                        if (tile_x < 0 || tile_y >= maxTy) {
+                            --tile_y;
+                            continue;
+                        }
+                        int screen_w = (maxTx + (tile_x - tile_y)) * (rs_eng::Tile::kTileWidth / 2);
+                        int coord_h = ((maxTz + tile_x + tile_y) - (s - 1)) * (rs_eng::Tile::kTileHeight / 3);
+                        if (screen_w + 64 >= minScreenX && screen_w <= maxScreenX &&
+                            coord_h + 48 >= minScreenY && coord_h <= maxScreenY) {
+                            if (!isolateActiveZ_ || s <= activeZ_) {
+                                rs_eng::Tile *t = pMap->getTileAt(tile_x, tile_y, s);
+                                if (t && t->id() != 0) {
+                                    bool skipTile = false;
+                                    if (!filterBuildings_) {
+                                        if (isBuildingOrStructureTile(pMap, tile_x, tile_y, s, static_cast<uint8_t>(t->id()))) {
+                                            skipTile = true;
+                                        }
                                     }
-                                }
-                                if (!skipTile) {
-                                    int drawX = static_cast<int>((screen_w - cameraX_) * zoom_);
-                                    int drawY = static_cast<int>((coord_h - cameraY_) * zoom_);
+                                    if (!skipTile) {
+                                        int drawX = static_cast<int>((screen_w - cameraX_) * zoom_);
+                                        int drawY = static_cast<int>((coord_h - cameraY_) * zoom_);
 
-                                    if (std::abs(zoom_ - 1.0f) < 0.01f) {
-                                        TileRasterizer::instance().drawTile(pDIBBits_, dibWidth_, dibHeight_, static_cast<uint8_t>(t->id()), drawX, drawY);
-                                    } else {
-                                        TileRasterizer::instance().drawTileScaled(pDIBBits_, dibWidth_, dibHeight_, static_cast<uint8_t>(t->id()), drawX, drawY, zoom_);
+                                        if (std::abs(zoom_ - 1.0f) < 0.01f) {
+                                            TileRasterizer::instance().drawTile(pDIBBits_, dibWidth_, dibHeight_, static_cast<uint8_t>(t->id()), drawX, drawY);
+                                        } else {
+                                            TileRasterizer::instance().drawTileScaled(pDIBBits_, dibWidth_, dibHeight_, static_cast<uint8_t>(t->id()), drawX, drawY, zoom_);
+                                        }
                                     }
                                 }
                             }
                         }
+                        --tile_y;
                     }
                 }
-                --tile_y;
             }
-            --tile_z;
         }
     }
 

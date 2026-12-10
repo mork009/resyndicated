@@ -588,32 +588,96 @@ bool Map::isTileWalkableByCar(int x, int y, int z)
  */
 uint8_t Map::getPossibleConnexionsForRoadTile(const TilePoint &tilePt) {
     uint8_t possibleConnexions = 0;
-    uint8_t fromConnexions = getTileAt(tilePt)->getEdgeConnexionsForRoadTile();
-    
+
+    auto getEffectiveRoadConnexions = [&](int tx, int ty, int tz, int &outTileId) -> uint8_t {
+        rs_eng::Tile *pTile = getTileAt(tx, ty, tz);
+        outTileId = pTile->id();
+        if (outTileId == rs_eng::Tile::kTileIdPedCrossNS ||
+            outTileId == rs_eng::Tile::kTileIdPedCrossEW) {
+            // Inline crosswalks inside a single 2-lane lane must keep that lane's flow
+            // instead of exposing 0xFF lateral/reverse connections across adjacent lanes.
+            int nId = getTileAt(tx, ty - 1, tz)->id();
+            int sId = getTileAt(tx, ty + 1, tz)->id();
+            int eId = getTileAt(tx + 1, ty, tz)->id();
+            int wId = getTileAt(tx - 1, ty, tz)->id();
+
+            if (nId == rs_eng::Tile::kTileIdRoadNtoS && sId == rs_eng::Tile::kTileIdRoadNtoS) {
+                return 0x84; // Entry N, Exit S
+            }
+            if (nId == rs_eng::Tile::kTileIdRoadStoN && sId == rs_eng::Tile::kTileIdRoadStoN) {
+                return 0x48; // Entry S, Exit N
+            }
+            if (eId == rs_eng::Tile::kTileIdRoadWtoE && wId == rs_eng::Tile::kTileIdRoadWtoE) {
+                return 0x12; // Entry W, Exit E
+            }
+            if (eId == rs_eng::Tile::kTileIdRoadEtoW && wId == rs_eng::Tile::kTileIdRoadEtoW) {
+                return 0x21; // Entry E, Exit W
+            }
+        }
+        return pTile->getEdgeConnexionsForRoadTile();
+    };
+
+    auto isForbiddenLaneCut = [](int fromId, int toId, int dx, int dy) -> bool {
+        // Block direct jumps between adjacent opposing straight lanes (no center separator)
+        if (dy != 0 && ((fromId == rs_eng::Tile::kTileIdRoadWtoE && toId == rs_eng::Tile::kTileIdRoadEtoW) ||
+                        (fromId == rs_eng::Tile::kTileIdRoadEtoW && toId == rs_eng::Tile::kTileIdRoadWtoE))) {
+            return true;
+        }
+        if (dx != 0 && ((fromId == rs_eng::Tile::kTileIdRoadNtoS && toId == rs_eng::Tile::kTileIdRoadStoN) ||
+                        (fromId == rs_eng::Tile::kTileIdRoadStoN && toId == rs_eng::Tile::kTileIdRoadNtoS))) {
+            return true;
+        }
+        // Block opposing inner L-corner cuts
+        if (dx == 1 && fromId == rs_eng::Tile::kTileIdRoadNtoS && toId == rs_eng::Tile::kTileIdCurveStoE) {
+            return true;
+        }
+        if (dx == -1 && fromId == rs_eng::Tile::kTileIdRoadStoN && toId == rs_eng::Tile::kTileIdCurveNtoW) {
+            return true;
+        }
+        if (dy == -1 && fromId == rs_eng::Tile::kTileIdRoadWtoE && toId == rs_eng::Tile::kTileIdCurveEtoN) {
+            return true;
+        }
+        if (dy == 1 && fromId == rs_eng::Tile::kTileIdRoadEtoW && toId == rs_eng::Tile::kTileIdCurveWtoS) {
+            return true;
+        }
+        return false;
+    };
+
+    int fromId = 0;
+    uint8_t fromConnexions = getEffectiveRoadConnexions(tilePt.tx, tilePt.ty, tilePt.tz, fromId);
+
     if (rs_utl::isBitsOnWithMask(fromConnexions, kConnexionMaskExitNorth)) {
-        uint8_t toConnexions = getTileAt(tilePt.tx, tilePt.ty - 1, tilePt.tz)->getEdgeConnexionsForRoadTile();
-        if (rs_utl::isBitsOnWithMask(toConnexions, kConnexionMaskEntrySouth)) {
+        int toId = 0;
+        uint8_t toConnexions = getEffectiveRoadConnexions(tilePt.tx, tilePt.ty - 1, tilePt.tz, toId);
+        if (rs_utl::isBitsOnWithMask(toConnexions, kConnexionMaskEntrySouth) &&
+            !isForbiddenLaneCut(fromId, toId, 0, -1)) {
             possibleConnexions |= kConnexionMaskExitNorth;
         }
     }
 
     if (rs_utl::isBitsOnWithMask(fromConnexions, kConnexionMaskExitSouth)) {
-        uint8_t toConnexions = getTileAt(tilePt.tx, tilePt.ty + 1, tilePt.tz)->getEdgeConnexionsForRoadTile();
-        if (rs_utl::isBitsOnWithMask(toConnexions, kConnexionMaskEntryNorth)) {
+        int toId = 0;
+        uint8_t toConnexions = getEffectiveRoadConnexions(tilePt.tx, tilePt.ty + 1, tilePt.tz, toId);
+        if (rs_utl::isBitsOnWithMask(toConnexions, kConnexionMaskEntryNorth) &&
+            !isForbiddenLaneCut(fromId, toId, 0, 1)) {
             possibleConnexions |= kConnexionMaskExitSouth;
         }
     }
 
     if (rs_utl::isBitsOnWithMask(fromConnexions, kConnexionMaskExitEast)) {
-        uint8_t toConnexions = getTileAt(tilePt.tx + 1, tilePt.ty, tilePt.tz)->getEdgeConnexionsForRoadTile();
-        if (rs_utl::isBitsOnWithMask(toConnexions, kConnexionMaskEntryWest)) {
+        int toId = 0;
+        uint8_t toConnexions = getEffectiveRoadConnexions(tilePt.tx + 1, tilePt.ty, tilePt.tz, toId);
+        if (rs_utl::isBitsOnWithMask(toConnexions, kConnexionMaskEntryWest) &&
+            !isForbiddenLaneCut(fromId, toId, 1, 0)) {
             possibleConnexions |= kConnexionMaskExitEast;
         }
     }
 
     if (rs_utl::isBitsOnWithMask(fromConnexions, Map::kConnexionMaskExitWest)) {
-        uint8_t toConnexions = getTileAt(tilePt.tx - 1, tilePt.ty, tilePt.tz)->getEdgeConnexionsForRoadTile();
-        if (rs_utl::isBitsOnWithMask(toConnexions, kConnexionMaskEntryEast)) {
+        int toId = 0;
+        uint8_t toConnexions = getEffectiveRoadConnexions(tilePt.tx - 1, tilePt.ty, tilePt.tz, toId);
+        if (rs_utl::isBitsOnWithMask(toConnexions, kConnexionMaskEntryEast) &&
+            !isForbiddenLaneCut(fromId, toId, -1, 0)) {
             possibleConnexions |= kConnexionMaskExitWest;
         }
     }

@@ -217,56 +217,69 @@ void MapRenderer::render() {
         int cmx = viewportOriginPt_.x;
         int chky = sh < 0 ? 0 : sh;
         int zr = shm + pMap_->maxTz() + 1;
+        int maxTz = pMap_->maxTz();
         for (int inc = 0; inc < zr; ++inc) {
             int ye = sh + inc;
-            int ys = ye - pMap_->maxTz() - 2;
-            int tile_z = pMap_->maxTz() + 1;
-            for (int yb = ys; yb < ye; ++yb) {
-                if (yb < 0 || yb < sh || yb >= shm) {
-                    --tile_z;
-                    continue;
-                }
-                int tile_y = yb;
-                for (int tile_x = sw; tile_y >= chky && tile_x < pMap_->maxTx(); ++tile_x) {
-                    if (tile_x < 0 || tile_y >= pMap_->maxTy()) {
-                        --tile_y;
-                        continue;
-                    }
-                    int screen_w = (pMap_->maxTx() + (tile_x - tile_y)) * (rs_eng::Tile::kTileWidth / 2);
-                    int coord_h = ((pMap_->maxTz() + tile_x + tile_y) - (tile_z - 1)) * (rs_eng::Tile::kTileHeight / 3);
-                    if (screen_w >= viewportOriginPt_.x - buffer
-                        && screen_w < cmw
-                        && coord_h >= viewportOriginPt_.y - buffer
-                        && coord_h < cmh) {
-
-                        // Draw dynamic objects and wall statics on tile_z - 1 first so tile_z can clip them
-                        if (tile_z - 1 >= 0) {
-                            rs_knl::TilePoint currentTile(tile_x, tile_y, tile_z - 1);
+            // Scan ascending in s (elevation) within each isometric diagonal so lower floor tiles
+            // (z < s, e.g. z=1 roads) draw strictly before entities at tz = s (e.g. z=2 cars),
+            // while same-level walls (z = s) and overhead roofs (z > s) draw after them.
+            for (int s = 0; s <= maxTz; ++s) {
+                int obj_yb = ye - 2 - s;
+                if (obj_yb >= 0 && obj_yb >= sh && obj_yb < shm) {
+                    int tile_y = obj_yb;
+                    for (int tile_x = sw; tile_y >= chky && tile_x < pMap_->maxTx(); ++tile_x) {
+                        if (tile_x < 0 || tile_y >= pMap_->maxTy()) {
+                            --tile_y;
+                            continue;
+                        }
+                        int screen_w = (pMap_->maxTx() + (tile_x - tile_y)) * (rs_eng::Tile::kTileWidth / 2);
+                        int coord_h = ((maxTz + tile_x + tile_y) - s) * (rs_eng::Tile::kTileHeight / 3);
+                        if (screen_w >= viewportOriginPt_.x - buffer
+                            && screen_w < cmw
+                            && coord_h >= viewportOriginPt_.y - buffer
+                            && coord_h < cmh) {
+                            rs_knl::TilePoint currentTile(tile_x, tile_y, s);
                             Point2D screenPos = {screen_w - cmx + rs_eng::Tile::kTileWidth / 2,
                                 coord_h - viewportOriginPt_.y + rs_eng::Tile::kTileHeight / 3 * 2};
 
                             drawWallStaticsForTile(currentTile, screenPos);
                             drawObjectsOnTile(currentTile, screenPos);
                         }
+                        --tile_y;
+                    }
+                }
 
-                        // Draw static map tile at tile_z
-                        if (tile_z < pMap_->maxTz()) {
-                            rs_eng::Tile *pTile = pMap_->getTileAt(tile_x, tile_y, tile_z);
-                            if (pTile->notTransparent()) {
-                                int dx = 0, dy = 0;
-                                if (screen_w - viewportOriginPt_.x < 0)
-                                    dx = -(screen_w - viewportOriginPt_.x);
-                                if (coord_h - viewportOriginPt_.y < 0)
-                                    dy = -(coord_h - viewportOriginPt_.y);
-                                if (dx < rs_eng::Tile::kTileWidth && dy < rs_eng::Tile::kTileHeight) {
-                                    pMap_->getTileManager()->drawTile(pTile, screen_w - cmx, coord_h - viewportOriginPt_.y);
+                if (s < maxTz) {
+                    int tile_yb = ye - 1 - s;
+                    if (tile_yb >= 0 && tile_yb >= sh && tile_yb < shm) {
+                        int tile_y = tile_yb;
+                        for (int tile_x = sw; tile_y >= chky && tile_x < pMap_->maxTx(); ++tile_x) {
+                            if (tile_x < 0 || tile_y >= pMap_->maxTy()) {
+                                --tile_y;
+                                continue;
+                            }
+                            int screen_w = (pMap_->maxTx() + (tile_x - tile_y)) * (rs_eng::Tile::kTileWidth / 2);
+                            int coord_h = ((maxTz + tile_x + tile_y) - (s - 1)) * (rs_eng::Tile::kTileHeight / 3);
+                            if (screen_w >= viewportOriginPt_.x - buffer
+                                && screen_w < cmw
+                                && coord_h >= viewportOriginPt_.y - buffer
+                                && coord_h < cmh) {
+                                rs_eng::Tile *pTile = pMap_->getTileAt(tile_x, tile_y, s);
+                                if (pTile->notTransparent()) {
+                                    int dx = 0, dy = 0;
+                                    if (screen_w - viewportOriginPt_.x < 0)
+                                        dx = -(screen_w - viewportOriginPt_.x);
+                                    if (coord_h - viewportOriginPt_.y < 0)
+                                        dy = -(coord_h - viewportOriginPt_.y);
+                                    if (dx < rs_eng::Tile::kTileWidth && dy < rs_eng::Tile::kTileHeight) {
+                                        pMap_->getTileManager()->drawTile(pTile, screen_w - cmx, coord_h - viewportOriginPt_.y);
+                                    }
                                 }
                             }
+                            --tile_y;
                         }
                     }
-                    --tile_y;
                 }
-                --tile_z;
             }
         }
 
@@ -302,56 +315,69 @@ void MapRenderer::render() {
          //  z = 0 - is minimap data and mapdata
         int chky = sh < 0 ? 0 : sh;
         int zr = shm + pMap_->maxTz() + 1;
+        int maxTz = pMap_->maxTz();
         for (int inc = 0; inc < zr; ++inc) {
             int ye = sh + inc;
-            int ys = ye - pMap_->maxTz() - 2;
-            int tile_z = pMap_->maxTz() + 1;  // the Z coord of the next tile to draw
-            for (int yb = ys; yb < ye; ++yb) {
-                if (yb < 0 || yb < sh || yb >= shm) {
-                    --tile_z;
-                    continue;
-                }
-                int tile_y = yb;  // The Y coord of the tile to draw
-                for (int tile_x = sw; tile_y >= chky && tile_x < pMap_->maxTx(); ++tile_x) {
-                    if (tile_x < 0 || tile_y >= pMap_->maxTy()) {
-                        --tile_y;
-                        continue;
-                    }
-                    int screen_w = (pMap_->maxTx() + (tile_x - tile_y)) * (rs_eng::Tile::kTileWidth / 2);
-                    int coord_h = ((pMap_->maxTz() + tile_x + tile_y) - (tile_z - 1)) * (rs_eng::Tile::kTileHeight / 3);
-                    if (screen_w >= viewportOriginPt_.x - rs_eng::Tile::kTileWidth * 2
-                        && screen_w + rs_eng::Tile::kTileWidth * 2 < cmw
-                        && coord_h >= viewportOriginPt_.y - rs_eng::Tile::kTileHeight * 2
-                        && coord_h + rs_eng::Tile::kTileHeight * 2 < cmh) {
-
-                        // Draw dynamic objects and wall statics on tile_z - 1 first so tile_z can clip them
-                        if (tile_z - 1 >= 0) {
-                            rs_knl::TilePoint currentTile(tile_x, tile_y, tile_z - 1);
+            // Scan ascending in s (elevation) within each isometric diagonal so lower floor tiles
+            // (z < s, e.g. z=1 roads) draw strictly before entities at tz = s (e.g. z=2 cars),
+            // while same-level walls (z = s) and overhead roofs (z > s) draw after them.
+            for (int s = 0; s <= maxTz; ++s) {
+                int obj_yb = ye - 2 - s;
+                if (obj_yb >= 0 && obj_yb >= sh && obj_yb < shm) {
+                    int tile_y = obj_yb;
+                    for (int tile_x = sw; tile_y >= chky && tile_x < pMap_->maxTx(); ++tile_x) {
+                        if (tile_x < 0 || tile_y >= pMap_->maxTy()) {
+                            --tile_y;
+                            continue;
+                        }
+                        int screen_w = (pMap_->maxTx() + (tile_x - tile_y)) * (rs_eng::Tile::kTileWidth / 2);
+                        int coord_h = ((maxTz + tile_x + tile_y) - s) * (rs_eng::Tile::kTileHeight / 3);
+                        if (screen_w >= viewportOriginPt_.x - rs_eng::Tile::kTileWidth * 2
+                            && screen_w + rs_eng::Tile::kTileWidth * 2 < cmw
+                            && coord_h >= viewportOriginPt_.y - rs_eng::Tile::kTileHeight * 2
+                            && coord_h + rs_eng::Tile::kTileHeight * 2 < cmh) {
+                            rs_knl::TilePoint currentTile(tile_x, tile_y, s);
                             Point2D screenPos = {screen_w - cmx + rs_eng::Tile::kTileWidth / 2,
                                 coord_h - viewportOriginPt_.y + rs_eng::Tile::kTileHeight / 3 * 2};
 
                             drawWallStaticsForTile(currentTile, screenPos);
                             drawObjectsOnTile(currentTile, screenPos);
                         }
+                        --tile_y;
+                    }
+                }
 
-                        // Draw static map tile at tile_z
-                        if (tile_z < pMap_->maxTz()) {
-                            rs_eng::Tile *pTile = pMap_->getTileAt(tile_x, tile_y, tile_z);
-                            if (pTile->notTransparent()) {
-                                int dx = 0, dy = 0;
-                                if (screen_w - viewportOriginPt_.x < 0)
-                                    dx = -(screen_w - viewportOriginPt_.x);
-                                if (coord_h - viewportOriginPt_.y < 0)
-                                    dy = -(coord_h - viewportOriginPt_.y);
-                                if (dx < rs_eng::Tile::kTileWidth && dy < rs_eng::Tile::kTileHeight) {
-                                    pMap_->getTileManager()->drawTile(pTile, screen_w - cmx, coord_h - viewportOriginPt_.y);
+                if (s < maxTz) {
+                    int tile_yb = ye - 1 - s;
+                    if (tile_yb >= 0 && tile_yb >= sh && tile_yb < shm) {
+                        int tile_y = tile_yb;
+                        for (int tile_x = sw; tile_y >= chky && tile_x < pMap_->maxTx(); ++tile_x) {
+                            if (tile_x < 0 || tile_y >= pMap_->maxTy()) {
+                                --tile_y;
+                                continue;
+                            }
+                            int screen_w = (pMap_->maxTx() + (tile_x - tile_y)) * (rs_eng::Tile::kTileWidth / 2);
+                            int coord_h = ((maxTz + tile_x + tile_y) - (s - 1)) * (rs_eng::Tile::kTileHeight / 3);
+                            if (screen_w >= viewportOriginPt_.x - rs_eng::Tile::kTileWidth * 2
+                                && screen_w + rs_eng::Tile::kTileWidth * 2 < cmw
+                                && coord_h >= viewportOriginPt_.y - rs_eng::Tile::kTileHeight * 2
+                                && coord_h + rs_eng::Tile::kTileHeight * 2 < cmh) {
+                                rs_eng::Tile *pTile = pMap_->getTileAt(tile_x, tile_y, s);
+                                if (pTile->notTransparent()) {
+                                    int dx = 0, dy = 0;
+                                    if (screen_w - viewportOriginPt_.x < 0)
+                                        dx = -(screen_w - viewportOriginPt_.x);
+                                    if (coord_h - viewportOriginPt_.y < 0)
+                                        dy = -(coord_h - viewportOriginPt_.y);
+                                    if (dx < rs_eng::Tile::kTileWidth && dy < rs_eng::Tile::kTileHeight) {
+                                        pMap_->getTileManager()->drawTile(pTile, screen_w - cmx, coord_h - viewportOriginPt_.y);
+                                    }
                                 }
                             }
+                            --tile_y;
                         }
                     }
-                    --tile_y;
                 }
-                --tile_z;
             }
         }
 

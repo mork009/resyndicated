@@ -396,14 +396,7 @@ bool GenericCar::initMovementToDestination([[maybe_unused]] Mission *pMission, c
     // At each step, expand the open node with the smallest f-score = g + h,
     // where g is the cumulative tile cost and h is the Manhattan distance to the destination.
 
-    // Min-heap ordered by f-score (smallest first).
     using OpenEntry = std::pair<int, TilePoint>;
-    std::priority_queue<OpenEntry, std::vector<OpenEntry>, std::greater<OpenEntry>> openQueue;
-    // Cumulative cost from the start node to each visited node
-    std::map<TilePoint, int> gScore;
-
-    std::set < TilePoint > closed;
-    std::map < TilePoint, TilePoint > parent; // child → parent, for path reconstruction
 
     TilePoint destPt(destinationPt);
 
@@ -501,7 +494,37 @@ bool GenericCar::initMovementToDestination([[maybe_unused]] Mission *pMission, c
     struct OffRoadCandidate {
         TilePoint entryTile;
         int initialGScore;
+        double bestDot = -1.0;
         std::vector<TilePoint> detourPath; // Empty when direct glide is clear
+    };
+
+    auto getLaneEntryWorldPos = [&](int tx, int ty, double &outX, double &outY) {
+        outX = tx + 0.5;
+        outY = ty + 0.5;
+        rs_eng::Tile *pTile = pMap_->getTileAt(tx, ty, startRoadZ);
+        if (!pTile) {
+            return;
+        }
+        switch (pTile->type()) {
+        case rs_eng::Tile::kRoadSideWE:
+            outX = tx + kLaneOffsetMiddle / 256.0;
+            outY = ty + kLaneOffsetLow / 256.0;
+            break;
+        case rs_eng::Tile::kRoadSideEW:
+            outX = tx + kLaneOffsetMiddle / 256.0;
+            outY = ty + kLaneOffsetHigh / 256.0;
+            break;
+        case rs_eng::Tile::kRoadSideSN:
+            outX = tx + kLaneOffsetHigh / 256.0;
+            outY = ty + kLaneOffsetMiddle / 256.0;
+            break;
+        case rs_eng::Tile::kRoadSideNS:
+            outX = tx + kLaneOffsetLow / 256.0;
+            outY = ty + kLaneOffsetMiddle / 256.0;
+            break;
+        default:
+            break;
+        }
     };
 
     std::vector<TilePoint> recoveryPath;
@@ -553,13 +576,22 @@ bool GenericCar::initMovementToDestination([[maybe_unused]] Mission *pMission, c
                 OffRoadCandidate cand;
                 cand.entryTile = candTile;
 
-                auto computeAlignmentPenalty = [&](double fromX, double fromY) -> int {
+                double entryWorldX = cx + 0.5;
+                double entryWorldY = cy + 0.5;
+                getLaneEntryWorldPos(cx, cy, entryWorldX, entryWorldY);
+
+                auto computeAlignment = [&](double fromX, double fromY, double toX, double toY, double &outBestDot) -> int {
                     std::list<TilePoint> entryExits;
                     expandCandidateNeighbours(candTile, entryExits);
-                    double appDx = (cx + 0.5) - fromX;
-                    double appDy = (cy + 0.5) - fromY;
+                    double appDx = toX - fromX;
+                    double appDy = toY - fromY;
                     double appLen = std::hypot(appDx, appDy);
-                    if (entryExits.empty() || appLen <= 1e-4) {
+                    if (entryExits.empty()) {
+                        outBestDot = -1.0;
+                        return 0;
+                    }
+                    if (appLen <= 1e-4) {
+                        outBestDot = 1.0;
                         return 0;
                     }
                     double bestDot = -1.0;
@@ -571,6 +603,7 @@ bool GenericCar::initMovementToDestination([[maybe_unused]] Mission *pMission, c
                             bestDot = dot;
                         }
                     }
+                    outBestDot = bestDot;
                     return static_cast<int>(std::round((1.0 - std::max(-1.0, bestDot)) * 45.0));
                 };
 
@@ -579,8 +612,11 @@ bool GenericCar::initMovementToDestination([[maybe_unused]] Mission *pMission, c
                     // glide smoothly (up to ~42 deg merge) directly into the proper lane rather
                     // than turning sharply into an adjacent wrong-way/corner tile, while still
                     // preferring roads for long travel.
-                    cand.initialGScore = static_cast<int>(std::round(curDist * 135.0))
-                        + computeAlignmentPenalty(startWorldX, startWorldY);
+                    double entryDist = std::hypot(entryWorldX - startWorldX, entryWorldY - startWorldY);
+                    double bestDot = -1.0;
+                    int alignPenalty = computeAlignment(startWorldX, startWorldY, entryWorldX, entryWorldY, bestDot);
+                    cand.bestDot = bestDot;
+                    cand.initialGScore = static_cast<int>(std::round(entryDist * 135.0)) + alignPenalty;
                 } else {
                     std::vector<TilePoint> detour;
                     int k = encodeKey(cx, cy);
@@ -609,9 +645,12 @@ bool GenericCar::initMovementToDestination([[maybe_unused]] Mission *pMission, c
                         prevX = wx;
                         prevY = wy;
                     }
-                    detourDist += std::hypot((cx + 0.5) - prevX, (cy + 0.5) - prevY);
+                    detourDist += std::hypot(entryWorldX - prevX, entryWorldY - prevY);
+                    double bestDot = -1.0;
+                    int alignPenalty = computeAlignment(prevX, prevY, entryWorldX, entryWorldY, bestDot);
+                    cand.bestDot = bestDot;
                     cand.initialGScore = static_cast<int>(std::round(detourDist * 135.0))
-                        + computeAlignmentPenalty(prevX, prevY) + roadHopPenalty;
+                        + alignPenalty + roadHopPenalty;
                     cand.detourPath = std::move(detour);
                 }
                 offRoadCandidates.push_back(std::move(cand));
@@ -650,95 +689,133 @@ bool GenericCar::initMovementToDestination([[maybe_unused]] Mission *pMission, c
             if (!recoveryPath.empty()) {
                 recoveryPath.pop_back(); // entry tile is produced by A* itself
             }
-            offRoadCandidates.push_back({startNode, 0, recoveryPath});
+            offRoadCandidates.push_back({startNode, 0, 1.0, recoveryPath});
             recoveryPath.clear();
         }
     }
 
-    // Seed the open set: single start tile when on-road, or all nearby road entries when off-road.
+    // Seed the open set: single start tile when on-road, or selected off-road road entry candidates.
     std::map<TilePoint, int> chosenSeedIdx;
-    if (!startedOffRoad) {
-        gScore[startNode] = 0;
-        int hStart = 100 * (abs(destPt.tx - startNode.tx) + abs(destPt.ty - startNode.ty));
-        openQueue.push({hStart, startNode});
-    } else {
-        for (size_t i = 0; i < offRoadCandidates.size(); ++i) {
-            const TilePoint &entry = offRoadCandidates[i].entryTile;
-            int gInit = offRoadCandidates[i].initialGScore;
-            if (!gScore.count(entry) || gInit < gScore[entry]) {
-                gScore[entry] = gInit;
-                chosenSeedIdx[entry] = static_cast<int>(i);
-                int h = 100 * (abs(destPt.tx - entry.tx) + abs(destPt.ty - entry.ty));
-                openQueue.push({gInit + h, entry});
+    auto runAStar = [&](const std::vector<size_t> &seedIndices, TilePoint &outChosenEntry) -> bool {
+        dest_path_.clear();
+        chosenSeedIdx.clear();
+
+        std::priority_queue<OpenEntry, std::vector<OpenEntry>, std::greater<OpenEntry>> openQueue;
+        std::map<TilePoint, int> gScore;
+        std::set<TilePoint> closed;
+        std::map<TilePoint, TilePoint> parent;
+
+        if (!startedOffRoad) {
+            gScore[startNode] = 0;
+            int hStart = 100 * (abs(destPt.tx - startNode.tx) + abs(destPt.ty - startNode.ty));
+            openQueue.push({hStart, startNode});
+        } else {
+            for (size_t idx : seedIndices) {
+                const TilePoint &entry = offRoadCandidates[idx].entryTile;
+                int gInit = offRoadCandidates[idx].initialGScore;
+                if (!gScore.count(entry) || gInit < gScore[entry]) {
+                    gScore[entry] = gInit;
+                    chosenSeedIdx[entry] = static_cast<int>(idx);
+                    int h = 100 * (abs(destPt.tx - entry.tx) + abs(destPt.ty - entry.ty));
+                    openQueue.push({gInit + h, entry});
+                }
             }
         }
-    }
 
-    int watchDog = kPathfindingWatchdog;
+        int watchDog = kPathfindingWatchdog;
+
+        while (!openQueue.empty()) {
+            watchDog--;
+
+            // --- Pop the node with the lowest f-score = g + h ---
+            auto [fCurrent, p] = openQueue.top();
+            openQueue.pop();
+
+            // Lazy deletion: skip nodes already expanded (stale heap entries)
+            if (closed.count(p)) continue;
+
+            closed.insert(p);
+
+            // --- Goal test (or watchdog expiry) ---
+            if (p.isSameTile(destPt) || watchDog < 0) {
+                if (watchDog < 0) {
+                    LOG(Log::k_FLG_GAME, "GenericCar", "initMovementToDestination", ("Hit watchdog before finding path for car %d to dest : %d, %d, %d\n", id(), destPt.tx, destPt.ty, destPt.tz))
+                    dest_path_.clear();
+                    return false;
+                }
+
+                dest_path_.push_front(TilePoint(destPt));
+
+                // Reconstruct path by following parent links back to the start / entry tile
+                while (parent.find(p) != parent.end()) {
+                    p = parent[p];
+                    if (!startedOffRoad && p.tx == pos_.tx && p.ty == pos_.ty && p.tz == destPt.tz)
+                        break;
+                    dest_path_.push_front(p);
+                }
+                outChosenEntry = p;
+                return true;
+            }
+
+            // Get candidate amoung neigbours
+            std::list<TilePoint> candidateNeighbors;
+            expandCandidateNeighbours(p, candidateNeighbors);
+
+            int gCurrent = gScore.count(p) ? gScore[p] : 0;
+
+            if (candidateNeighbors.empty()) {
+                LOG(Log::k_FLG_GAME, "GenericCar", "initMovementToDestination", ("No neigbours for car %d at point %d, %d, %d\n", id(), p.tx, p.ty, p.tz))
+            }
+
+            for (auto& neighbor : candidateNeighbors) {
+                if (closed.count(neighbor)) {
+                    continue;
+                }
+
+                int gNew = gCurrent + 100;
+
+                // Only enqueue if we found a strictly better path to this neighbour
+                if (!gScore.count(neighbor) || gNew < gScore[neighbor]) {
+                    gScore[neighbor] = gNew;
+                    parent[neighbor] = p;
+
+                    int h = 100 * (abs(destPt.tx - neighbor.tx) + abs(destPt.ty - neighbor.ty));
+                    openQueue.push({gNew + h, neighbor});
+                }
+            }
+        }
+
+        return false;
+    };
+
     TilePoint chosenEntryTile = startNode;
-
-    while (!openQueue.empty()) {
-        watchDog--;
-
-        // --- Pop the node with the lowest f-score = g + h ---
-        auto [fCurrent, p] = openQueue.top();
-        openQueue.pop();
-
-        // Lazy deletion: skip nodes already expanded (stale heap entries)
-        if (closed.count(p)) continue;
-
-        closed.insert(p);
-
-        // --- Goal test (or watchdog expiry) ---
-        if (p.isSameTile(destPt) || watchDog < 0) {
-            if (watchDog < 0) {
-                LOG(Log::k_FLG_GAME, "GenericCar", "initMovementToDestination", ("Hit watchdog before finding path for car %d to dest : %d, %d, %d\n", id(), destPt.tx, destPt.ty, destPt.tz))
-                dest_path_.clear();
-                return false;
+    bool foundPath = false;
+    if (!startedOffRoad) {
+        foundPath = runAStar({}, chosenEntryTile);
+    } else {
+        // Require forward-aligned off-road merges (dot >= 0.80, <= ~37 deg from lane direction)
+        // so the 4-way car sprite stays aligned with the lane rather than crabbing perpendicular.
+        // Fall back to all candidates only if no forward-aligned entry reaches the destination.
+        static constexpr double kMinForwardMergeDot = 0.80;
+        std::vector<size_t> alignedSeeds;
+        std::vector<size_t> allSeeds;
+        alignedSeeds.reserve(offRoadCandidates.size());
+        allSeeds.reserve(offRoadCandidates.size());
+        for (size_t i = 0; i < offRoadCandidates.size(); ++i) {
+            allSeeds.push_back(i);
+            if (offRoadCandidates[i].bestDot >= kMinForwardMergeDot) {
+                alignedSeeds.push_back(i);
             }
-
-            dest_path_.push_front(TilePoint(destPt));
-
-            // Reconstruct path by following parent links back to the start / entry tile
-            while (parent.find(p) != parent.end()) {
-                p = parent[p];
-                if (!startedOffRoad && p.tx == pos_.tx && p.ty == pos_.ty && p.tz == destPt.tz)
-                    break;
-                dest_path_.push_front(p);
-            }
-            chosenEntryTile = p;
-            break;
         }
-
-        // Get candidate amoung neigbours
-        std::list<TilePoint> candidateNeighbors;
-        expandCandidateNeighbours(p, candidateNeighbors);
-
-        int gCurrent = gScore.count(p) ? gScore[p] : 0;
-
-        if (candidateNeighbors.empty()) {
-            LOG(Log::k_FLG_GAME, "GenericCar", "initMovementToDestination", ("No neigbours for car %d at point %d, %d, %d\n", id(), p.tx, p.ty, p.tz))
+        if (!alignedSeeds.empty()) {
+            foundPath = runAStar(alignedSeeds, chosenEntryTile);
         }
-
-        for (auto& neighbor : candidateNeighbors) {
-            if (closed.count(neighbor)) {
-                continue;
-            }
-
-            int gNew = gCurrent + 100;
-
-            // Only enqueue if we found a strictly better path to this neighbour
-            if (!gScore.count(neighbor) || gNew < gScore[neighbor]) {
-                gScore[neighbor] = gNew;
-                parent[neighbor] = p;
-
-                int h = 100 * (abs(destPt.tx - neighbor.tx) + abs(destPt.ty - neighbor.ty));
-                openQueue.push({gNew + h, neighbor});
-            }
+        if (!foundPath && !allSeeds.empty()) {
+            foundPath = runAStar(allSeeds, chosenEntryTile);
         }
     }
 
-    if(!dest_path_.empty()) {
+    if (foundPath && !dest_path_.empty()) {
         targetSpeed_ = maxSpeed();
         if (currentSpeed_ < kMinCarMovingSpeed) {
             currentSpeed_ = kMinCarMovingSpeed;
