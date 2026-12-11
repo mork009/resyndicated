@@ -1,3 +1,12 @@
+[1.2.1] - 2026-12-10
+- **Bug Fixes**:
+  - Enforced bidirectional lane rules on two-lane streets without center separators, preventing mid-road U-turns, opposing L-corner cuts, and illegal turnarounds on paired inline pedestrian crossings so vehicles follow end-of-road U-turn loops (such as in Mission 1).
+  - Improved off-road to on-road vehicle merging to align with actual intra-tile lane offsets and prioritize forward-aligned entries, preventing parked cars from crabbing diagonally while facing perpendicular to the road while preserving Mission 3 off-road merges.
+  - Fixed cycling front-corner clipping between vehicles and road tiles in both the game renderer and the Mission Editor viewport by scanning elevations ascending within each isometric diagonal while preserving foreground wall and overhead roof occlusion.
+- **Documentation & Tests**:
+  - Added screenshots with captions to `README.md` and removed the obsolete `docs/help.txt` file.
+  - Added Catch2 regression test coverage for Mission 1 bidirectional lane routing and forward-aligned off-road car merging.
+
 [1.2.0] - 2026-12-05
 - **New Features & Audio Improvements**:
   - Added a native **Audio** menu bar entry (Windows & macOS) with **Sound Volume** and **Music Volume** controls (`Increase (+10%)`, `Decrease (-10%)`, and `0%`–`100%` presets) plus `Mute Sound` (`F10`) and `Mute Music` (`F9`) toggles synchronized with hotkeys and `--noaudio`.
