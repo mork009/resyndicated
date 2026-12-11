@@ -10,11 +10,25 @@
 
 ReSyndicated is a modern, open-source reimplementation of Bullfrog's classic cyberpunk strategy game *[Syndicate](https://en.wikipedia.org/wiki/Syndicate_\(1993_video_game\))* (and its expansion *[American Revolt](https://en.wikipedia.org/wiki/Syndicate:_American_Revolt)*). Built in C++20, it features hardware-accelerated SDL3 rendering, native audio stream mixing, and a full mission and map editor. ReSyndicated is goaled to eventually supercede the original game with a high resolution, modern, fully open source, multiplayer-enabled, custom mission sharing-enabled, and community owned reimplementation of the game.
 
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/media/game.png"><img src="docs/media/game.png" alt="ReSyndicated Gameplay" width="100%"></a>
+      <br><sub><em>ReSyndicated game (click to enlarge)</em></sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/media/editor.png"><img src="docs/media/editor.png" alt="ReSyndicated Mission Editor" width="100%"></a>
+      <br><sub><em>ReSyndicated editor (click to enlarge)</em></sub>
+    </td>
+  </tr>
+</table>
+
 The game and editor are currently only implemented for Windows and macOS. On Windows and macOS the game runs natively. The editor runs natively on Windows and runs through Wine on macOS.
 
 **Note:** ReSyndicated currently **requires the original game data files** (art, audio, map, mission assets). However, the long term goal of this project is to fully rebuild the original assets to make ReSyndicated no longer reliant on copyrighted files and to "remaster" the game with modern, high resolution graphics while retaining the original game's aesthetics, gameplay, storyline, and missions.
 
-**Project**: [https://github.com/mork009/resyndicated/](https://github.com/mork009/resyndicated/)
+**Project**: [https://github.com/mork009/resyndicated/](https://github.com/mork009/resyndicated/)<br/>
+**Releases**: [https://github.com/mork009/resyndicated/releases/](https://github.com/mork009/resyndicated/releases/)
 
 ReSyndicated is forked off the [FreeSynd](https://freesynd.sourceforge.io/) open source project with heavy modifications and new capabilities.
 
