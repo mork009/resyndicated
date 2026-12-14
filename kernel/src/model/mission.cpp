@@ -417,19 +417,8 @@ void Mission::handleTick(uint32_t elapsed, uint32_t diff) {
 
     buildDynamicSpatialGrid();
 
-    double windX = 0.0, windY = 0.0;
-    windDeltaPerSubstep(windX, windY);
-    double smokeWindScale = static_cast<double>(diff) / 50.0;
-
     for (auto it = sfx_objects_.begin(); it != sfx_objects_.end(); ) {
         auto& sfx = *it;
-
-        if (diff > 0 && sfx->type() == SFXObject::sfxt_ExplosionBall) {
-            WorldPoint p = sfx->position();
-            p.x += static_cast<int>(std::lround(windX * smokeWindScale));
-            p.y += static_cast<int>(std::lround(windY * smokeWindScale));
-            sfx->setPosition(p);
-        }
 
         sfx->animate(diff);
 

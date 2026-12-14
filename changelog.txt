@@ -1,3 +1,11 @@
+[1.2.2] - 2026-12-13
+- **Bug Fixes**:
+  - Fixed road-vehicle burning and burnt-wreckage animation direction indexing (`SW`, `SE`, `NE`, `NW`) across all road vehicle types so destroyed vehicles preserve their facing direction, reliably play fire animations, and remain visible as burnt wreckage instead of disappearing.
+  - Added authentic vehicle destruction explosions (central rising fireball/smoke plume and big explosion sound) with non-incendiary blast damage that recoils and kills nearby unarmored pedestrians without burning death and triggers chain-reaction explosions on adjacent vehicles.
+  - Removed erratic horizontal wind weaving and excessive vertical rise height on rising explosion fireballs so explosion plumes stay compact and centered like the original game.
+- **Tests**:
+  - Added Catch2 regression test coverage for 4-direction vehicle burning/burnt animation strides, non-incendiary vehicle destruction explosions, fireball plume trajectory, and chain-reaction vehicle explosions.
+
 [1.2.1] - 2026-12-10
 - **Bug Fixes**:
   - Enforced bidirectional lane rules on two-lane streets without center separators, preventing mid-road U-turns, opposing L-corner cuts, and illegal turnarounds on paired inline pedestrian crossings so vehicles follow end-of-road U-turn loops (such as in Mission 1).

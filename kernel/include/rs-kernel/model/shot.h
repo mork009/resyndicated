@@ -101,6 +101,7 @@ class Explosion : public Shot {
  private:
     void generateFlameWaves(Mission *pMission, WorldPoint *pOrigin, double dmg_rng);
     void generateGaussImpactFlames(Mission *pMission, WorldPoint *pOrigin, double dmg_rng);
+    void generateVehicleExplosionPlume(Mission *pMission, const WorldPoint &originLocW);
     //!
     void getAllShootablesWithinRange(
         Mission *pMission,

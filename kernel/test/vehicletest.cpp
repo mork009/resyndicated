@@ -21,6 +21,8 @@
  * 
  */
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
+#include <vector>
 
 #include "rs-engine/appcontext.h"
 #include "rs-engine/system/system.h"
@@ -29,6 +31,9 @@
 #include "rs-kernel/model/mission.h"
 #include "rs-kernel/model/vehicle.h"
 #include "rs-kernel/model/train.h"
+#include "rs-kernel/model/sfxobject.h"
+#include "rs-kernel/model/shot.h"
+#include "rs-kernel/ia/actions.h"
 #include "rs-kernel/mgr/missionmanager.h"
 #include "rs-kernel/mgr/vehiclemanager.h"
 #include "rs-kernel/mgr/modmanager.h"
@@ -66,6 +71,91 @@ TEST_CASE( "Train Animations and Non-Combustion", "[kernel][vehicle][train]" ) {
     REQUIRE( body.regularAnimation() != body.burningAnimation() );
     REQUIRE( body.regularAnimation() != body.burntAnimation() );
     REQUIRE( body.burningAnimation() != body.burntAnimation() );
+}
+
+TEST_CASE( "Vehicle Burning and Burnt Direction Animation Offsets", "[kernel][vehicle]" ) {
+    const uint8_t dirs[4] = {0, 64, 128, 192};
+
+    SECTION( "RegularCar uses stride 2 driving and stride 1 burning/burnt" ) {
+        rs_knl::GenericCar car(1, rs_knl::Vehicle::kVehicleTypeRegularCar, nullptr, 100);
+        car.setAnimations(446);
+
+        for (uint16_t i = 0; i < 4; ++i) {
+            car.setDirection(dirs[i]);
+
+            car.playAnimation(car.regularAnimation());
+            CHECK(car.getDrawAnimation() == static_cast<uint16_t>(446 + i * 2));
+
+            car.playAnimation(car.burningAnimation());
+            CHECK(car.getDrawAnimation() == static_cast<uint16_t>(454 + i));
+
+            car.playAnimation(car.burntAnimation());
+            CHECK(car.getDrawAnimation() == static_cast<uint16_t>(458 + i));
+        }
+    }
+
+    SECTION( "Police uses stride 2 driving and stride 1 burning/burnt" ) {
+        rs_knl::GenericCar police(2, rs_knl::Vehicle::kVehicleTypePolice, nullptr, 100);
+        police.setAnimations(470);
+
+        for (uint16_t i = 0; i < 4; ++i) {
+            police.setDirection(dirs[i]);
+
+            police.playAnimation(police.regularAnimation());
+            CHECK(police.getDrawAnimation() == static_cast<uint16_t>(470 + i * 2));
+
+            police.playAnimation(police.burningAnimation());
+            CHECK(police.getDrawAnimation() == static_cast<uint16_t>(478 + i));
+
+            police.playAnimation(police.burntAnimation());
+            CHECK(police.getDrawAnimation() == static_cast<uint16_t>(482 + i));
+        }
+    }
+
+    SECTION( "Lethal handleHit switches NE RegularCar to NE burning (456)" ) {
+        rs_knl::GenericCar car(3, rs_knl::Vehicle::kVehicleTypeRegularCar, nullptr, 100);
+        car.setAnimations(446);
+        car.setStartHealth(100);
+        car.setHealth(100);
+        car.setDirection(128); // NE (offset 2)
+        car.playAnimation(car.regularAnimation());
+        REQUIRE(car.getDrawAnimation() == 450);
+
+        rs_knl::DamageToInflict dmg{};
+        dmg.dtype = rs_knl::kDmgTypeExplosion;
+        dmg.dvalue = 100;
+        car.handleHit(dmg);
+
+        CHECK(car.health() == 0);
+        CHECK(car.getDrawAnimation() == 456);
+    }
+
+    SECTION( "TrainHead and TrainBody preserve their native direction strides" ) {
+        rs_knl::TrainHead head(4, rs_knl::Vehicle::kVehicleTypeTrainHead, nullptr, 100, true, 1280);
+        rs_knl::TrainBody body(5, rs_knl::Vehicle::kVehicleTypeTrainBody, nullptr, 80, true);
+        head.setAnimations(416);
+        body.setAnimations(428);
+
+        for (uint16_t i = 0; i < 4; ++i) {
+            head.setDirection(dirs[i]);
+            body.setDirection(dirs[i]);
+
+            head.playAnimation(head.regularAnimation());
+            CHECK(head.getDrawAnimation() == static_cast<uint16_t>(416 + i));
+            head.playAnimation(head.burningAnimation());
+            CHECK(head.getDrawAnimation() == static_cast<uint16_t>(420 + i));
+            head.playAnimation(head.burntAnimation());
+            CHECK(head.getDrawAnimation() == static_cast<uint16_t>(424 + i));
+
+            const uint16_t bodyDirOff = (i % 2 == 1) ? 1 : 0;
+            body.playAnimation(body.regularAnimation());
+            CHECK(body.getDrawAnimation() == static_cast<uint16_t>(428 + bodyDirOff));
+            body.playAnimation(body.burningAnimation());
+            CHECK(body.getDrawAnimation() == static_cast<uint16_t>(430 + bodyDirOff));
+            body.playAnimation(body.burntAnimation());
+            CHECK(body.getDrawAnimation() == static_cast<uint16_t>(432 + bodyDirOff));
+        }
+    }
 }
 
 /*!
@@ -249,16 +339,16 @@ TEST_CASE( "GenericCar::doMove", "[kernel][vehicle]" ) {
 
 namespace {
 
-void initMockAnimationManager(rs_eng::AnimationManager &animMgr) {
+void initMockAnimationManager(rs_eng::AnimationManager &animMgr, size_t animCount = 50) {
     rs_eng::GameSpriteFrameElement elem;
     elem.sprite = 0;
     elem.nextElement = 0;
     animMgr.addFrameElement(elem);
-    for (size_t i = 0; i < 50; ++i) {
+    for (size_t i = 0; i < animCount; ++i) {
         rs_eng::GameSpriteFrame frame;
         frame.flags = 0x0100;
         frame.firstElement = 0;
-        frame.nextFrame = i;
+        frame.nextFrame = static_cast<uint16_t>(i);
         animMgr.addFrame(frame);
         animMgr.addFramesAnimation(static_cast<uint16_t>(i));
     }
@@ -830,6 +920,154 @@ TEST_CASE( "Mission 1 Bidirectional Lanes And Off-Road Car Merge", "[kernel][veh
 
     misMgr.destroyMission();
 }
+
+TEST_CASE( "Destroyed Vehicle Triggers Non-Incendiary Explosion", "[kernel][vehicle]" ) {
+    rs_eng::AppContext appCtx;
+    rs_eng::AnimationManager animMgr;
+    initMockAnimationManager(animMgr, 1600);
+
+    MemoryTileManager memTileMgr;
+    rs_knl::Map testMap(&memTileMgr, 1);
+    REQUIRE(loadMapFromCsv(TEST_DATA_DIR "/map-5x5x4.csv", memTileMgr, testMap));
+
+    rs_knl::Mission testMission;
+    REQUIRE(testMission.init(&testMap));
+    rs_knl::MissionManager misMgr(&memTileMgr);
+    misMgr.setMission(&testMission);
+
+    SECTION( "Car destruction spawns centered explosion SFX and kills nearby NPC via RecoilHitAction" ) {
+        auto *pCar = new rs_knl::GenericCar(1, rs_knl::Vehicle::kVehicleTypeRegularCar, &testMap, 100);
+        pCar->setStartHealth(30, true);
+        pCar->setAnimations(10);
+        pCar->setPosition(2, 2, 1, 128, 128, 0);
+        testMission.addVehicle(pCar);
+
+        auto *pNearbyNpc = new rs_knl::PedInstance(2, &testMap, rs_knl::PedInstance::kPedTypeCivilian, false, 128);
+        pNearbyNpc->setAnimations(1);
+        pNearbyNpc->setStartHealth(16, true);
+        // ~150 world units away on open Z=1 surface (well within 320 blast range)
+        pNearbyNpc->setPosition(2, 3, 1, 128, 20, 0);
+        testMission.addPed(pNearbyNpc);
+
+        auto *pDistantNpc = new rs_knl::PedInstance(3, &testMap, rs_knl::PedInstance::kPedTypeCivilian, false, 128);
+        pDistantNpc->setAnimations(1);
+        pDistantNpc->setStartHealth(16, true);
+        // ~512 world units away on open Z=1 surface (outside 320 blast range)
+        pDistantNpc->setPosition(0, 2, 1, 128, 128, 0);
+        testMission.addPed(pDistantNpc);
+
+        testMission.setWind(64, 16);
+        const size_t initialSfxCount = testMission.numSfxObjects();
+
+        rs_knl::DamageToInflict laserDmg{};
+        laserDmg.dtype = rs_knl::kDmgTypeLaser;
+        laserDmg.dvalue = 40;
+        pCar->handleHit(laserDmg);
+
+        CHECK(pCar->isDead());
+        REQUIRE(pCar->animationPlayer() != nullptr);
+        CHECK(pCar->animationPlayer()->isCurrentAnimation(pCar->burningAnimation()));
+
+        // 2 central ExplosionFire bursts + 6 tightly centered vertically staggered ExplosionBalls = 8 total
+        const size_t newSfxCount = testMission.numSfxObjects();
+        REQUIRE(newSfxCount - initialSfxCount == 8);
+        const int carX = pCar->position().tx * 256 + pCar->position().ox;
+        const int carY = pCar->position().ty * 256 + pCar->position().oy;
+        const int carZ = pCar->position().tz * 128 + pCar->position().oz;
+        int ballCount = 0;
+        int fireCount = 0;
+        int largeFireCount = 0;
+        struct BallSnapshot {
+            rs_knl::SFXObject *sfx;
+            int x;
+            int y;
+            int z;
+        };
+        std::vector<BallSnapshot> initialBalls;
+        for (size_t i = initialSfxCount; i < newSfxCount; ++i) {
+            rs_knl::SFXObject *sfx = testMission.sfxObjects(i);
+            if (sfx->type() == rs_knl::SFXObject::sfxt_ExplosionBall) {
+                ++ballCount;
+                const int ballX = sfx->position().tx * 256 + sfx->position().ox;
+                const int ballY = sfx->position().ty * 256 + sfx->position().oy;
+                const int ballZ = sfx->position().tz * 128 + sfx->position().oz;
+                CHECK(std::abs(ballX - carX) <= 40);
+                CHECK(std::abs(ballY - carY) <= 40);
+                CHECK(ballZ >= carZ);
+                CHECK(ballZ <= carZ + 256);
+                initialBalls.push_back({sfx, ballX, ballY, ballZ});
+            } else if (sfx->type() == rs_knl::SFXObject::sfxt_ExplosionFire) {
+                ++fireCount;
+            } else if (sfx->type() == rs_knl::SFXObject::sfxt_LargeFire) {
+                ++largeFireCount;
+            }
+        }
+        CHECK(ballCount == 6);
+        CHECK(fireCount == 2);
+        CHECK(largeFireCount == 0);
+
+        // Nearby unarmored NPC must recoil (non-incendiary) rather than walk-burn
+        REQUIRE(pNearbyNpc->currentAction() != nullptr);
+        CHECK(dynamic_cast<rs_knl::RecoilHitAction *>(pNearbyNpc->currentAction()) != nullptr);
+        CHECK(dynamic_cast<rs_knl::WalkBurnHitAction *>(pNearbyNpc->currentAction()) == nullptr);
+
+        // Advance 100ms (2 ticks, < 166ms single-frame mock lifetime) with active wind:
+        // all 6 fireballs rise vertically in Z with zero horizontal weaving
+        for (int tick = 0; tick < 2; ++tick) {
+            testMission.handleTick(50, 50);
+        }
+        for (const auto &snap : initialBalls) {
+            const int risenX = snap.sfx->position().tx * 256 + snap.sfx->position().ox;
+            const int risenY = snap.sfx->position().ty * 256 + snap.sfx->position().oy;
+            const int risenZ = snap.sfx->position().tz * 128 + snap.sfx->position().oz;
+            CHECK(risenX == snap.x);
+            CHECK(risenY == snap.y);
+            CHECK(risenZ > snap.z);
+        }
+
+        for (int tick = 0; tick < 30 && pNearbyNpc->isAlive(); ++tick) {
+            testMission.handleTick(50, 50);
+        }
+        CHECK(pNearbyNpc->isDead());
+        CHECK(pNearbyNpc->health() == 0);
+
+        // Distant NPC outside blast range must remain completely unharmed
+        CHECK(pDistantNpc->isAlive());
+        CHECK(pDistantNpc->health() == 16);
+    }
+
+    SECTION( "Car explosion chains to adjacent car without infinite recursion" ) {
+        auto *pCar1 = new rs_knl::GenericCar(10, rs_knl::Vehicle::kVehicleTypeRegularCar, &testMap, 100);
+        pCar1->setStartHealth(30, true);
+        pCar1->setAnimations(10);
+        pCar1->setPosition(2, 2, 1, 128, 128, 0);
+        testMission.addVehicle(pCar1);
+
+        auto *pCar2 = new rs_knl::GenericCar(11, rs_knl::Vehicle::kVehicleTypeRegularCar, &testMap, 100);
+        pCar2->setStartHealth(30, true);
+        pCar2->setAnimations(10);
+        // ~180 world units away on open Z=1 surface (within 320 blast range)
+        pCar2->setPosition(2, 3, 1, 128, 52, 0);
+        testMission.addVehicle(pCar2);
+
+        const size_t initialSfxCount = testMission.numSfxObjects();
+
+        rs_knl::DamageToInflict dmg{};
+        dmg.dtype = rs_knl::kDmgTypeLaser;
+        dmg.dvalue = 40;
+        pCar1->handleHit(dmg);
+
+        CHECK(pCar1->isDead());
+        CHECK(pCar2->isDead());
+        CHECK(pCar1->animationPlayer()->isCurrentAnimation(pCar1->burningAnimation()));
+        CHECK(pCar2->animationPlayer()->isCurrentAnimation(pCar2->burningAnimation()));
+        // 8 SFX objects per destroyed car (2 ExplosionFire + 6 rising ExplosionBalls) = 16 total
+        CHECK(testMission.numSfxObjects() - initialSfxCount == 16);
+    }
+
+    misMgr.setMission(nullptr);
+}
+
 
 
 

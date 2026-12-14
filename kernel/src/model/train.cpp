@@ -121,6 +121,7 @@ void TrainBody::handleHit(DamageToInflict &d) {
         if (animationPlayer_) {
             animationPlayer_->play(burningAnimation_);
         }
+        triggerDestructionExplosion();
         if (MissionManager::singletonPtr() != nullptr) {
             Mission *pMission = g_missionCtrl.mission();
             if (pMission) {
@@ -551,6 +552,7 @@ void TrainHead::handleHit(DamageToInflict &d) {
         if (animationPlayer_) {
             animationPlayer_->play(burningAnimation_);
         }
+        triggerDestructionExplosion();
         if (MissionManager::singletonPtr() != nullptr) {
             Mission *pMission = g_missionCtrl.mission();
             if (pMission) {

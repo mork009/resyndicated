@@ -28,6 +28,7 @@
 
 #include "rs-kernel/model/shot.h"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 
@@ -183,6 +184,7 @@ void Explosion::createExplosion(Mission *pMission, ShootableMapObject *pOwner, c
     dmg.dtype = kDmgTypeExplosion;
     dmg.range = range;
     dmg.dvalue =  dmgValue;
+    dmg.nonIncendiary = (pOwner && pOwner->is(MapObject::kNatureVehicle));
     dmg.originLocW = location;
     dmg.originLocW.z += 8;
 
@@ -209,6 +211,7 @@ void Explosion::inflictDamage(Mission *pMission) {
 
     bool updateStat = false;
     bool isGauss = (dmg_.pWeapon && dmg_.pWeapon->isInstanceOf(Weapon::GaussGun));
+    const bool isVehicle = (dmg_.d_owner && dmg_.d_owner->is(MapObject::kNatureVehicle));
     if (isGauss) {
         // We only count explosions from Gaussgun in stats
         // Gaussgun should always have a PedInstance as an owner
@@ -217,11 +220,16 @@ void Explosion::inflictDamage(Mission *pMission) {
         }
     }
 
-    // Always draw an explosion ball at the center of explosion
-    auto centerExplosion = std::make_unique<SFXObject>(pMission->map(), SFXObject::sfxt_ExplosionBall);
-    centerExplosion->setPosition(dmg_.originLocW);
-    centerExplosion->correctZ(pMission->map()->maxTz());
-    pMission->addSfxObject(std::move(centerExplosion));
+    if (isVehicle) {
+        // Vehicle explosions spawn 1 central starburst + 10 rising fireballs without +512 correctZ() jump
+        generateVehicleExplosionPlume(pMission, dmg_.originLocW);
+    } else {
+        // Always draw an explosion ball at the center of explosion
+        auto centerExplosion = std::make_unique<SFXObject>(pMission->map(), SFXObject::sfxt_ExplosionBall);
+        centerExplosion->setPosition(dmg_.originLocW);
+        centerExplosion->correctZ(pMission->map()->maxTz());
+        pMission->addSfxObject(std::move(centerExplosion));
+    }
 
     for (std::vector<ShootableMapObject *>::iterator it = objInRangeLst.begin();
         it != objInRangeLst.end(); it++)
@@ -235,9 +243,9 @@ void Explosion::inflictDamage(Mission *pMission) {
             pMission->stats()->incrHits();
             updateStat = false;
         }
-        // draw an explosion ball above each object that was hit (if not already at center)
+        // draw an explosion ball above each object that was hit (skip extra pop-ups for vehicle blast victims)
         WorldPoint smoPos(smo->position());
-        if (smoPos.x != dmg_.originLocW.x || smoPos.y != dmg_.originLocW.y) {
+        if (!isVehicle && (smoPos.x != dmg_.originLocW.x || smoPos.y != dmg_.originLocW.y)) {
             auto sfx = std::make_unique<SFXObject>(pMission->map(), SFXObject::sfxt_ExplosionBall);
             sfx->setPosition(smoPos);
             sfx->correctZ(pMission->map()->maxTz());
@@ -248,13 +256,51 @@ void Explosion::inflictDamage(Mission *pMission) {
     if (isGauss) {
         // Gauss gun explosion: organic cluster of tall roaring fire pillars (sfxt_LargeFire)
         generateGaussImpactFlames(pMission, &(dmg_.originLocW), dmg_.range);
-    } else {
+    } else if (!isVehicle) {
         // Time bomb and other explosions: expanding shockwave flame waves
         generateFlameWaves(pMission, &(dmg_.originLocW), dmg_.range);
     }
 
     if (rs_eng::SoundManager::singletonPtr()) {
         g_SoundMgr.play(rs_eng::EXPLOSION_BIG);
+    }
+}
+
+void Explosion::generateVehicleExplosionPlume(Mission *pMission, const WorldPoint &originLocW) {
+    const int maxZ = (pMission->map()->maxTz() > 0) ? (pMission->map()->maxTz() - 1) * 128 : 0;
+    const int maxX = (pMission->mmax_x_ > 0) ? (pMission->mmax_x_ - 1) * 256 : 32767;
+    const int maxY = (pMission->mmax_y_ > 0) ? (pMission->mmax_y_ - 1) * 256 : 32767;
+
+    // 1) Central billowing black-and-orange explosion bursts (anim 390, 11 frames) right over the car hull:
+    //    one fast 6 FPS initial burst + one 3 FPS lingering cloud (~2.4s) for substantial base volume.
+    WorldPoint burstPos = originLocW;
+    if (burstPos.z > maxZ) burstPos.z = maxZ;
+    auto fastBurst = std::make_unique<SFXObject>(pMission->map(), SFXObject::sfxt_ExplosionFire, true, 0);
+    fastBurst->setPosition(burstPos);
+    pMission->addSfxObject(std::move(fastBurst));
+
+    WorldPoint cloudPos;
+    cloudPos.x = std::clamp(originLocW.x + (std::rand() % 41) - 20, 0, maxX);
+    cloudPos.y = std::clamp(originLocW.y + (std::rand() % 41) - 20, 0, maxY);
+    cloudPos.z = std::clamp(originLocW.z + 24, 0, maxZ);
+    auto billowBurst = std::make_unique<SFXObject>(pMission->map(), SFXObject::sfxt_ExplosionFire, true, 2400);
+    billowBurst->setPosition(cloudPos);
+    pMission->addSfxObject(std::move(billowBurst));
+
+    // 2) Tight central rising column of 6 fireballs (anim 391, 15 frames) within +/-36 world units
+    //    and vertically staggered along Z so they rise as a compact central plume (~300 Z climb max).
+    constexpr int kVehicleFireballCount = 6;
+    for (int i = 0; i < kVehicleFireballCount; ++i) {
+        WorldPoint ballPos;
+        ballPos.x = std::clamp(originLocW.x + (std::rand() % 73) - 36, 0, maxX);
+        ballPos.y = std::clamp(originLocW.y + (std::rand() % 73) - 36, 0, maxY);
+        ballPos.z = std::clamp(originLocW.z + 16 + i * 24 + (std::rand() % 16), 0, maxZ);
+
+        // Mix 6 FPS (~2.5s smoke trail) and 3 FPS capped at 2.4..2.8s (bright yellow-orange balls mid-plume)
+        const uint32_t durationMs = (i % 2 == 0) ? 0u : (2400u + static_cast<uint32_t>(std::rand() % 400));
+        auto ball = std::make_unique<SFXObject>(pMission->map(), SFXObject::sfxt_ExplosionBall, true, durationMs);
+        ball->setPosition(ballPos);
+        pMission->addSfxObject(std::move(ball));
     }
 }
 

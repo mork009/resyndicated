@@ -83,6 +83,14 @@ uint16_t Vehicle::getDirectionAnimOffset() const
     if (getType() == kVehicleTypeTrainBody) {
         return (offsetAnim % 2 == 1) ? 1 : 0;
     }
+    // Road vehicle burning (base+8..base+11) and burnt (base+12..base+15) animations are
+    // contiguous (stride 1), whereas intact driving animations (base+0,2,4,6) have an
+    // empty animation slot between each direction (stride 2).
+    if (baseSpriteAnim_ != 0 && animationPlayer_ &&
+        (animationPlayer_->isCurrentAnimation(burningAnimation_) ||
+         animationPlayer_->isCurrentAnimation(burntAnimation_))) {
+        return offsetAnim;
+    }
     // For regular cars there is an empty animation between each direction so we skip one out of 2.
     return offsetAnim * 2;
 }
@@ -344,6 +352,15 @@ void Vehicle::handleAnimationEnded() {
     }
 }
 
+void Vehicle::triggerDestructionExplosion() {
+    if (MissionManager::singletonPtr() != nullptr) {
+        Mission *pMission = g_missionCtrl.mission();
+        if (pMission && pMission->map()) {
+            Explosion::createExplosion(pMission, this, kVehicleExplosionRange, kVehicleExplosionDamage);
+        }
+    }
+}
+
 void Vehicle::handleHit(DamageToInflict &d) {
     if (health_ <= 0) return;
     decreaseHealth(d.dvalue);
@@ -351,6 +368,7 @@ void Vehicle::handleHit(DamageToInflict &d) {
         if (animationPlayer_) {
             animationPlayer_->play(burningAnimation_);
         }
+        triggerDestructionExplosion();
     }
 }
 
@@ -1810,6 +1828,7 @@ void GenericCar::handleHit(DamageToInflict &d) {
     if (health_ == 0) {
         clearDestination();
         animationPlayer_->play(burningAnimation_);
+        triggerDestructionExplosion();
         pDriver_ = NULL;
         PedInstance *pShooter = dynamic_cast<PedInstance *>(d.d_owner);
         while (passengers_.size() != 0)

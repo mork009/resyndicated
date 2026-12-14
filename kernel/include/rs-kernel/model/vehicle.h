@@ -53,6 +53,9 @@ public:
     static const uint8_t kVehicleTypePolice;
     static const uint8_t kVehicleTypeMedics;
 
+    static constexpr double kVehicleExplosionRange = 320.0;
+    static constexpr int kVehicleExplosionDamage = 128;
+
     Vehicle(uint16_t anId, uint8_t aType, Map *pMap, int maxSpeed) :
         ShootableMovableMapObject(anId, pMap, MapObject::kNatureVehicle, maxSpeed) {
         type_ = aType;
@@ -137,6 +140,8 @@ protected:
     void handleAnimationEnded() override;
     //! Returns animation index offset (with deadband hysteresis while moving to prevent 45-degree sprite flicker)
     uint16_t getDirectionAnimOffset() const;
+    //! Spawn immediate non-incendiary explosion SFX, sound, and blast damage upon destruction
+    void triggerDestructionExplosion();
 
 protected:
     //! Vehicle driver
@@ -144,11 +149,11 @@ protected:
     /*! The passengers of the vehicle.*/
     std::list <PedInstance *> passengers_;
     //! Animation used when the vehicle is ok
-    uint16_t regularAnimation_;
+    uint16_t regularAnimation_{0};
     //! Animation used when the vehicle is burning
-    uint16_t burningAnimation_;
+    uint16_t burningAnimation_{0};
     //! Animation used after the vehicle has finished burning
-    uint16_t burntAnimation_;
+    uint16_t burntAnimation_{0};
     //! Base sprite animation ID (e.g. 400, 416, 428, 434, 446)
     uint16_t baseSpriteAnim_{0};
     //! Cached 4-way sprite index (0..3) used for hysteresis while moving

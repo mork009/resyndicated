@@ -180,9 +180,10 @@ bool SFXObject::stepFlamerPoint(Mission *pMission,
 void SFXObject::doUpdateState(uint32_t elapsed) {
     if (type_ == SFXObject::sfxt_ExplosionBall) {
         int z = pos_.tz * 128 + pos_.oz;
-        // 250 per sec
-        z += ((elapsed + elapsed_left_) >> 2);
-        elapsed_left_ = elapsed &3;
+        // 125 per sec: authentic compact central plume height (~300 Z over 2.4s)
+        uint32_t total = elapsed + elapsed_left_;
+        z += static_cast<int>(total >> 3);
+        elapsed_left_ = total & 7;
         if (z > (pMap_->maxTz() - 1) * 128)
             z = (pMap_->maxTz() - 1) * 128;
         pos_.tz = z / 128;
