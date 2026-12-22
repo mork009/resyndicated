@@ -747,7 +747,9 @@ void FollowToShootAction::doStart(Mission *pMission, PedInstance *pPed) {
         setFailed();
         return;
     } else {
-        followDistance_ = (pWeapon->range() / 3) * 2;
+        followDistance_ = (pPed->type() == PedInstance::kPedTypeAgent)
+            ? (pWeapon->range() / 3) * 2
+            : pPed->calcEffectiveWeaponRange(pWeapon->range());
     }
 
     int wieldThreshold = pWeapon->range() + 256; // ~1 tile before weapon's range
@@ -1182,6 +1184,8 @@ MovementAction(kActTypeFire) {
 
 void FireWeaponAction::doStart(Mission *pMission, PedInstance *pPed) {
     setWarnBehaviour(false);
+    inPostShotCooldown_ = false;
+    postShotCooldownTimer_.reset();
     if (!pTarget_ || pTarget_->isDead()) {
         setFailed();
     } else if (pTarget_->isEnergyShieldActivated()) {
@@ -1198,7 +1202,9 @@ void FireWeaponAction::doStart(Mission *pMission, PedInstance *pPed) {
         pedPosW.z += 64;
         WorldPoint targetLocW(pTarget_->position());
         targetLocW.z += 64;
-        double range = pPed->selectedWeapon() ? static_cast<double>(pPed->selectedWeapon()->range()) : 3584.0;
+        double range = pPed->selectedWeapon()
+            ? static_cast<double>(pPed->calcEffectiveWeaponRange(pPed->selectedWeapon()->range()))
+            : 3584.0;
         if (pMission && pMission->checkBlockedByTile(pedPosW, &targetLocW, false, range) != 1) {
             // Target is blocked by wall/tile - do not shoot into walls!
             setFailed();
@@ -1264,9 +1270,33 @@ void FireWeaponAction::doStart(Mission *pMission, PedInstance *pPed) {
     }
 }
 
-bool FireWeaponAction::doExecute([[maybe_unused]] uint32_t elapsed, [[maybe_unused]] Mission *pMission, PedInstance *pPed) {
+bool FireWeaponAction::doExecute(uint32_t elapsed, [[maybe_unused]] Mission *pMission, PedInstance *pPed) {
     if (!pPed->isUsingWeapon()) {
-        setSucceeded();
+        if (pPed->type() == PedInstance::kPedTypeAgent) {
+            setSucceeded();
+        } else if (!pTarget_ || pTarget_->isDead()) {
+            inPostShotCooldown_ = false;
+            setSucceeded();
+        } else if (!inPostShotCooldown_) {
+            // Post-shot firing burst cooldown scaled by Adrenaline for non-agent NPCs
+            // matching original 0x33933/0x33a82/0x33b04 (50 - scale(50)):
+            // None: 2000ms, Low: ~765ms, Med: ~550ms, High: ~275ms.
+            int amt = pPed->adrenaline().amount();
+            int dep = pPed->adrenaline().dependency();
+            double adrRatio = (amt > dep && dep < 100)
+                ? static_cast<double>(amt - dep) / static_cast<double>(100 - dep)
+                : 0.0;
+            uint32_t cooldownMs = static_cast<uint32_t>(std::max(150.0, std::round(2000.0 * (1.0 - adrRatio))));
+            postShotCooldownTimer_.setMax(cooldownMs);
+            postShotCooldownTimer_.reset();
+            inPostShotCooldown_ = true;
+        } else {
+            pPed->setDirectionTowardObject(*pTarget_);
+            if (postShotCooldownTimer_.update(elapsed)) {
+                inPostShotCooldown_ = false;
+                setSucceeded();
+            }
+        }
     } else if (status_ == kActStatusWaitForTime && timeToWaitTimer_.update(elapsed)) {
         pPed->stopShooting();
     }

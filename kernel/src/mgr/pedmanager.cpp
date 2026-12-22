@@ -174,6 +174,7 @@ PedInstance *PedManager::loadInstance(const LevelData::People & gamdata, uint16_
             gamdata.inteli_amount, gamdata.inteli_dependency, gamdata.inteli_effect);
         newped->initAllLevelsForIPAType(IPAStim::Perception,
             gamdata.percep_amount, gamdata.percep_dependency, gamdata.percep_effect);
+        newped->setIpaPresetLocksRaw(0, 0, 0);
     } else {
         auto [adrEff, adrDep] = resolveNpcIpaLevels(gamdata.adrena_dependency, gamdata.adrena_effect, gamdata.unkn11);
         auto [intEff, intDep] = resolveNpcIpaLevels(gamdata.inteli_dependency, gamdata.inteli_effect, gamdata.unkn12);
@@ -182,6 +183,7 @@ PedInstance *PedManager::loadInstance(const LevelData::People & gamdata, uint16_
         newped->initAllLevelsForIPAType(IPAStim::Adrenaline, adrEff, adrDep, adrEff);
         newped->initAllLevelsForIPAType(IPAStim::Intelligence, intEff, intDep, intEff);
         newped->initAllLevelsForIPAType(IPAStim::Perception, perEff, perDep, perEff);
+        newped->setIpaPresetLocksRaw(gamdata.unkn11, gamdata.unkn12, gamdata.unkn13);
     }
 
     if (isOurAgent) {

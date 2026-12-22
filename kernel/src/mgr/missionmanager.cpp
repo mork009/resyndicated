@@ -1280,6 +1280,32 @@ bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, con
         }
     }
 
+    auto writePedIpaChannel = [](uint8_t &amt, uint8_t &dep, uint8_t &eff, uint8_t &lockField, uint8_t lockVal) {
+        if (lockVal == 0) {
+            amt = dep = eff = 0x80;
+            lockField = 0x00;
+        } else {
+            amt = 0x80;
+            dep = lockVal;
+            eff = static_cast<uint8_t>(lockVal + 0x80);
+            lockField = lockVal;
+        }
+    };
+    auto writePedIpa = [&](LevelData::People &pedref, const PedInstance *ped) {
+        if (ped->type() == PedInstance::kPedTypeAgent) {
+            writePedIpaChannel(pedref.adrena_amount, pedref.adrena_dependency, pedref.adrena_effect, pedref.unkn11, 0x00);
+            writePedIpaChannel(pedref.inteli_amount, pedref.inteli_dependency, pedref.inteli_effect, pedref.unkn12, 0x00);
+            writePedIpaChannel(pedref.percep_amount, pedref.percep_dependency, pedref.percep_effect, pedref.unkn13, 0x00);
+        } else {
+            writePedIpaChannel(pedref.adrena_amount, pedref.adrena_dependency, pedref.adrena_effect, pedref.unkn11,
+                               ped->ipaPresetLock(IPAStim::Adrenaline));
+            writePedIpaChannel(pedref.inteli_amount, pedref.inteli_dependency, pedref.inteli_effect, pedref.unkn12,
+                               ped->ipaPresetLock(IPAStim::Intelligence));
+            writePedIpaChannel(pedref.percep_amount, pedref.percep_dependency, pedref.percep_effect, pedref.unkn13,
+                               ped->ipaPresetLock(IPAStim::Perception));
+        }
+    };
+
     // Populate non-squad Ped fields (sorted by ascending pid for determinism)
     for (uint16_t pid = 8; pid < 256; ++pid) {
         PedInstance *p = const_cast<PedInstance *>(slotToPed[pid]);
@@ -1379,16 +1405,25 @@ bool MissionManager::exportMissionToBinary(Mission *pMission, int missionId, con
         if (!sameOrig) {
             pedref.unkn14[2] = 32;
             pedref.unkn14[3] = 32;
-            pedref.adrena_amount = pedref.adrena_dependency = pedref.adrena_effect = 0x80;
-            pedref.inteli_amount = pedref.inteli_dependency = pedref.inteli_effect = 0x80;
-            pedref.percep_amount = pedref.percep_dependency = pedref.percep_effect = 0x80;
+            writePedIpa(pedref, p);
         } else {
             if (pedref.unkn14[2] == 0) pedref.unkn14[2] = 32;
             if (pedref.unkn14[3] == 0) pedref.unkn14[3] = 32;
             if (pedref.adrena_amount == 0 && pedref.inteli_amount == 0 && pedref.percep_amount == 0) {
-                pedref.adrena_amount = pedref.adrena_dependency = pedref.adrena_effect = 0x80;
-                pedref.inteli_amount = pedref.inteli_dependency = pedref.inteli_effect = 0x80;
-                pedref.percep_amount = pedref.percep_dependency = pedref.percep_effect = 0x80;
+                writePedIpa(pedref, p);
+            } else if (p->type() != PedInstance::kPedTypeAgent) {
+                uint8_t curAdrLock = p->ipaPresetLock(IPAStim::Adrenaline);
+                if (curAdrLock != origP.unkn11) {
+                    writePedIpaChannel(pedref.adrena_amount, pedref.adrena_dependency, pedref.adrena_effect, pedref.unkn11, curAdrLock);
+                }
+                uint8_t curIntLock = p->ipaPresetLock(IPAStim::Intelligence);
+                if (curIntLock != origP.unkn12) {
+                    writePedIpaChannel(pedref.inteli_amount, pedref.inteli_dependency, pedref.inteli_effect, pedref.unkn12, curIntLock);
+                }
+                uint8_t curPerLock = p->ipaPresetLock(IPAStim::Perception);
+                if (curPerLock != origP.unkn13) {
+                    writePedIpaChannel(pedref.percep_amount, pedref.percep_dependency, pedref.percep_effect, pedref.unkn13, curPerLock);
+                }
             }
         }
 

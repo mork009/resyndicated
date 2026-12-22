@@ -119,7 +119,8 @@ public:
     SpawnPedCommand(rs_knl::Mission *pMission, rs_knl::PedInstance::PedType type,
                     const rs_knl::TilePoint &pos, uint8_t orientation, uint16_t baseAnim = 0,
                     uint8_t movementMode = 0x10, int factionId = -1,
-                    bool isOurAgent = false, int squadSlot = -1);
+                    bool isOurAgent = false, int squadSlot = -1,
+                    uint8_t ipaAdrenaline = 0x50, uint8_t ipaIntelligence = 0x50, uint8_t ipaPerception = 0x50);
     bool execute() override;
     bool undo() override;
     std::string description() const override;
@@ -136,6 +137,9 @@ private:
     int factionId_{-1};
     bool isOurAgent_{false};
     int squadSlot_{-1};
+    uint8_t ipaAdrenaline_{0x50};
+    uint8_t ipaIntelligence_{0x50};
+    uint8_t ipaPerception_{0x50};
     rs_knl::PedInstance *pSpawnedPed_{nullptr};
 };
 
@@ -342,6 +346,9 @@ public:
         int driverChoice{0};
         uint8_t movementMode{0x10};
         int factionId{-1};
+        uint8_t ipaAdrenaline{0x50};
+        uint8_t ipaIntelligence{0x50};
+        uint8_t ipaPerception{0x50};
     };
 
     ModifyEntityAttributesCommand(rs_knl::Mission *pMission,

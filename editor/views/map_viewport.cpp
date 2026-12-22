@@ -3997,7 +3997,8 @@ void WinMapViewport::onMouseDown(int x, int y, int button) {
                 if (pCommandStack_) {
                     auto cmd = std::make_unique<SpawnPedCommand>(
                         pMission_, actorTypeToPlace_, spawnPos, orientationToPlace_, actorBaseAnimToPlace_,
-                        actorMovementModeToPlace_, actorFactionIdToPlace_);
+                        actorMovementModeToPlace_, actorFactionIdToPlace_, false, -1,
+                        actorIpaAdrenalineToPlace_, actorIpaIntelligenceToPlace_, actorIpaPerceptionToPlace_);
                     auto *cmdPtr = cmd.get();
                     pCommandStack_->executeCommand(std::move(cmd));
                     spawned = cmdPtr->getSpawnedPed();
@@ -4006,6 +4007,11 @@ void WinMapViewport::onMouseDown(int x, int y, int button) {
                     spawned = pMission_->spawnPed(actorTypeToPlace_, spawnPos, orientationToPlace_, actorBaseAnimToPlace_, actorFactionIdToPlace_);
                     if (spawned) {
                         spawned->setInitialLevelState(actorMovementModeToPlace_);
+                        if (spawned->type() != rs_knl::PedInstance::kPedTypeAgent) {
+                            spawned->setIpaPresetLock(IPAStim::Adrenaline, actorIpaAdrenalineToPlace_);
+                            spawned->setIpaPresetLock(IPAStim::Intelligence, actorIpaIntelligenceToPlace_);
+                            spawned->setIpaPresetLock(IPAStim::Perception, actorIpaPerceptionToPlace_);
+                        }
                         if (spawned->scriptSteps().empty()) {
                             spawned->destroyAllActions(true);
                             if (actorMovementModeToPlace_ & LevelData::kPeopleStateWalking) {

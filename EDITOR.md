@@ -221,7 +221,7 @@ ReSyndicated preserves the original mission format's capacity limits (enforced d
 
 ### Inspector Workflow (`Placement Template` vs. `Selected Entity`)
 
-* **Nothing selected**: The Entity panel configures **Placement Template** defaults (orientation, health, movement mode, faction, weapons for non-agents, driver) applied to every new entity placed with `Place (P)`.
+* **Nothing selected**: The Entity panel configures **Placement Template** defaults (orientation, health, movement mode, IPA presets for non-agents, faction, weapons for non-agents, driver) applied to every new entity placed with `Place (P)`.
 * **Entity selected**: Changes preview immediately on the map while **Apply Changes** and **Cancel** become active. Click **Apply Changes** to commit edits to the Undo stack, or **Cancel** to revert. Attempting to switch tools or select another entity before applying prompts you to Apply, Discard, or Stay.
 * **Preview Box Controls**: Rotate (`↺` / `↻`) entity facing or toggle live animation playback (`▶`/`||`).
 
@@ -262,14 +262,26 @@ Enemy Syndicate agents belong to **7 rival corporate squads of up to 8 agents ea
 
 #### 3. Enemy Squad Cyberware & Loadout Rules
 
-* **Rival Syndicate Agents**: Enemy Agents automatically inherit their cyberware tier, primary weapon, optional Energy Shield, and optional Persuadertron from `Mission -> Mission Properties...` (applied per rival squad up to the configured **Agents / Squad** limit). Individual per-agent weapon or cyberware overrides are not used for enemy squad agents.
+* **Rival Syndicate Agents**: Enemy Agents automatically inherit their cyberware tier, primary weapon, optional Time Bomb, and optional Persuadertron from `Mission -> Enemy Faction Properties...` (**Global Faction Properties**). Individual per-agent weapon, cyberware, or IPA overrides are not settable for enemy squad agents.
 * **Non-Agent NPCs (`Guards`, `Police`, `Criminals`, `Civilians`)**: Weapons selected in the **Weapons Grid** (up to 8 items) are saved directly with that character and equipped on mission start. Unarmed non-agents do not receive a fallback Pistol.
 
 #### 4. Movement Mode & Dead / Destroyed State
 
-* **Wandering Patrol**: Unscripted live NPCs wander streets randomly (Police roam intersections; Civilians walk until startled; unengaged Enemy Agents patrol).
-* **Stationary Sentry**: Unscripted live NPCs hold their exact position until a hostile enters range/sight or triggers them (ideal for compound guards and ambush agents).
+*(Movement Mode applies to unscripted non-agent NPCs — Civilians, Police, Guards, and Criminals. Enemy Agents use Enemy Faction Properties instead.)*
+
+* **Wandering Patrol**: Unscripted live non-agent NPCs wander streets randomly (Police roam intersections; Civilians walk until startled).
+* **Stationary Sentry**: Unscripted live non-agent NPCs hold their exact position until a hostile enters range/sight or triggers them (ideal for compound guards and ambush NPCs).
 * **Dead / Destroyed Checkbox**: Starts the character already dead on the ground (or vehicle already burnt wreckage).
+
+#### 5. Non-Agent NPC IPA Presets (`Adrenaline`, `Intelligence`, `Perception`)
+
+Three independent dropdowns appear below **Movement** in both the **Entity Inspector** and **Placement Template** for non-agent NPCs (`Civilians`, `Police`, `Guards`, `Criminals`), and are hidden for Player Agents, Enemy Agents, vehicles, statics, and weapons.
+
+* **Preset Values**: Each channel supports `None` (`0x00`), `Low` (`0x32`), `Medium` (`0x50` — default for newly spawned non-agent NPCs), and `High` (`0x6E`).
+* **Channel Effects**:
+  * **Adrenaline**: Scales walking speed (`Medium` = baseline `128`, `None`/`Low` slower down to the minimum walk-speed floor, `High` faster; persuaded followers continue using their controlling agent's Adrenaline speed), post-shot firing burst cooldown (`None` = slowest ~`2.0s` pause between shots, scaling down to rapid follow-up shots at `High`), and the **Police/Guard** combat attention timer (`0.8s`–`4.5s`) before giving up pursuit of an unseen threat.
+  * **Intelligence**: Primarily used for agents and standing-ped auto-engage — active patrolling Police, Civilians, and Guards do not directly branch on Intelligence.
+  * **Perception**: Controls passive drawn-weapon / threat sight detection range (`None` = `0` passive sight range so the NPC ignores drawn weapons unless directly attacked or ejected from a vehicle; `Low`/`Medium`/`High` scale detection range progressively), combat weapon engagement range (clamped to point-blank `1` tile at `None`), panic flee/calm-down distance, and whether scripted civilians panic on sight of drawn weapons.
 
 ---
 
@@ -341,7 +353,11 @@ Routes control scripted paths and actions for **Civilians, Police, Guards, Crimi
 
 ### Scripted Actors vs. Generic NPCs
 
-* **Ignore Gunfire Panic**: Generic unscripted civilians scream and flee whenever shots are fired or weapons are drawn. **Scripted actors stay focused on their route** (running to getaway cars or finishing patrols) and ignore ambient gunfire.
+* **Panic & Route Resumption (Controlled by Perception)**:
+  * **Scripted Civilians with `None` Perception** stay focused on their route (ideal for mission assassination/escape targets) and ignore drawn weapons unless directly attacked or ejected from a damaged or carjacked vehicle.
+  * **Scripted Civilians with active Perception (`Low` / `Medium` / `High`)** panic and flee when a drawn weapon enters their Perception sight range; once the weapon is holstered or they move beyond their Perception-scaled calm-down distance, they stop panicking and **resume their exact interrupted scripted waypoint**.
+  * **Unscripted Civilians** with active Perception panic and flee from drawn weapons; those with `None` Perception only panic if directly attacked or ejected from a vehicle.
+* **Vehicle Passengers Stay Passive**: Pedestrians seated inside vehicles remain passive (do not draw or fire weapons from inside cars or trains) until disembarking or bailing out.
 * **Vehicle Attack Bailout**: If an occupied getaway vehicle takes heavy damage or is carjacked, scripted passengers bail out, abort their script, and flee on foot.
 * **Persuasion Overrides Routes**: Persuading a scripted NPC clears their remaining waypoints so they escort your squad.
 * **Safe Vehicle Deletion**: Deleting a vehicle automatically clears its driver's route, strips any `Board -> Exit` vehicle segments from other characters' routes, and updates remaining vehicle numbers cleanly (undoable with `Ctrl+Z`).
@@ -461,5 +477,5 @@ In **Mission -> Playtest Configuration...**, you can configure:
 
 * **Squad & Gear**: Active squad size (`1`–`4` agents), per-agent cyberware (`None`, `V1`–`V3`, or quick `All V1`/`V2`/`V3`), up to 8 starting weapons per agent, and presets (`Pistol Only`, `Heavy Assault`, `Stealth & Persuade`, `Copy to All Agents`).
   * *Note*: **Air Raid Com** requires at least `$50,000` in **Starting Funds** to call an airstrike in-game, and expansion items require *American Revolt* data files.
-* **Syndicate Identity**: `Company Name` (up to 16 characters—supports built-in debug cheats like `COOPER TEAM` or `DO IT AGAIN`), `Starting Funds`, `Faction Color`, `Logo` (`1`–`40`), and `Research Level` (`None (Shotgun)`, `Mid-Level (Uzi)`, `Maximum (Minigun)` — used exclusively when enemy squads use **Research-Scaled** weapons in Mission Properties).
-* **Launch & Debug Options**: `Window Scale` (`1x`–`4x`) or `Fullscreen`, `Map Zoom` (`1.0x`–`3.0x`), `No Sound`, debug log flags (`ALL`, `GAME`, `KERNEL`, or custom), and visual overlays (`Show Coordinates`, `Show Agent Paths`, `Show Stats`).
+* **Syndicate Identity**: `Company Name` (up to 16 characters—supports built-in debug cheats like `COOPER TEAM` or `DO IT AGAIN`), `Starting Funds`, `Faction Color`, `Logo` (`1`–`40`), and `Research Level` (`None (Shotgun)`, `Mid-Level (Uzi)`, `Maximum (Minigun)` — used exclusively when enemy squads use **Research-Scaled** weapons in **Enemy Faction Properties**).
+* **Launch & Debug Options**: `Window Scale` (`1x`–`4x`) or `Fullscreen`, `Map Zoom` (`1.0x`–`3.0x`), `Disable Audio` (`-n`, disables both sound effects and music), debug log flags (`ALL`, `GAME`, `KERNEL`, or custom), and visual overlays (`Show Coordinates`, `Show Agent Paths`, `Show Stats`).

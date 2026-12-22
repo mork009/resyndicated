@@ -147,10 +147,12 @@ std::string MoveTileCommand::description() const {
 SpawnPedCommand::SpawnPedCommand(rs_knl::Mission *pMission, rs_knl::PedInstance::PedType type,
                                  const rs_knl::TilePoint &pos, uint8_t orientation, uint16_t baseAnim,
                                  uint8_t movementMode, int factionId,
-                                 bool isOurAgent, int squadSlot)
+                                 bool isOurAgent, int squadSlot,
+                                 uint8_t ipaAdrenaline, uint8_t ipaIntelligence, uint8_t ipaPerception)
     : pMission_(pMission), type_(type), pos_(pos), orientation_(orientation), baseAnim_(baseAnim),
       movementMode_(movementMode), factionId_(factionId),
-      isOurAgent_(isOurAgent), squadSlot_(squadSlot) {}
+      isOurAgent_(isOurAgent), squadSlot_(squadSlot),
+      ipaAdrenaline_(ipaAdrenaline), ipaIntelligence_(ipaIntelligence), ipaPerception_(ipaPerception) {}
 
 bool SpawnPedCommand::execute() {
     if (!pMission_) return false;
@@ -160,6 +162,11 @@ bool SpawnPedCommand::execute() {
         pSpawnedPed_ = pMission_->spawnPed(type_, pos_, orientation_, baseAnim_, factionId_);
         if (pSpawnedPed_) {
             pSpawnedPed_->setInitialLevelState(movementMode_);
+            if (pSpawnedPed_->type() != rs_knl::PedInstance::kPedTypeAgent) {
+                pSpawnedPed_->setIpaPresetLock(IPAStim::Adrenaline, ipaAdrenaline_);
+                pSpawnedPed_->setIpaPresetLock(IPAStim::Intelligence, ipaIntelligence_);
+                pSpawnedPed_->setIpaPresetLock(IPAStim::Perception, ipaPerception_);
+            }
             if (pSpawnedPed_->scriptSteps().empty()) {
                 pSpawnedPed_->destroyAllActions(true);
                 if (movementMode_ & LevelData::kPeopleStateWalking) {
@@ -757,6 +764,11 @@ void ModifyEntityAttributesCommand::apply(const Attrs &attrs, bool isUndo) {
         }
 
         pPed->setInitialLevelState(attrs.movementMode);
+        if (pPed->type() != rs_knl::PedInstance::kPedTypeAgent) {
+            pPed->setIpaPresetLock(IPAStim::Adrenaline, attrs.ipaAdrenaline);
+            pPed->setIpaPresetLock(IPAStim::Intelligence, attrs.ipaIntelligence);
+            pPed->setIpaPresetLock(IPAStim::Perception, attrs.ipaPerception);
+        }
         if (pPed->type() == rs_knl::PedInstance::kPedTypeAgent && !pPed->isOurAgent()) {
             if (attrs.factionId >= 1 && attrs.factionId <= 7 && attrs.factionId != pPed->factionId()) {
                 if (pMission_) {

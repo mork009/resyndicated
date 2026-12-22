@@ -153,6 +153,8 @@ public:
     void execute(const Behaviour::BehaviourParam &param) override;
 
     void handleBehaviourEvent(const Behaviour::BehaviourEvent &event) override;
+
+    void clearAutonomousCombat(PedInstance *pPed);
 private:
     /*! Flag to indicate whether ped can regenerate his health.*/
     bool doRegenerates_;

@@ -473,6 +473,11 @@ public:
     //! Initiate the amount, depend and effect level for a given type of IPA.
     void initAllLevelsForIPAType(IPAStim::IPAType type, uint8_t amount, uint8_t depend, uint8_t effect);
 
+    //! Get/set the raw mission-data IPA preset lock byte (0x00=None, 0x32=Low, 0x50=Medium, 0x6E=High)
+    uint8_t ipaPresetLock(IPAStim::IPAType type) const;
+    void setIpaPresetLock(IPAStim::IPAType type, uint8_t lockVal);
+    void setIpaPresetLocksRaw(uint8_t adrLock, uint8_t intLock, uint8_t perLock);
+
     //! Set the amount for the given IPA Type
     void setIPAAmount(IPAStim::IPAType type, uint8_t amount);
     
@@ -693,6 +698,8 @@ public:
 
     int maxHealth() { return startHealth(); }
     int applySpeedModifier(int speed) override;
+    //! Return weapon range scaled by Perception for non-agent NPCs; full range for agents.
+    int calcEffectiveWeaponRange(int rawWeaponRange) const;
 
     void cpyEnemyDefs(Mmuu32_t &eg_defs) { eg_defs = enemy_group_defs_; }
     bool isArmed() const { return selectedWeapon_ != nullptr && selectedWeapon_->canShoot(); }
@@ -746,6 +753,7 @@ protected:
      * Those actions are not deleted when finished.
      */
     MovementAction *defaultAction_;
+    MovementAction *suspendedDefaultAction_;
     MovementAction *altAction_;
     //! Scripted scenario action steps / waypoints
     std::vector<ScriptStep> scriptSteps_;
@@ -807,6 +815,10 @@ protected:
     IPAStim perception_;
     //! Intelligence boost
     IPAStim intelligence_;
+    //! Mission-data IPA preset lock bytes (unkn11/unkn12/unkn13: 0x00, 0x32, 0x50, 0x6E)
+    uint8_t adrenaPresetLock_;
+    uint8_t inteliPresetLock_;
+    uint8_t percepPresetLock_;
 
     int32_t trainBoardingCooldown_;
     bool isEvadingVehicle_{false};

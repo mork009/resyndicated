@@ -263,7 +263,8 @@ public:
     void setActorPlacement(rs_knl::PedInstance::PedType type, uint8_t orientation, uint16_t baseAnim = 0,
                            int health = 0, const std::vector<int> &weapons = {},
                            uint8_t movementMode = 0x10, int factionId = -1,
-                           bool isOurAgent = false, int squadSlot = -1) {
+                           bool isOurAgent = false, int squadSlot = -1,
+                           uint8_t ipaAdrenaline = 0x50, uint8_t ipaIntelligence = 0x50, uint8_t ipaPerception = 0x50) {
         actorTypeToPlace_ = type;
         orientationToPlace_ = orientation;
         actorBaseAnimToPlace_ = baseAnim;
@@ -273,6 +274,9 @@ public:
         actorFactionIdToPlace_ = factionId;
         actorIsOurAgentToPlace_ = isOurAgent;
         actorSquadSlotToPlace_ = squadSlot;
+        actorIpaAdrenalineToPlace_ = ipaAdrenaline;
+        actorIpaIntelligenceToPlace_ = ipaIntelligence;
+        actorIpaPerceptionToPlace_ = ipaPerception;
     }
     void setVehiclePlacement(uint8_t type, uint8_t orientation, int health = 0, int driver = 0, uint16_t driverBaseAnim = 0, uint16_t baseAnim = 0) {
         vehicleTypeToPlace_ = type;
@@ -425,6 +429,9 @@ private:
     int actorFactionIdToPlace_ = -1;
     bool actorIsOurAgentToPlace_ = false;
     int actorSquadSlotToPlace_ = -1;
+    uint8_t actorIpaAdrenalineToPlace_ = 0x50;
+    uint8_t actorIpaIntelligenceToPlace_ = 0x50;
+    uint8_t actorIpaPerceptionToPlace_ = 0x50;
     uint8_t vehicleTypeToPlace_ = 0;
     int vehicleHealthToPlace_ = 0;
     int vehicleDriverToPlace_ = 0;

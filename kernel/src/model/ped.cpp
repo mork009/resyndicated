@@ -70,7 +70,10 @@ PedInstance::PedInstance(uint16_t anId, Map *pMap, PedType pedType, bool isOur, 
     owner_(NULL),
     adrenaline_(IPAStim::Adrenaline),
     perception_(IPAStim::Perception),
-    intelligence_(IPAStim::Intelligence)
+    intelligence_(IPAStim::Intelligence),
+    adrenaPresetLock_(0),
+    inteliPresetLock_(0),
+    percepPresetLock_(0)
 {
     unblockPath();
     is_our_ = isOur;
@@ -81,6 +84,7 @@ PedInstance::PedInstance(uint16_t anId, Map *pMap, PedType pedType, bool isOur, 
     behaviour_.setOwner(this);
     currentAction_ = NULL;
     defaultAction_ = NULL;
+    suspendedDefaultAction_ = NULL;
     altAction_ = NULL;
     pUseWeaponAction_ = NULL;
     panicImmuned_ = false;
@@ -95,15 +99,16 @@ PedInstance::~PedInstance() {
 }
 
 /*!
- * A ped cannot panic only if:
- * - he has a scripted scenario (matching original DOS Syndicate check at 0x0002a6bc: [ped + 0x24] != 0)
- * - he's in a vehicle or actively boarding one (matching original DOS Syndicate Status 5 & 6)
+ * A ped cannot panic if:
+ * - he's in a vehicle or actively boarding one
  * - he's persuaded
  * - he's manually flagged as panic immuned
+ * Scripted civilians with active Perception IPA can panic when spotting an armed threat
+ * and resume their interrupted scripted route once calm.
  * @return True means he can't panic
  */
 bool PedInstance::isImmunedToPanic() { 
-    return panicImmuned_ || hasScript() || isInVehicle() || isEnteringVehicle() || isPersuaded();
+    return panicImmuned_ || isInVehicle() || isEnteringVehicle() || isPersuaded();
 }
 
 /*!
@@ -1804,6 +1809,47 @@ void PedInstance::initAllLevelsForIPAType(IPAStim::IPAType type, uint8_t amount,
     }
 }
 
+uint8_t PedInstance::ipaPresetLock(IPAStim::IPAType type) const {
+    switch (type) {
+    case IPAStim::IPAType::Adrenaline:
+        return adrenaPresetLock_;
+    case IPAStim::IPAType::Intelligence:
+        return inteliPresetLock_;
+    case IPAStim::IPAType::Perception:
+        return percepPresetLock_;
+    default:
+        return 0;
+    }
+}
+
+void PedInstance::setIpaPresetLock(IPAStim::IPAType type, uint8_t lockVal) {
+    switch (type) {
+    case IPAStim::IPAType::Adrenaline:
+        adrenaPresetLock_ = lockVal;
+        break;
+    case IPAStim::IPAType::Intelligence:
+        inteliPresetLock_ = lockVal;
+        break;
+    case IPAStim::IPAType::Perception:
+        percepPresetLock_ = lockVal;
+        break;
+    default:
+        return;
+    }
+    if (lockVal == 0) {
+        initAllLevelsForIPAType(type, 0x80, 0x80, 0x80);
+    } else {
+        uint8_t eff = static_cast<uint8_t>(lockVal + 0x80);
+        initAllLevelsForIPAType(type, eff, lockVal, eff);
+    }
+}
+
+void PedInstance::setIpaPresetLocksRaw(uint8_t adrLock, uint8_t intLock, uint8_t perLock) {
+    adrenaPresetLock_ = adrLock;
+    inteliPresetLock_ = intLock;
+    percepPresetLock_ = perLock;
+}
+
 
 /*!
  * Set amount for given IPA.
@@ -1868,6 +1914,18 @@ int PedInstance::applySpeedModifier(int speed) {
         }
     } else {
         speed_new *= getSpeedMultiplier();
+        // Scale non-agent NPC movement speed with Adrenaline matching original 0x30227:
+        // max(12, 32 * (amt - dep) / (100 - dep)), normalized so Medium (0x50 -> 23.19) == 1.0x base speed (128).
+        if (!isPersuaded() && type_ != PedInstance::kPedTypeAgent) {
+            int amt = adrenaline_.amount();
+            int dep = adrenaline_.dependency();
+            double rawScaled = (amt > dep && dep < 100)
+                ? (32.0 * static_cast<double>(amt - dep) / static_cast<double>(100 - dep))
+                : 0.0;
+            double npcSpeed = std::max(12.0, rawScaled);
+            constexpr double kMediumNpcRefSpeed = 32.0 * (81.0 - 31.0) / (100.0 - 31.0); // ~23.1884
+            speed_new *= static_cast<float>(npcSpeed / kMediumNpcRefSpeed);
+        }
     }
 
     if (isPersuaded() && owner_ != nullptr) {
@@ -1875,6 +1933,21 @@ int PedInstance::applySpeedModifier(int speed) {
     }
 
     return static_cast<int>(speed_new);
+}
+
+int PedInstance::calcEffectiveWeaponRange(int rawWeaponRange) const {
+    if (rawWeaponRange <= 0 || type_ == PedInstance::kPedTypeAgent || obj_group_def_ == PedInstance::og_dmAgent) {
+        return rawWeaponRange;
+    }
+    int amt = perception_.amount();
+    int dep = perception_.dependency();
+    if (amt > dep && dep < 100) {
+        double ratio = static_cast<double>(amt - dep) / static_cast<double>(100 - dep);
+        return std::max(256, static_cast<int>(std::round(static_cast<double>(rawWeaponRange) * ratio)));
+    }
+    // Neutral/depleted perception (0x00): point-blank self-defense range (1 tile)
+    // so a retaliating NPC shot at close quarters can still fire back.
+    return std::min(rawWeaponRange, 256);
 }
 
 /*!

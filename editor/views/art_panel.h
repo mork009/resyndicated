@@ -240,6 +240,12 @@ private:
     HWND hInspectComboDriver_ = nullptr;
     HWND hInspectStaticMoveMode_ = nullptr;
     HWND hInspectComboMoveMode_ = nullptr;
+    HWND hInspectStaticIpaAdr_ = nullptr;
+    HWND hInspectComboIpaAdr_ = nullptr;
+    HWND hInspectStaticIpaInt_ = nullptr;
+    HWND hInspectComboIpaInt_ = nullptr;
+    HWND hInspectStaticIpaPer_ = nullptr;
+    HWND hInspectComboIpaPer_ = nullptr;
     HWND hInspectStaticFaction_ = nullptr;
     HWND hInspectComboFaction_ = nullptr;
     HWND hInspectBtnAiTactics_ = nullptr;
@@ -304,6 +310,12 @@ private:
     int activeDriverChoice_ = 0;
     uint8_t origMovementMode_ = 0x10;
     uint8_t activeMovementMode_ = 0x10;
+    uint8_t origIpaAdr_ = 0x50;
+    uint8_t origIpaInt_ = 0x50;
+    uint8_t origIpaPer_ = 0x50;
+    uint8_t activeIpaAdr_ = 0x50;
+    uint8_t activeIpaInt_ = 0x50;
+    uint8_t activeIpaPer_ = 0x50;
     int origFactionId_ = -1;
     int activeFactionId_ = -1;
     std::vector<int> origWeapons_;

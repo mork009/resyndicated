@@ -3756,7 +3756,8 @@ TEST_CASE("Mission 1 Target Ped Inspection", "[Mission1Target][requires-data]") 
     CHECK(target->id() == 8);
     CHECK(target->type() == rs_knl::PedInstance::kPedTypeCivilian);
     CHECK(target->hasScript());
-    CHECK(target->isImmunedToPanic());
+    CHECK_FALSE(target->isImmunedToPanic());
+    CHECK(target->perception().amount() == target->perception().dependency());
 
     // Place armed player right next to the target
     auto *pPlayer = pMission->getSquad()->member(0);
@@ -4163,6 +4164,208 @@ TEST_CASE("Exported GAMEXX.DAT populates type, inventory links, and DOS spatial 
     rs_knl::Mission *pReloaded = misMgr.create_mission(exportedData);
     REQUIRE(pReloaded != nullptr);
     CHECK(pReloaded->numPeds() == origPedCount + 1);
+    misMgr.destroyMission();
+    std::filesystem::remove_all(tempDir);
+}
+
+TEST_CASE("Exported GAMEXX.DAT writes NPC IPA preset locks for spawned non-agent NPCs", "[kernel][mission][export][dos][requires-data]") {
+    rs_eng::AppContext appCtx;
+    auto pSys = rs_eng::System::createSystem();
+    initTestDataFolders();
+    rs_eng::AnimationManager animMgr;
+    rs_eng::OriginalFilesAnimationLoader animLoader;
+    animLoader.loadAnimations(animMgr);
+    rs_knl::ModManager modMgr;
+    modMgr.reset();
+    rs_knl::WeaponManager weaponMgr;
+    weaponMgr.reset();
+    rs_knl::AgentManager agentMgr;
+    agentMgr.setModManager(&modMgr);
+    agentMgr.setWeaponManager(&weaponMgr);
+    agentMgr.reset();
+    rs_eng::TileManager tileMgr;
+    tileMgr.loadTiles();
+    rs_knl::MissionManager misMgr(&tileMgr);
+    LevelData::LevelDataAll level_data;
+    REQUIRE(misMgr.load_level_data(2, level_data));
+
+    rs_knl::Mission *pMission = misMgr.create_mission(level_data);
+    REQUIRE(pMission != nullptr);
+    misMgr.setMission(pMission);
+
+    // Record existing vanilla ped IPA bytes for verbatim preservation check
+    std::vector<uint16_t> origNonSquadIds;
+    for (size_t i = 0; i < pMission->numPeds(); ++i) {
+        rs_knl::PedInstance *pExisting = pMission->ped(i);
+        if (!pExisting || pExisting->isOurAgent()) continue;
+        uint16_t id = pExisting->id();
+        if (id >= 8 && id < 256 && level_data.people[id].type == 0x01 &&
+            level_data.people[id].location != LevelData::kPeopleLocNotVisible) {
+            origNonSquadIds.push_back(id);
+        }
+    }
+    REQUIRE(!origNonSquadIds.empty());
+
+    // Spawn each NPC archetype plus a rival Agent
+    const rs_knl::TilePoint spawnPt(48, 38, 2, 128, 128, 0);
+    rs_knl::PedInstance *pCiv = pMission->spawnPed(rs_knl::PedInstance::kPedTypeCivilian, spawnPt, 0, 0, 0);
+    rs_knl::PedInstance *pPolice = pMission->spawnPed(rs_knl::PedInstance::kPedTypePolice, spawnPt, 0, 0, 0);
+    rs_knl::PedInstance *pGuard = pMission->spawnPed(rs_knl::PedInstance::kPedTypeGuard, spawnPt, 0, 0, 0);
+    rs_knl::PedInstance *pCriminal = pMission->spawnPed(rs_knl::PedInstance::kPedTypeCriminal, spawnPt, 0, 0, 0);
+    rs_knl::PedInstance *pAgent = pMission->spawnPed(rs_knl::PedInstance::kPedTypeAgent, spawnPt, 0, 1, 5);
+    rs_knl::PedInstance *pMixedNpc = pMission->spawnPed(rs_knl::PedInstance::kPedTypeCivilian, spawnPt, 0, 0, 0);
+
+    REQUIRE(pCiv != nullptr);
+    REQUIRE(pPolice != nullptr);
+    REQUIRE(pGuard != nullptr);
+    REQUIRE(pCriminal != nullptr);
+    REQUIRE(pAgent != nullptr);
+    REQUIRE(pMixedNpc != nullptr);
+
+    pMixedNpc->setIpaPresetLock(IPAStim::Adrenaline, 0x6E);
+    pMixedNpc->setIpaPresetLock(IPAStim::Intelligence, 0x32);
+    pMixedNpc->setIpaPresetLock(IPAStim::Perception, 0x00);
+
+    // Pick an existing vanilla NPC with active Perception and change only its Perception lock to 0x00
+    rs_knl::PedInstance *pEditedVanilla = nullptr;
+    uint16_t editedVanillaId = 0;
+    for (uint16_t id : origNonSquadIds) {
+        if (level_data.people[id].type_ped != rs_knl::PedInstance::kPedTypeAgent &&
+            level_data.people[id].unkn13 != 0x00) {
+            for (size_t i = 0; i < pMission->numPeds(); ++i) {
+                if (pMission->ped(i) && pMission->ped(i)->id() == id) {
+                    pEditedVanilla = pMission->ped(i);
+                    editedVanillaId = id;
+                    break;
+                }
+            }
+            if (pEditedVanilla) break;
+        }
+    }
+    REQUIRE(pEditedVanilla != nullptr);
+    pEditedVanilla->setIpaPresetLock(IPAStim::Perception, 0x00);
+    const uint16_t mixedNpcId = pMixedNpc->id();
+
+    // Verify in-memory spawnPed IPA defaults match original game preset semantics
+    for (rs_knl::PedInstance *pNpc : {pCiv, pPolice, pGuard, pCriminal}) {
+        CHECK(pNpc->adrenaline().amount() > pNpc->adrenaline().dependency());
+        CHECK(pNpc->intelligence().amount() > pNpc->intelligence().dependency());
+        CHECK(pNpc->perception().amount() > pNpc->perception().dependency());
+    }
+    CHECK(pAgent->adrenaline().amount() == pAgent->adrenaline().dependency());
+    CHECK(pAgent->intelligence().amount() == pAgent->intelligence().dependency());
+    CHECK(pAgent->perception().amount() == pAgent->perception().dependency());
+
+    const uint16_t civId = pCiv->id();
+    const uint16_t policeId = pPolice->id();
+    const uint16_t guardId = pGuard->id();
+    const uint16_t criminalId = pCriminal->id();
+    const uint16_t agentId = pAgent->id();
+
+    std::filesystem::path tempDir = std::filesystem::temp_directory_path() / "synd_dos_npc_ipa_test";
+    std::filesystem::create_directories(tempDir);
+    std::filesystem::path tempGame = tempDir / "game02.dat";
+    REQUIRE(rs_knl::MissionManager::exportMissionToBinary(pMission, 2, tempGame.string()));
+
+    misMgr.destroyMission();
+
+    misMgr.mapManager().setCustomDataDir(tempDir.string());
+    LevelData::LevelDataAll exportedData;
+    REQUIRE(misMgr.load_level_data(2, exportedData));
+
+    // 1. Spawned non-agent NPCs must carry Bullfrog Medium IPA preset lock (0x50), dep=0x50, eff=0xD0, amt=0x80
+    for (uint16_t npcId : {civId, policeId, guardId, criminalId}) {
+        const auto &np = exportedData.people[npcId];
+        CHECK(np.adrena_amount == 0x80);
+        CHECK(np.adrena_dependency == 0x50);
+        CHECK(np.adrena_effect == 0xD0);
+        CHECK(np.unkn11 == 0x50);
+        CHECK(np.inteli_amount == 0x80);
+        CHECK(np.inteli_dependency == 0x50);
+        CHECK(np.inteli_effect == 0xD0);
+        CHECK(np.unkn12 == 0x50);
+        CHECK(np.percep_amount == 0x80);
+        CHECK(np.percep_dependency == 0x50);
+        CHECK(np.percep_effect == 0xD0);
+        CHECK(np.unkn13 == 0x50);
+    }
+
+    // 2. Spawned rival Agent must keep neutral 0x80/0x80/0x80 and lock=0x00
+    {
+        const auto &ap = exportedData.people[agentId];
+        CHECK(ap.adrena_amount == 0x80);
+        CHECK(ap.adrena_dependency == 0x80);
+        CHECK(ap.adrena_effect == 0x80);
+        CHECK(ap.unkn11 == 0x00);
+        CHECK(ap.inteli_amount == 0x80);
+        CHECK(ap.inteli_dependency == 0x80);
+        CHECK(ap.inteli_effect == 0x80);
+        CHECK(ap.unkn12 == 0x00);
+        CHECK(ap.percep_amount == 0x80);
+        CHECK(ap.percep_dependency == 0x80);
+        CHECK(ap.percep_effect == 0x80);
+        CHECK(ap.unkn13 == 0x00);
+    }
+
+    // 3. Existing vanilla peds must preserve their original IPA bytes verbatim;
+    //    the single edited vanilla NPC updates only Perception while keeping Adrenaline & Intelligence verbatim.
+    for (uint16_t id : origNonSquadIds) {
+        const auto &origP = level_data.people[id];
+        const auto &expP = exportedData.people[id];
+        CHECK(expP.adrena_amount == origP.adrena_amount);
+        CHECK(expP.adrena_dependency == origP.adrena_dependency);
+        CHECK(expP.adrena_effect == origP.adrena_effect);
+        CHECK(expP.unkn11 == origP.unkn11);
+        CHECK(expP.inteli_amount == origP.inteli_amount);
+        CHECK(expP.inteli_dependency == origP.inteli_dependency);
+        CHECK(expP.inteli_effect == origP.inteli_effect);
+        CHECK(expP.unkn12 == origP.unkn12);
+        if (id == editedVanillaId) {
+            CHECK(expP.percep_amount == 0x80);
+            CHECK(expP.percep_dependency == 0x80);
+            CHECK(expP.percep_effect == 0x80);
+            CHECK(expP.unkn13 == 0x00);
+        } else {
+            CHECK(expP.percep_amount == origP.percep_amount);
+            CHECK(expP.percep_dependency == origP.percep_dependency);
+            CHECK(expP.percep_effect == origP.percep_effect);
+            CHECK(expP.unkn13 == origP.unkn13);
+        }
+    }
+
+    // 3b. Spawned NPC with mixed independent presets (High=0x6E, Low=0x32, None=0x00)
+    {
+        const auto &mp = exportedData.people[mixedNpcId];
+        CHECK(mp.adrena_amount == 0x80);
+        CHECK(mp.adrena_dependency == 0x6E);
+        CHECK(mp.adrena_effect == 0xEE);
+        CHECK(mp.unkn11 == 0x6E);
+        CHECK(mp.inteli_amount == 0x80);
+        CHECK(mp.inteli_dependency == 0x32);
+        CHECK(mp.inteli_effect == 0xB2);
+        CHECK(mp.unkn12 == 0x32);
+        CHECK(mp.percep_amount == 0x80);
+        CHECK(mp.percep_dependency == 0x80);
+        CHECK(mp.percep_effect == 0x80);
+        CHECK(mp.unkn13 == 0x00);
+    }
+
+    // 4. Reloading restores non-neutral NPC perception (amount > dependency)
+    rs_knl::Mission *pReloaded = misMgr.create_mission(exportedData);
+    REQUIRE(pReloaded != nullptr);
+    auto findById = [&](uint16_t id) -> rs_knl::PedInstance * {
+        for (size_t i = 0; i < pReloaded->numPeds(); ++i) {
+            rs_knl::PedInstance *p = pReloaded->ped(i);
+            if (p && p->id() == id) return p;
+        }
+        return nullptr;
+    };
+    for (uint16_t npcId : {civId, policeId, guardId, criminalId}) {
+        rs_knl::PedInstance *p = findById(npcId);
+        REQUIRE(p != nullptr);
+        CHECK(p->perception().amount() > p->perception().dependency());
+    }
+
     misMgr.destroyMission();
     std::filesystem::remove_all(tempDir);
 }

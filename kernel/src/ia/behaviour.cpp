@@ -45,21 +45,21 @@
 namespace rs_knl {
 namespace {
 /*!
- * Compute perception-scaled detection range matching the original DOS Syndicate formula:
- * range * (amount - dependency) / (max - dependency).
- * Falls back to neutralRange when amount <= dependency (e.g. default neutral test IPA).
+ * Compute perception-scaled detection range:
+ * range * (amount - dependency) / (100 - dependency).
+ * Returns 0 when amount <= dependency (neutral or depleted perception).
  */
-double calcScaledPerceptionRange(PedInstance *pPed, int maxDosRange, int neutralRange) {
-    if (!pPed) {
-        return static_cast<double>(neutralRange);
+double calcScaledPerceptionRange(PedInstance *pPed, int maxRange) {
+    if (!pPed || maxRange <= 0) {
+        return 0.0;
     }
     int amt = pPed->perception().amount();
     int dep = pPed->perception().dependency();
     if (amt > dep && dep < 100) {
         double ratio = static_cast<double>(amt - dep) / static_cast<double>(100 - dep);
-        return static_cast<double>(maxDosRange) * ratio;
+        return static_cast<double>(maxRange) * ratio;
     }
-    return static_cast<double>(neutralRange > 0 ? neutralRange : pPed->sightRange());
+    return 0.0;
 }
 
 uint32_t computeTargetThreatScore(PedInstance *pCand) {
@@ -97,12 +97,21 @@ void resetAgentIpaNeutral(PedInstance *pPed) {
 }
 
 /*!
- * Compute Intelligence-scaled combat attention timer (ms) matching original State 0x22 -> 0x20
- * ([ebx+0x42] = scale(0x32)): ~3000ms baseline clamped to 2000..4500ms.
+ * Compute Adrenaline-scaled combat attention timer (ms) matching original State 0x22 -> 0x20
+ * ([ebx+0x42] = scale_adrenaline(0x32)): 800ms base up to ~4200ms (clamped 800..4500ms).
+ * Used exclusively by Police and Guards.
  */
 int32_t calcCombatAttentionMs(PedInstance *pPed) {
-    int32_t attMs = static_cast<int32_t>(3000.0 * (pPed ? pPed->intelligence().getMultiplier() : 1.0));
-    return std::clamp<int32_t>(attMs, 2000, 4500);
+    if (!pPed) {
+        return 3000;
+    }
+    int amt = pPed->adrenaline().amount();
+    int dep = pPed->adrenaline().dependency();
+    double ratio = (amt > dep && dep < 100)
+        ? static_cast<double>(amt - dep) / static_cast<double>(100 - dep)
+        : 0.0;
+    int32_t attMs = static_cast<int32_t>(std::round(800.0 + 3400.0 * ratio));
+    return std::clamp<int32_t>(attMs, 800, 4500);
 }
 
 /*!
@@ -126,7 +135,7 @@ bool isCloseCombatEngaged(Mission *pMission, PedInstance *pPed, PedInstance *pTa
     if (!pWpn) {
         pWpn = pPed->getBestRankedWeaponWithAmmo();
     }
-    int followRange = pWpn ? (pWpn->range() / 3) * 2 : 853;
+    int followRange = pWpn ? ((pPed->type() == PedInstance::kPedTypeAgent) ? (pWpn->range() / 3) * 2 : pPed->calcEffectiveWeaponRange(pWpn->range())) : 853;
     if (pPed->isCloseTo(pTarget, followRange)) {
         WorldPoint pedPosW(pPed->position());
         pedPosW.z += 64;
@@ -397,6 +406,11 @@ void Behaviour::execute(uint32_t elapsed, Mission *pMission) {
         if (pComp->isEnabled()) {
             // While inside a vehicle, only enemy tactic components execute (for drive/board/exit steps)
             if (inVehicle && (pThisPed_->isOurAgent() || dynamic_cast<PlayerHostileBehaviourComponent *>(pComp) == nullptr)) {
+                if (pThisPed_->isOurAgent()) {
+                    if (auto *pCommon = dynamic_cast<CommonAgentBehaviourComponent *>(pComp)) {
+                        pCommon->clearAutonomousCombat(pThisPed_);
+                    }
+                }
                 continue;
             }
             Behaviour::BehaviourParam param {elapsed, pMission, pThisPed_};
@@ -420,6 +434,15 @@ CommonAgentBehaviourComponent::CommonAgentBehaviourComponent(PedInstance *pPed):
  * \param pMission Mission data
  * \param pPed The owner of the behaviour
  */
+void CommonAgentBehaviourComponent::clearAutonomousCombat(PedInstance *pPed) {
+    if (pAutoTarget_ != nullptr && pPed) {
+        pPed->stopShooting();
+    }
+    pAutoTarget_ = nullptr;
+    reactionDelayRemaining_ = 0;
+    inCombatEngaged_ = false;
+}
+
 void CommonAgentBehaviourComponent::execute(const Behaviour::BehaviourParam &param) {
     if (!param.pPed || !param.pPed->isAlive() || param.pPed->isDead() || param.pPed->isDying()) {
         pAutoTarget_ = nullptr;
@@ -448,6 +471,12 @@ void CommonAgentBehaviourComponent::execute(const Behaviour::BehaviourParam &par
         }
     } else {
         doRegenerates_ = false;
+    }
+
+    // While inside a vehicle, autonomous on-foot combat is suspended
+    if (param.pPed->isInVehicle()) {
+        clearAutonomousCombat(param.pPed);
+        return;
     }
 
     // 2. Intelligence: Tactical Autonomy (Only active when Intelligence > 55%)
@@ -534,18 +563,12 @@ void CommonAgentBehaviourComponent::execute(const Behaviour::BehaviourParam &par
         }
     }
 
-    // Auto-Wield: Only draw a weapon if there are active threats in range
+    // Auto-Wield: Draw a loaded shooting weapon only when empty-handed or holding an empty gun;
+    // never swap away from an intentionally equipped non-shooting tool (e.g., Persuadertron, Energy Shield)
     if (!threats.empty()) {
         WeaponInstance *curWpn = param.pPed->selectedWeapon();
-        bool needsWield = (curWpn == nullptr || curWpn->ammoRemaining() <= 0 || !curWpn->canShoot());
-        if (!needsWield && curWpn) {
-            Weapon::WeaponType wt = curWpn->type();
-            if (wt == Weapon::MediKit || wt == Weapon::Scanner || wt == Weapon::TimeBomb ||
-                wt == Weapon::AccessCard || wt == Weapon::EnergyShield || wt == Weapon::Persuadatron ||
-                wt == Weapon::Unknown) {
-                needsWield = true;
-            }
-        }
+        bool needsWield = (curWpn == nullptr ||
+            (curWpn->canShoot() && curWpn->usesAmmo() && curWpn->ammoRemaining() <= 0));
         if (needsWield) {
             WeaponInstance *bestWpn = param.pPed->getBestDamagingWeaponWithAmmo();
             if (bestWpn && bestWpn != curWpn) {
@@ -666,8 +689,11 @@ void CommonAgentBehaviourComponent::execute(const Behaviour::BehaviourParam &par
         }
     }
 
-    // Weapon Cycling on Ammo Depletion
-    if (param.pPed->isAnyWeaponSelected() && param.pPed->selectedWeapon()->ammoRemaining() == 0) {
+    // Weapon Cycling on Ammo Depletion (shooting weapons that consume ammo only)
+    if (param.pPed->isAnyWeaponSelected() &&
+        param.pPed->selectedWeapon()->canShoot() &&
+        param.pPed->selectedWeapon()->usesAmmo() &&
+        param.pPed->selectedWeapon()->ammoRemaining() == 0) {
         if (pAutoTarget_ != nullptr) {
             param.pPed->stopShooting();
             pAutoTarget_ = nullptr;
@@ -938,9 +964,15 @@ void PanicComponent::execute(const Behaviour::BehaviourParam &param) {
         PedInstance *pArmed = findNearbyArmedPed(param.pMission, param.pPed);
         if (!pArmed && status_ == kPanicStatusInPanic && pArmedPed_ != nullptr &&
             pArmedPed_->isAlive() && !pArmedPed_->isDead() && !pArmedPed_->isDying() &&
-            pArmedPed_->isArmed() && param.pPed->isCloseTo(pArmedPed_, kDistanceToRun)) {
-            // Hysteresis: keep fleeing until clear of kDistanceToRun or threat holsters/dies
-            pArmed = pArmedPed_;
+            pArmedPed_->isArmed()) {
+            // Match original 0x33703: active-perception civilians calm down once beyond their
+            // perception sight range; neutral-perception civilians panicked via direct hit/ejection
+            // still flee to kDistanceToRun so they escape the attack.
+            int perceptionRange = static_cast<int>(std::round(calcScaledPerceptionRange(param.pPed, 2560)));
+            int calmDist = (perceptionRange > 0) ? perceptionRange : kDistanceToRun;
+            if (param.pPed->isCloseTo(pArmedPed_, calmDist)) {
+                pArmed = pArmedPed_;
+            }
         }
         if (pArmed) {
             pArmedPed_ = pArmed;
@@ -1034,8 +1066,10 @@ PedInstance * PanicComponent::findNearbyArmedPed(Mission *pMission, PedInstance 
     PedInstance *pClosest = NULL;
     double closestDist = 0;
 
-    int neutralRange = pPed->sightRange() > 0 ? pPed->sightRange() : kScoutDistance;
-    int scoutRange = static_cast<int>(std::round(calcScaledPerceptionRange(pPed, 2560, neutralRange)));
+    int scoutRange = static_cast<int>(std::round(calcScaledPerceptionRange(pPed, 2560)));
+    if (scoutRange <= 0) {
+        return NULL;
+    }
     for (size_t i = 0; i < pMission->numArmedPeds(); i++) {
         PedInstance *pOtherPed = pMission->armedPedAtIndex(i);
         if (pOtherPed && pOtherPed->isAlive() && !pOtherPed->isDead() && !pOtherPed->isDying()
@@ -1056,7 +1090,9 @@ PedInstance * PanicComponent::findNearbyArmedPed(Mission *pMission, PedInstance 
  * \param pMission Active mission
  */
 void  PanicComponent::runAway(PedInstance *pPed, Mission *pMission) {
-    startFleeFromThreat(pPed, pMission, pArmedPed_, kDistanceToRun);
+    int perceptionRange = static_cast<int>(std::round(calcScaledPerceptionRange(pPed, 2560)));
+    int runDist = (perceptionRange > 0) ? perceptionRange : kDistanceToRun;
+    startFleeFromThreat(pPed, pMission, pArmedPed_, runDist);
 }
 
 CriminalBehaviourComponent::CriminalBehaviourComponent():
@@ -1261,6 +1297,9 @@ void PoliceBehaviourComponent::handleBehaviourEvent(const Behaviour::BehaviourEv
     switch(event.evtType) {
     case Behaviour::kBehvEvtHit:
         {
+            if (!event.pPed || event.pPed->isDead() || event.pPed->isInVehicle()) {
+                break;
+            }
             const DamageToInflict *pDmg = static_cast<const DamageToInflict *>(event.pCtxt);
             PedInstance *pAttacker = (pDmg && pDmg->d_owner) ? dynamic_cast<PedInstance *>(pDmg->d_owner) : nullptr;
             if (pAttacker && pAttacker->isAlive() && !pAttacker->isDead() && pAttacker != event.pPed) {
@@ -1353,8 +1392,10 @@ PedInstance * PoliceBehaviourComponent::findArmedPedNotPolice(Mission *pMission,
     if (!pMission) {
         return NULL;
     }
-    int neutralRange = pPed->sightRange() > 0 ? pPed->sightRange() : kPoliceScoutDistance;
-    int scoutRange = static_cast<int>(std::round(calcScaledPerceptionRange(pPed, 2560, neutralRange)));
+    int scoutRange = static_cast<int>(std::round(calcScaledPerceptionRange(pPed, 2560)));
+    if (scoutRange <= 0) {
+        return NULL;
+    }
     const int pedWorldZ = pPed->tileZ() * 128 + pPed->offZ();
     for (size_t i = 0; i < pMission->numArmedPeds(); i++) {
         PedInstance *pOtherPed = pMission->armedPedAtIndex(i);
@@ -2098,6 +2139,16 @@ void PlayerHostileBehaviourComponent::execute(const Behaviour::BehaviourParam &p
         }
     }
 
+    if (param.pPed && param.pPed->isInVehicle()) {
+        if (pTarget_ != nullptr || status_ != kHostileStatusDefault) {
+            pTarget_ = nullptr;
+            status_ = kHostileStatusDefault;
+            param.pPed->stopShooting();
+            param.pPed->deselectWeapon();
+        }
+        return;
+    }
+
     if (status_ == kHostileStatusDefault) {
         // Self-sweep inhibit: Mode 3 targeting its own faction holds ground
         if (param.pPed->type() == PedInstance::kPedTypeAgent &&
@@ -2273,6 +2324,9 @@ void PlayerHostileBehaviourComponent::handleBehaviourEvent(const Behaviour::Beha
         // or go back to default
         status_ = kHostileStatusCheckForDefault;
     } else if (event.evtType == Behaviour::kBehvEvtHit) {
+        if (!event.pPed || event.pPed->isDead() || event.pPed->isInVehicle()) {
+            return;
+        }
         const DamageToInflict *pDmg = static_cast<const DamageToInflict *>(event.pCtxt);
         PedInstance *pAttacker = (pDmg && pDmg->d_owner) ? dynamic_cast<PedInstance *>(pDmg->d_owner) : nullptr;
         if (pAttacker && pAttacker->isAlive() && !pAttacker->isDead() && pAttacker != event.pPed) {
@@ -2351,11 +2405,13 @@ PedInstance * PlayerHostileBehaviourComponent::findTargetPed(Mission *pMission, 
         WeaponInstance *pCurWpn = pPed->selectedWeapon();
         if (!pCurWpn) pCurWpn = pPed->getBestRankedWeaponWithAmmo();
         if (pPed->type() == PedInstance::kPedTypeGuard) {
-            int neutralGuardRange = pPed->sightRange() > 0 ? pPed->sightRange() : kEnemyScoutDistance;
-            scoutDist = std::min(2560.0, calcScaledPerceptionRange(pPed, 2048, neutralGuardRange));
+            scoutDist = std::min(2560.0, calcScaledPerceptionRange(pPed, 2048));
         } else {
             int baseRange = pCurWpn ? pCurWpn->range() : pPed->sightRange();
-            scoutDist = std::min(2560.0, calcScaledPerceptionRange(pPed, baseRange, baseRange > 0 ? baseRange : kEnemyScoutDistance));
+            scoutDist = std::min(2560.0, calcScaledPerceptionRange(pPed, baseRange > 0 ? baseRange : kEnemyScoutDistance));
+        }
+        if (scoutDist <= 0.0) {
+            return nullptr;
         }
     }
     PedInstance *pClosest = nullptr;

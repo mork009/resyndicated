@@ -25,6 +25,7 @@
 
 #include "rs-kernel/model/ipastim.h"
 #include "rs-kernel/model/ped.h"
+#include "rs-kernel/model/vehicle.h"
 #include "rs-kernel/model/weapon.h"
 #include "rs-kernel/model/weaponholder.h"
 #include "rs-kernel/ia/behaviour.h"
@@ -553,5 +554,161 @@ TEST_CASE("IPA Stim - Adrenaline, Perception, Intelligence", "[kernel][ipa]") {
 
         agentBehv.execute(param);
         REQUIRE_FALSE(pPanicAgent->isUsingWeapon());
+    }
+
+    SECTION("Autonomous agent keeps equipped non-shooting tools") {
+        ConfigFile config;
+        initWeaponConfigFile(config);
+
+        rs_knl::Weapon minigunClass(rs_knl::Weapon::Minigun, config);
+        rs_knl::Weapon pistolClass(rs_knl::Weapon::Pistol, config);
+        rs_knl::Weapon shieldClass(rs_knl::Weapon::EnergyShield, config);
+        rs_knl::Weapon persuaderClass(rs_knl::Weapon::Persuadatron, config);
+
+        rs_knl::WeaponInstance minigun(&minigunClass, 1, nullptr);
+        rs_knl::WeaponInstance emptyPistol(&pistolClass, 2, nullptr);
+        rs_knl::WeaponInstance shield(&shieldClass, 3, nullptr);
+        rs_knl::WeaponInstance persuader(&persuaderClass, 4, nullptr);
+        emptyPistol.setAmmoRemaining(0);
+        REQUIRE(emptyPistol.ammoRemaining() == 0);
+
+        auto *pAgent = new rs_knl::PedInstance(0, nullptr, rs_knl::PedInstance::kPedTypeAgent, true, 256);
+        pAgent->setObjGroupDef(rs_knl::PedInstance::og_dmAgent);
+        pAgent->setObjGroupID(0);
+        pAgent->setStartHealth(100, true);
+        pAgent->intelligence().setAmount(100);
+        pAgent->perception().setAmount(100);
+        pAgent->addWeapon(&minigun);
+        pAgent->addWeapon(&emptyPistol);
+        pAgent->addWeapon(&shield);
+        pAgent->addWeapon(&persuader);
+
+        auto *pEnemy = new rs_knl::PedInstance(1, nullptr, rs_knl::PedInstance::kPedTypeAgent, false, 256);
+        pEnemy->setObjGroupDef(rs_knl::PedInstance::og_dmAgent);
+        pEnemy->setObjGroupID(1);
+        pEnemy->setStartHealth(100, true);
+
+        pAgent->setPosition(rs_knl::TilePoint(100, 100, 0));
+        pEnemy->setPosition(rs_knl::TilePoint(102, 100, 0));
+
+        rs_knl::Mission mission;
+        mission.addPed(pAgent);
+        mission.addPed(pEnemy);
+
+        rs_knl::CommonAgentBehaviourComponent agentBehv(pAgent);
+        rs_knl::Behaviour::BehaviourParam param{50, &mission, pAgent};
+
+        // 1. Equipped Energy Shield stays selected (shield active, not swapped to Minigun)
+        const int minigunAmmoBefore = minigun.ammoRemaining();
+        pAgent->selectWeapon(&shield);
+        agentBehv.execute(param);
+        REQUIRE(pAgent->selectedWeapon() == &shield);
+        REQUIRE(pAgent->isEnergyShieldActivated());
+        REQUIRE(minigun.ammoRemaining() == minigunAmmoBefore);
+
+        // 2. Equipped Persuadertron (ammo 0, !canShoot) stays selected and is not cycled away
+        pAgent->selectWeapon(&persuader);
+        agentBehv.execute(param);
+        REQUIRE(pAgent->selectedWeapon() == &persuader);
+        REQUIRE_FALSE(pAgent->isUsingWeapon());
+
+        // 3. Unarmed agent draws best loaded shooting weapon and fires
+        pAgent->deselectWeapon();
+        agentBehv.execute(param);
+        REQUIRE(pAgent->selectedWeapon() == &minigun);
+        REQUIRE(pAgent->isUsingWeapon());
+
+        // 4. Empty shooting weapon switches to loaded shooting weapon and fires
+        pAgent->stopShooting();
+        pAgent->selectWeapon(&emptyPistol);
+        agentBehv.execute(param);
+        REQUIRE(pAgent->selectedWeapon() == &minigun);
+        REQUIRE(pAgent->isUsingWeapon());
+    }
+
+    SECTION("Peds in vehicles stay passive until leaving") {
+        ConfigFile config;
+        initWeaponConfigFile(config);
+
+        rs_knl::Weapon minigunClass(rs_knl::Weapon::Minigun, config);
+        rs_knl::WeaponInstance minigun(&minigunClass, 200, nullptr);
+        rs_knl::Weapon pistolClass(rs_knl::Weapon::Pistol, config);
+        rs_knl::WeaponInstance guardPistol(&pistolClass, 13, nullptr);
+        rs_knl::WeaponInstance policePistol(&pistolClass, 13, nullptr);
+
+        rs_knl::GenericCar car(10, rs_knl::Vehicle::kVehicleTypeRegularCar, nullptr, 100);
+        car.setPosition(rs_knl::TilePoint(100, 100, 0));
+
+        auto *pAgent = new rs_knl::PedInstance(0, nullptr, rs_knl::PedInstance::kPedTypeAgent, true, 256);
+        pAgent->setObjGroupDef(rs_knl::PedInstance::og_dmAgent);
+        pAgent->setObjGroupID(0);
+        pAgent->setStartHealth(100, true);
+        pAgent->intelligence().setAmount(100);
+        pAgent->perception().setAmount(100);
+        pAgent->addWeapon(&minigun);
+        pAgent->selectWeapon(&minigun);
+
+        auto *pEnemy = new rs_knl::PedInstance(1, nullptr, rs_knl::PedInstance::kPedTypeAgent, false, 256);
+        pEnemy->setObjGroupDef(rs_knl::PedInstance::og_dmAgent);
+        pEnemy->setObjGroupID(1);
+        pEnemy->setStartHealth(100, true);
+
+        auto *pGuard = new rs_knl::PedInstance(2, nullptr, rs_knl::PedInstance::kPedTypeGuard, false, 256);
+        pGuard->setObjGroupDef(rs_knl::PedInstance::og_dmGuard);
+        pGuard->setObjGroupID(2);
+        pGuard->setStartHealth(100, true);
+        pGuard->addWeapon(&guardPistol);
+
+        auto *pPolice = new rs_knl::PedInstance(3, nullptr, rs_knl::PedInstance::kPedTypePolice, false, 256);
+        pPolice->setObjGroupDef(rs_knl::PedInstance::og_dmPolice);
+        pPolice->setObjGroupID(3);
+        pPolice->setStartHealth(100, true);
+        pPolice->addWeapon(&policePistol);
+
+        pAgent->setPosition(rs_knl::TilePoint(100, 100, 0));
+        pEnemy->setPosition(rs_knl::TilePoint(102, 100, 0));
+        pGuard->setPosition(rs_knl::TilePoint(101, 100, 0));
+        pPolice->setPosition(rs_knl::TilePoint(101, 101, 0));
+
+        rs_knl::Mission mission;
+        mission.addPed(pAgent);
+        mission.addPed(pEnemy);
+        mission.addPed(pGuard);
+        mission.addPed(pPolice);
+
+        // 1. Player agent in vehicle does not autonomously fire; resumes once on foot
+        rs_knl::CommonAgentBehaviourComponent agentBehv(pAgent);
+        rs_knl::Behaviour::BehaviourParam agentParam{50, &mission, pAgent};
+        pAgent->putInVehicle(&car);
+        agentBehv.execute(agentParam);
+        REQUIRE_FALSE(pAgent->isUsingWeapon());
+
+        pAgent->leaveVehicle();
+        agentBehv.execute(agentParam);
+        REQUIRE(pAgent->isUsingWeapon());
+
+        // 2. Guard inside vehicle does not engage on execute or on hit event
+        rs_knl::PlayerHostileBehaviourComponent guardBehv;
+        rs_knl::Behaviour::BehaviourParam guardParam{50, &mission, pGuard};
+        pGuard->putInVehicle(&car);
+        guardBehv.execute(guardParam);
+        REQUIRE(guardBehv.status() == rs_knl::PlayerHostileBehaviourComponent::kHostileStatusDefault);
+
+        rs_knl::DamageToInflict hitDmg;
+        hitDmg.dtype = rs_knl::kDmgTypeBullet;
+        hitDmg.dvalue = 10;
+        hitDmg.d_owner = pAgent;
+        rs_knl::Behaviour::BehaviourEvent hitEvt{pGuard, rs_knl::Behaviour::kBehvEvtHit, &hitDmg};
+        guardBehv.handleBehaviourEvent(hitEvt);
+        REQUIRE(guardBehv.status() == rs_knl::PlayerHostileBehaviourComponent::kHostileStatusDefault);
+        REQUIRE_FALSE(pGuard->isArmed());
+
+        // 3. Police officer inside vehicle does not engage on hit event
+        rs_knl::PoliceBehaviourComponent policeBehv;
+        pPolice->putInVehicle(&car);
+        rs_knl::Behaviour::BehaviourEvent polHitEvt{pPolice, rs_knl::Behaviour::kBehvEvtHit, &hitDmg};
+        policeBehv.handleBehaviourEvent(polHitEvt);
+        REQUIRE_FALSE(pPolice->isArmed());
+        REQUIRE_FALSE(pPolice->isUsingWeapon());
     }
 }

@@ -219,6 +219,7 @@ TEST_CASE( "CivilianPanicBehavior", "[kernel][ped][behaviour]" ) {
 
     rs_knl::PedInstance *pCiv = new rs_knl::PedInstance(2, &map, rs_knl::PedInstance::kPedTypeCivilian, false, 128);
     pCiv->setStartHealth(2, true);
+    pCiv->initAllLevelsForIPAType(IPAStim::Perception, 208, 80, 208);
     pCiv->setPosition(10, 12, 1, 0, 0, 0);
     mission.addPed(pCiv);
     rs_knl::PedManager::initCivilian(pCiv, 2);
@@ -567,6 +568,44 @@ TEST_CASE("PolicePerceptionScaledDetectionRange", "[ped][police][perception]") {
 
     CHECK(pFarEastCop->currentAction() == nullptr);
     CHECK(pCaliCop->currentAction() != nullptr);
+
+    SECTION("Neutral perception (amount == dependency) yields zero passive detection range for Police, Civilians, and Guards") {
+        // Place armed player right next to NPCs (distance 0)
+        auto *pNeutralCop = new rs_knl::PedInstance(12, nullptr, rs_knl::PedInstance::kPedTypePolice, false, 128);
+        pNeutralCop->setStartHealth(1, true);
+        pNeutralCop->setSightRange(1500);
+        pNeutralCop->initAllLevelsForIPAType(IPAStim::Perception, 128, 128, 128);
+        pNeutralCop->setPosition(rs_knl::TilePoint(0, 0, 0, 128, 128, 0));
+        pNeutralCop->behaviour().addComponent(new rs_knl::PoliceBehaviourComponent());
+        mission.addPed(pNeutralCop);
+
+        auto *pNeutralCiv = new rs_knl::PedInstance(13, nullptr, rs_knl::PedInstance::kPedTypeCivilian, false, 128);
+        pNeutralCiv->setStartHealth(1, true);
+        pNeutralCiv->setSightRange(1500);
+        pNeutralCiv->initAllLevelsForIPAType(IPAStim::Perception, 128, 128, 128);
+        pNeutralCiv->setPosition(rs_knl::TilePoint(0, 0, 0, 128, 128, 0));
+        rs_knl::PedManager::initCivilian(pNeutralCiv, 1);
+        mission.addPed(pNeutralCiv);
+
+        auto *pNeutralGuard = new rs_knl::PedInstance(14, nullptr, rs_knl::PedInstance::kPedTypeGuard, false, 128);
+        pNeutralGuard->setStartHealth(1, true);
+        pNeutralGuard->setSightRange(1500);
+        pNeutralGuard->initAllLevelsForIPAType(IPAStim::Perception, 128, 128, 128);
+        pNeutralGuard->setPosition(rs_knl::TilePoint(0, 0, 0, 128, 128, 0));
+        pNeutralGuard->addWeapon(new rs_knl::WeaponInstance(&pistolDef, 0, nullptr));
+        auto *pGuardBehv = new rs_knl::PlayerHostileBehaviourComponent();
+        pNeutralGuard->behaviour().addComponent(pGuardBehv);
+        mission.addPed(pNeutralGuard);
+
+        pNeutralCop->behaviour().execute(250, &mission);
+        pNeutralCiv->behaviour().handleBehaviourEvent(rs_knl::Behaviour::kBehvEvtWeaponOut, pArmedAgent);
+        pNeutralCiv->behaviour().execute(600, &mission);
+        pNeutralGuard->behaviour().execute(100, &mission);
+
+        CHECK(pNeutralCop->currentAction() == nullptr);
+        CHECK_FALSE(pNeutralCiv->isInPanic());
+        CHECK(pGuardBehv->status() == rs_knl::PlayerHostileBehaviourComponent::kHostileStatusDefault);
+    }
 }
 
 namespace {
@@ -841,7 +880,7 @@ TEST_CASE("PoliceDirectBearingPursuitAndAttentionTimer", "[ped][police][cooldown
     mission.addPed(pAgent);
     mission.addArmedPed(pAgent);
 
-    // Police officer at (3, 5, 1) with neutral Intelligence (100/100 -> ~3000ms attention timer)
+    // Police officer at (3, 5, 1) with neutral Adrenaline (128/128 -> ~800ms minimum attention timer)
     auto *pCop = new rs_knl::PedInstance(64, &map, rs_knl::PedInstance::kPedTypePolice, false, 128);
     pCop->setStartHealth(1, true);
     pCop->setSightRange(1500);
@@ -905,4 +944,333 @@ TEST_CASE("PoliceDirectBearingPursuitAndAttentionTimer", "[ped][police][cooldown
         pCop->behaviour().execute(250, &mission);
         CHECK(pCop->isCurrentActionFromSource(rs_knl::Action::kActionDefault));
     }
+}
+
+TEST_CASE("ScriptedCivilianPanicsAndResumesRoute", "[ped][panic][script]") {
+    rs_eng::AppContext appCtx;
+    rs_eng::AnimationManager animMgr;
+    MemoryTileManager tileMgr;
+    rs_knl::MissionManager misMgr(&tileMgr);
+    ConfigFile config;
+    initWeaponConfigFile(config);
+    rs_knl::Weapon pistolDef(rs_knl::Weapon::Pistol, config);
+
+    rs_knl::Map map(&tileMgr, 1);
+    const int kMaxX = 32, kMaxY = 32, kMaxZ = 3;
+    std::vector<rs_eng::Tile *> tiles(kMaxX * kMaxY * kMaxZ,
+        tileMgr.getTile(rs_eng::TileManager::kIndexTransparentTile));
+    for (int ty = 0; ty < kMaxY; ++ty) {
+        for (int tx = 0; tx < kMaxX; ++tx) {
+            tiles[(ty * kMaxX + tx) * kMaxZ + 0] = tileMgr.getTile(225);
+        }
+    }
+    map.setTiles(kMaxX, kMaxY, kMaxZ, tiles.data());
+
+    rs_knl::Mission mission;
+    REQUIRE(mission.init(&map));
+    misMgr.setMission(&mission);
+
+    auto *pAgent = new rs_knl::PedInstance(0, &map, rs_knl::PedInstance::kPedTypeAgent, true, 178);
+    pAgent->setStartHealth(16, true);
+    pAgent->setPosition(rs_knl::TilePoint(14, 14, 1, 128, 128, 0));
+    pAgent->addWeapon(new rs_knl::WeaponInstance(&pistolDef, 0, nullptr));
+    mission.addPed(pAgent);
+
+    auto *pCiv = new rs_knl::PedInstance(64, &map, rs_knl::PedInstance::kPedTypeCivilian, false, 128);
+    pCiv->setStartHealth(2, true);
+    pCiv->setIpaPresetLock(IPAStim::Adrenaline, 0x50);
+    pCiv->setIpaPresetLock(IPAStim::Perception, 0x50);
+    pCiv->setPosition(rs_knl::TilePoint(10, 14, 1, 128, 128, 0));
+    rs_knl::PedManager::initCivilian(pCiv, 2);
+
+    const rs_knl::TilePoint wp0(11, 14, 1, 128, 128, 0);
+    const rs_knl::TilePoint wp1(20, 14, 1, 128, 128, 0);
+    auto *pWalkWp0 = new rs_knl::WalkAction(wp0);
+    auto *pWalkWp1 = new rs_knl::WalkAction(wp1);
+    pCiv->addToDefaultActions(pWalkWp0);
+    pCiv->addToDefaultActions(pWalkWp1);
+    pCiv->addToDefaultActions(new rs_knl::ResetScriptedAction(rs_knl::Action::kActionDefault));
+    pCiv->resetActions(rs_knl::Action::kActionDefault);
+    mission.addPed(pCiv);
+    REQUIRE(mission.buildNavigationGraph());
+
+    // 1. Walk until wp0 completes and the civilian is actively heading toward wp1
+    for (int i = 0; i < 60 && pCiv->currentAction() == pWalkWp0; ++i) {
+        pCiv->executeAction(100, &mission);
+        pCiv->behaviour().execute(100, &mission);
+    }
+    REQUIRE(pCiv->currentAction() == pWalkWp1);
+
+    // 2. Arm the player agent nearby -> scripted civilian panics and flees away
+    pAgent->setPosition(rs_knl::TilePoint(pCiv->tileX() + 2, pCiv->tileY(), 1, 128, 128, 0));
+    pAgent->selectWeapon((size_t)0);
+    mission.addArmedPed(pAgent);
+    pCiv->behaviour().handleBehaviourEvent(rs_knl::Behaviour::kBehvEvtWeaponOut, pAgent);
+
+    const int beforeFleeX = pCiv->position().tx * 256 + pCiv->position().ox;
+    pCiv->behaviour().execute(600, &mission);
+    REQUIRE(pCiv->isInPanic());
+    CHECK(pCiv->isCurrentActionFromSource(rs_knl::Action::kActionAlt));
+    for (int i = 0; i < 15; ++i) {
+        pCiv->executeAction(100, &mission);
+        pCiv->behaviour().execute(100, &mission);
+    }
+    const int duringFleeX = pCiv->position().tx * 256 + pCiv->position().ox;
+    CHECK(duringFleeX < beforeFleeX);
+
+    // 3. Unwield weapon -> civilian calms down, resumes directly at wp1 (NOT wp0), and reaches wp1
+    pAgent->deselectWeapon();
+    mission.removeArmedPed(pAgent);
+    pCiv->behaviour().handleBehaviourEvent(rs_knl::Behaviour::kBehvEvtWeaponCleared, pAgent);
+    pCiv->behaviour().execute(600, &mission);
+    REQUIRE_FALSE(pCiv->isInPanic());
+    REQUIRE(pCiv->currentAction() == pWalkWp1);
+
+    bool reachedWp1 = false;
+    for (int i = 0; i < 250; ++i) {
+        pCiv->executeAction(100, &mission);
+        if (pCiv->tileX() == wp1.tx && pCiv->tileY() == wp1.ty) {
+            reachedWp1 = true;
+            break;
+        }
+    }
+    CHECK(reachedWp1);
+
+    // 4. Panic again, then move armed player far out of range (> kDistanceToRun) -> calms down and resumes route
+    pAgent->setPosition(rs_knl::TilePoint(pCiv->tileX() + 1, pCiv->tileY(), 1, 128, 128, 0));
+    pAgent->selectWeapon((size_t)0);
+    mission.addArmedPed(pAgent);
+    pCiv->behaviour().handleBehaviourEvent(rs_knl::Behaviour::kBehvEvtWeaponOut, pAgent);
+    pCiv->behaviour().execute(600, &mission);
+    REQUIRE(pCiv->isInPanic());
+
+    pAgent->setPosition(rs_knl::TilePoint(0, 0, 1, 128, 128, 0));
+    pCiv->behaviour().execute(600, &mission);
+    CHECK_FALSE(pCiv->isInPanic());
+    CHECK(pCiv->isCurrentActionFromSource(rs_knl::Action::kActionDefault));
+
+    misMgr.setMission(nullptr);
+}
+
+TEST_CASE("NonAgentNpcIpaSpeedRangeCooldownAndPanicCalmDown", "[ped][ipa][npc]") {
+    rs_eng::AppContext appCtx;
+    rs_eng::AnimationManager animMgr;
+    MemoryTileManager tileMgr;
+    rs_knl::MissionManager misMgr(&tileMgr);
+    ConfigFile config;
+    initWeaponConfigFile(config);
+    rs_knl::Weapon pistolDef(rs_knl::Weapon::Pistol, config);
+
+    rs_knl::Map map(&tileMgr, 1);
+    const int kMaxX = 32, kMaxY = 32, kMaxZ = 3;
+    std::vector<rs_eng::Tile *> tiles(kMaxX * kMaxY * kMaxZ,
+        tileMgr.getTile(rs_eng::TileManager::kIndexTransparentTile));
+    for (int ty = 0; ty < kMaxY; ++ty) {
+        for (int tx = 0; tx < kMaxX; ++tx) {
+            tiles[(ty * kMaxX + tx) * kMaxZ + 0] = tileMgr.getTile(225);
+        }
+    }
+    map.setTiles(kMaxX, kMaxY, kMaxZ, tiles.data());
+
+    rs_knl::Mission mission;
+    REQUIRE(mission.init(&map));
+    misMgr.setMission(&mission);
+
+    SECTION("Non-agent NPC speed scales with Adrenaline while Agents and persuaded followers stay isolated") {
+        rs_knl::PedInstance npc(64, &map, rs_knl::PedInstance::kPedTypeCivilian, false, 128);
+        npc.setIpaPresetLock(IPAStim::Adrenaline, 0x00);
+        int spdNone = npc.applySpeedModifier(128);
+        npc.setIpaPresetLock(IPAStim::Adrenaline, 0x32);
+        int spdLow = npc.applySpeedModifier(128);
+        npc.setIpaPresetLock(IPAStim::Adrenaline, 0x50);
+        int spdMed = npc.applySpeedModifier(128);
+        npc.setIpaPresetLock(IPAStim::Adrenaline, 0x6E);
+        int spdHigh = npc.applySpeedModifier(128);
+
+        CHECK(spdNone < spdLow);
+        CHECK(spdLow < spdMed);
+        CHECK(spdMed == 128);
+        CHECK(spdMed < spdHigh);
+
+        // Player & Enemy Agents remain governed by agent Adrenaline (unchanged)
+        rs_knl::PedInstance playerAgent(0, &map, rs_knl::PedInstance::kPedTypeAgent, true, 178);
+        playerAgent.setObjGroupDef(rs_knl::PedInstance::og_dmAgent);
+        playerAgent.adrenaline().setAmount(50);
+        CHECK(playerAgent.applySpeedModifier(178) == 178);
+
+        rs_knl::PedInstance enemyAgent(8, &map, rs_knl::PedInstance::kPedTypeAgent, false, 178);
+        enemyAgent.setObjGroupDef(rs_knl::PedInstance::og_dmAgent);
+        enemyAgent.adrenaline().setAmount(50);
+        CHECK(enemyAgent.applySpeedModifier(178) == 178);
+
+        // Persuaded NPC uses owner speed multiplier, ignoring its own NPC preset lock
+        npc.setIpaPresetLock(IPAStim::Adrenaline, 0x00);
+        npc.setNewOwner(&playerAgent);
+        playerAgent.adrenaline().setAmount(50);
+        CHECK(npc.applySpeedModifier(128) == 128);
+    }
+
+    SECTION("Perception scales effective weapon range for NPCs only") {
+        const int rawRange = 1600;
+        rs_knl::PedInstance guard(64, &map, rs_knl::PedInstance::kPedTypeGuard, false, 128);
+        guard.setIpaPresetLock(IPAStim::Perception, 0x00);
+        int rNone = guard.calcEffectiveWeaponRange(rawRange);
+        guard.setIpaPresetLock(IPAStim::Perception, 0x32);
+        int rLow = guard.calcEffectiveWeaponRange(rawRange);
+        guard.setIpaPresetLock(IPAStim::Perception, 0x50);
+        int rMed = guard.calcEffectiveWeaponRange(rawRange);
+        guard.setIpaPresetLock(IPAStim::Perception, 0x6E);
+        int rHigh = guard.calcEffectiveWeaponRange(rawRange);
+
+        CHECK(rNone == 256);
+        CHECK(rNone < rLow);
+        CHECK(rLow < rMed);
+        CHECK(rMed < rHigh);
+        CHECK(rHigh <= rawRange);
+
+        rs_knl::PedInstance agent(8, &map, rs_knl::PedInstance::kPedTypeAgent, false, 178);
+        agent.setIpaPresetLock(IPAStim::Perception, 0x00);
+        CHECK(agent.calcEffectiveWeaponRange(rawRange) == rawRange);
+    }
+
+    SECTION("Adrenaline scales post-shot FireWeaponAction cooldown for NPCs only") {
+        auto *pTarget = new rs_knl::PedInstance(0, &map, rs_knl::PedInstance::kPedTypeAgent, true, 178);
+        pTarget->setStartHealth(100, true);
+        pTarget->setPosition(rs_knl::TilePoint(10, 10, 1, 128, 128, 0));
+        mission.addPed(pTarget);
+
+        auto measureCooldownTicks = [&](rs_knl::PedInstance::PedType t, uint8_t adrLock) -> int {
+            auto *pShooter = new rs_knl::PedInstance(t == rs_knl::PedInstance::kPedTypeAgent ? 8 : 64,
+                                                     &map, t, false, 128);
+            pShooter->setStartHealth(16, true);
+            pShooter->setIpaPresetLock(IPAStim::Adrenaline, adrLock);
+            pShooter->setIpaPresetLock(IPAStim::Perception, 0x6E);
+            pShooter->setPosition(rs_knl::TilePoint(11, 10, 1, 128, 128, 0));
+            pShooter->addWeapon(new rs_knl::WeaponInstance(&pistolDef, 0, nullptr));
+            pShooter->selectWeapon((size_t)0);
+            mission.addPed(pShooter);
+
+            rs_knl::FireWeaponAction fireAct(pTarget);
+            // Execute start + wait until weapon finishes firing/reloading
+            fireAct.execute(50, &mission, pShooter);
+            REQUIRE_FALSE(fireAct.hasFailed());
+            for (int w = 0; w < 60 && pShooter->isUsingWeapon(); ++w) {
+                pShooter->executeUseWeaponAction(50, &mission);
+                if (pShooter->isUsingWeapon()) {
+                    fireAct.execute(50, &mission, pShooter);
+                }
+            }
+            REQUIRE_FALSE(pShooter->isUsingWeapon());
+            int cooldownTicks = 0;
+            while (!fireAct.isFinished() && cooldownTicks < 60) {
+                fireAct.execute(50, &mission, pShooter);
+                if (!fireAct.isFinished()) cooldownTicks++;
+            }
+            return cooldownTicks;
+        };
+
+        int ticksNone = measureCooldownTicks(rs_knl::PedInstance::kPedTypePolice, 0x00);
+        int ticksHigh = measureCooldownTicks(rs_knl::PedInstance::kPedTypePolice, 0x6E);
+        int ticksAgent = measureCooldownTicks(rs_knl::PedInstance::kPedTypeAgent, 0x00);
+
+        CHECK(ticksAgent == 0);
+        CHECK(ticksHigh > 0);
+        CHECK(ticksHigh < ticksNone);
+    }
+
+    SECTION("Panic calm-down distance scales with Perception (Low calms at 7 tiles, High stays panicked)") {
+        auto *pAgent = new rs_knl::PedInstance(0, &map, rs_knl::PedInstance::kPedTypeAgent, true, 178);
+        pAgent->setStartHealth(16, true);
+        pAgent->setPosition(rs_knl::TilePoint(10, 10, 1, 128, 128, 0));
+        pAgent->addWeapon(new rs_knl::WeaponInstance(&pistolDef, 0, nullptr));
+        pAgent->selectWeapon((size_t)0);
+        mission.addPed(pAgent);
+        mission.addArmedPed(pAgent);
+
+        auto *pLowCiv = new rs_knl::PedInstance(64, &map, rs_knl::PedInstance::kPedTypeCivilian, false, 128);
+        pLowCiv->setStartHealth(2, true);
+        pLowCiv->setIpaPresetLock(IPAStim::Perception, 0x32); // ~1575 range (~6.15 tiles)
+        pLowCiv->setPosition(rs_knl::TilePoint(11, 10, 1, 128, 128, 0));
+        rs_knl::PedManager::initCivilian(pLowCiv, 2);
+        mission.addPed(pLowCiv);
+
+        auto *pHighCiv = new rs_knl::PedInstance(65, &map, rs_knl::PedInstance::kPedTypeCivilian, false, 128);
+        pHighCiv->setStartHealth(2, true);
+        pHighCiv->setIpaPresetLock(IPAStim::Perception, 0x6E); // ~2207 range (~8.62 tiles)
+        pHighCiv->setPosition(rs_knl::TilePoint(11, 10, 1, 128, 128, 0));
+        rs_knl::PedManager::initCivilian(pHighCiv, 2);
+        mission.addPed(pHighCiv);
+
+        pLowCiv->behaviour().handleBehaviourEvent(rs_knl::Behaviour::kBehvEvtWeaponOut, pAgent);
+        pHighCiv->behaviour().handleBehaviourEvent(rs_knl::Behaviour::kBehvEvtWeaponOut, pAgent);
+        pLowCiv->behaviour().execute(600, &mission);
+        pHighCiv->behaviour().execute(600, &mission);
+        REQUIRE(pLowCiv->isInPanic());
+        REQUIRE(pHighCiv->isInPanic());
+
+        // Move armed player 7 tiles (1792 units) away: beyond Low (1575), inside High (2207)
+        pAgent->setPosition(rs_knl::TilePoint(18, 10, 1, 128, 128, 0));
+        pLowCiv->behaviour().execute(600, &mission);
+        pHighCiv->behaviour().execute(600, &mission);
+
+        CHECK_FALSE(pLowCiv->isInPanic());
+        CHECK(pHighCiv->isInPanic());
+    }
+
+    SECTION("Police combat attention timeout is longer with High Adrenaline than None") {
+        auto *pAgent = new rs_knl::PedInstance(0, &map, rs_knl::PedInstance::kPedTypeAgent, true, 178);
+        pAgent->setStartHealth(16, true);
+        pAgent->setPosition(rs_knl::TilePoint(10, 10, 1, 128, 128, 0));
+        pAgent->addWeapon(new rs_knl::WeaponInstance(&pistolDef, 0, nullptr));
+        pAgent->selectWeapon((size_t)0);
+        mission.addPed(pAgent);
+        mission.addArmedPed(pAgent);
+
+        auto *pLowCop = new rs_knl::PedInstance(64, &map, rs_knl::PedInstance::kPedTypePolice, false, 128);
+        pLowCop->setStartHealth(1, true);
+        pLowCop->setIpaPresetLock(IPAStim::Adrenaline, 0x00);
+        pLowCop->setIpaPresetLock(IPAStim::Perception, 0x6E);
+        pLowCop->setPosition(rs_knl::TilePoint(16, 10, 1, 128, 128, 0));
+        pLowCop->addWeapon(new rs_knl::WeaponInstance(&pistolDef, 0, nullptr));
+        pLowCop->addToDefaultActions(new rs_knl::WalkToDirectionAction());
+        pLowCop->addMovementAction(pLowCop->defaultAction(), false);
+        pLowCop->behaviour().addComponent(new rs_knl::PoliceBehaviourComponent());
+        mission.addPed(pLowCop);
+
+        auto *pHighCop = new rs_knl::PedInstance(65, &map, rs_knl::PedInstance::kPedTypePolice, false, 128);
+        pHighCop->setStartHealth(1, true);
+        pHighCop->setIpaPresetLock(IPAStim::Adrenaline, 0x6E);
+        pHighCop->setIpaPresetLock(IPAStim::Perception, 0x6E);
+        pHighCop->setPosition(rs_knl::TilePoint(16, 10, 1, 128, 128, 0));
+        pHighCop->addWeapon(new rs_knl::WeaponInstance(&pistolDef, 0, nullptr));
+        pHighCop->addToDefaultActions(new rs_knl::WalkToDirectionAction());
+        pHighCop->addMovementAction(pHighCop->defaultAction(), false);
+        pHighCop->behaviour().addComponent(new rs_knl::PoliceBehaviourComponent());
+        mission.addPed(pHighCop);
+
+        pLowCop->behaviour().execute(250, &mission);
+        pHighCop->behaviour().execute(250, &mission);
+        REQUIRE(pLowCop->isCurrentActionFromSource(rs_knl::Action::kActionAlt));
+        REQUIRE(pHighCop->isCurrentActionFromSource(rs_knl::Action::kActionAlt));
+
+        // Finish warning wait so combat attention counts down
+        for (int i = 0; i < 22; ++i) {
+            pLowCop->executeAction(100, &mission);
+            pHighCop->executeAction(100, &mission);
+            pLowCop->executeUseWeaponAction(100, &mission);
+            pHighCop->executeUseWeaponAction(100, &mission);
+        }
+        // Pull player far away (18 tiles) and advance weapon/behaviour 1500ms: past Low (~800ms), inside High (~3730ms)
+        pAgent->setPosition(rs_knl::TilePoint(28, 10, 1, 128, 128, 0));
+        for (int i = 0; i < 15; ++i) {
+            pLowCop->executeUseWeaponAction(100, &mission);
+            pHighCop->executeUseWeaponAction(100, &mission);
+            pLowCop->behaviour().execute(100, &mission);
+            pHighCop->behaviour().execute(100, &mission);
+        }
+        CHECK(pLowCop->isCurrentActionFromSource(rs_knl::Action::kActionDefault));
+        CHECK(pHighCop->isCurrentActionFromSource(rs_knl::Action::kActionAlt));
+    }
+
+    misMgr.setMission(nullptr);
 }

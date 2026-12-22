@@ -1302,6 +1302,31 @@ void WinArtPanel::createChildControls() {
     ComboBox_AddString(hInspectComboMoveMode_, L"Stationary Sentry");
     ComboBox_SetCurSel(hInspectComboMoveMode_, 0);
 
+    auto createIpaRow = [&](HWND &hLbl, HWND &hCombo, const wchar_t *label, int ctrlId) {
+        hLbl = CreateWindowExW(
+            0, WC_STATICW, label,
+            WS_CHILD,
+            0, 146, 70, 20,
+            hEntInspectPane_, nullptr, hInst, nullptr
+        );
+        hCombo = CreateWindowExW(
+            0, WC_COMBOBOXW, L"",
+            WS_CHILD | CBS_DROPDOWNLIST | WS_VSCROLL,
+            74, 146, 224, 180,
+            hEntInspectPane_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(ctrlId)),
+            hInst, nullptr
+        );
+        applyComboBoxTheme(hCombo);
+        ComboBox_AddString(hCombo, L"None");
+        ComboBox_AddString(hCombo, L"Low");
+        ComboBox_AddString(hCombo, L"Medium");
+        ComboBox_AddString(hCombo, L"High");
+        ComboBox_SetCurSel(hCombo, 2);
+    };
+    createIpaRow(hInspectStaticIpaAdr_, hInspectComboIpaAdr_, L"Adrenaline:", IDC_INSPECT_IPA_ADRENALINE);
+    createIpaRow(hInspectStaticIpaInt_, hInspectComboIpaInt_, L"Intelligence:", IDC_INSPECT_IPA_INTELLIGENCE);
+    createIpaRow(hInspectStaticIpaPer_, hInspectComboIpaPer_, L"Perception:", IDC_INSPECT_IPA_PERCEPTION);
+
     hInspectStaticFaction_ = CreateWindowExW(
         0, WC_STATICW, L"Faction:",
         WS_CHILD,
@@ -1685,6 +1710,12 @@ void WinArtPanel::updateTabVisibility(int tab) {
     show(hInspectComboDriver_, isVeh && !isTrainBody);
     show(hInspectStaticMoveMode_, isActor && !isAgent);
     show(hInspectComboMoveMode_, isActor && !isAgent);
+    show(hInspectStaticIpaAdr_, isActor && !isAgent);
+    show(hInspectComboIpaAdr_, isActor && !isAgent);
+    show(hInspectStaticIpaInt_, isActor && !isAgent);
+    show(hInspectComboIpaInt_, isActor && !isAgent);
+    show(hInspectStaticIpaPer_, isActor && !isAgent);
+    show(hInspectComboIpaPer_, isActor && !isAgent);
     show(hInspectStaticFaction_, isAgent);
     show(hInspectComboFaction_, isAgent);
 
@@ -2104,6 +2135,16 @@ void WinArtPanel::layoutEntInspectPane() {
     // Ensure all subsequent controls (Driver, Movement, Faction, etc.) start below the preview block and span full width
     curY = std::max(curY, previewBottomY + 4);
 
+    auto setIpaRowsVisible = [&](bool visible) {
+        const int cmd = visible ? SW_SHOW : SW_HIDE;
+        if (hInspectStaticIpaAdr_) ShowWindow(hInspectStaticIpaAdr_, cmd);
+        if (hInspectComboIpaAdr_) ShowWindow(hInspectComboIpaAdr_, cmd);
+        if (hInspectStaticIpaInt_) ShowWindow(hInspectStaticIpaInt_, cmd);
+        if (hInspectComboIpaInt_) ShowWindow(hInspectComboIpaInt_, cmd);
+        if (hInspectStaticIpaPer_) ShowWindow(hInspectStaticIpaPer_, cmd);
+        if (hInspectComboIpaPer_) ShowWindow(hInspectComboIpaPer_, cmd);
+    };
+
     // Row 4+: Entity-specific dropdowns, sequenced without gaps and wrapping around preview box
     if (isOurAgent) {
         placeRow(hInspectStaticFaction_, hInspectComboFaction_, 26, 180);
@@ -2111,6 +2152,7 @@ void WinArtPanel::layoutEntInspectPane() {
         if (hInspectComboFaction_) ShowWindow(hInspectComboFaction_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
         if (hInspectStaticMoveMode_) ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
         if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, SW_HIDE);
+        setIpaRowsVisible(false);
         if (hInspectBtnAiTactics_) ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
         if (hInspectStaticDriver_) ShowWindow(hInspectStaticDriver_, SW_HIDE);
         if (hInspectComboDriver_) ShowWindow(hInspectComboDriver_, SW_HIDE);
@@ -2125,6 +2167,7 @@ void WinArtPanel::layoutEntInspectPane() {
         if (hInspectComboFaction_) ShowWindow(hInspectComboFaction_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
         if (hInspectStaticMoveMode_) ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
         if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, SW_HIDE);
+        setIpaRowsVisible(false);
         if (hInspectBtnAiTactics_) ShowWindow(hInspectBtnAiTactics_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
         if (hInspectStaticDriver_) ShowWindow(hInspectStaticDriver_, SW_HIDE);
         if (hInspectComboDriver_) ShowWindow(hInspectComboDriver_, SW_HIDE);
@@ -2137,6 +2180,7 @@ void WinArtPanel::layoutEntInspectPane() {
         if (hInspectBtnAiTactics_) ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
         if (hInspectStaticMoveMode_) ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
         if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, SW_HIDE);
+        setIpaRowsVisible(false);
     } else if (isVeh && isTrainBody) {
         if (hInspectStaticDriver_) ShowWindow(hInspectStaticDriver_, SW_HIDE);
         if (hInspectComboDriver_) ShowWindow(hInspectComboDriver_, SW_HIDE);
@@ -2145,10 +2189,16 @@ void WinArtPanel::layoutEntInspectPane() {
         if (hInspectBtnAiTactics_) ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
         if (hInspectStaticMoveMode_) ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
         if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, SW_HIDE);
+        setIpaRowsVisible(false);
     } else if (isActor && !isOurAgent) {
         placeRow(hInspectStaticMoveMode_, hInspectComboMoveMode_, 26, 180);
-        if (hInspectStaticMoveMode_) ShowWindow(hInspectStaticMoveMode_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
-        if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, (currentTab_ == 1 && !isEntitySearchActive_) ? SW_SHOW : SW_HIDE);
+        placeRow(hInspectStaticIpaAdr_, hInspectComboIpaAdr_, 26, 180);
+        placeRow(hInspectStaticIpaInt_, hInspectComboIpaInt_, 26, 180);
+        placeRow(hInspectStaticIpaPer_, hInspectComboIpaPer_, 26, 180);
+        const bool showNpcRows = (currentTab_ == 1 && !isEntitySearchActive_);
+        if (hInspectStaticMoveMode_) ShowWindow(hInspectStaticMoveMode_, showNpcRows ? SW_SHOW : SW_HIDE);
+        if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, showNpcRows ? SW_SHOW : SW_HIDE);
+        setIpaRowsVisible(showNpcRows);
         if (hInspectStaticDriver_) ShowWindow(hInspectStaticDriver_, SW_HIDE);
         if (hInspectComboDriver_) ShowWindow(hInspectComboDriver_, SW_HIDE);
         if (hInspectStaticFaction_) ShowWindow(hInspectStaticFaction_, SW_HIDE);
@@ -2162,6 +2212,7 @@ void WinArtPanel::layoutEntInspectPane() {
         if (hInspectBtnAiTactics_) ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
         if (hInspectStaticMoveMode_) ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
         if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, SW_HIDE);
+        setIpaRowsVisible(false);
     }
 
     // Ensure subsequent sections clear the preview box and buttons
@@ -3056,6 +3107,8 @@ void WinArtPanel::refreshInspector() {
             if (hInspectBtnAiTactics_) ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
             origMovementMode_ = 0x10;
             activeMovementMode_ = 0x10;
+            origIpaAdr_ = origIpaInt_ = origIpaPer_ = 0x00;
+            activeIpaAdr_ = activeIpaInt_ = activeIpaPer_ = 0x00;
             origFactionId_ = 0;
             activeFactionId_ = 0;
 
@@ -3151,8 +3204,16 @@ void WinArtPanel::refreshInspector() {
             if (isEnemyAgent) {
                 origMovementMode_ = 0x00;
                 activeMovementMode_ = 0x00;
+                origIpaAdr_ = origIpaInt_ = origIpaPer_ = 0x00;
+                activeIpaAdr_ = activeIpaInt_ = activeIpaPer_ = 0x00;
                 if (hInspectStaticMoveMode_) ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
                 if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, SW_HIDE);
+                if (hInspectStaticIpaAdr_) ShowWindow(hInspectStaticIpaAdr_, SW_HIDE);
+                if (hInspectComboIpaAdr_) ShowWindow(hInspectComboIpaAdr_, SW_HIDE);
+                if (hInspectStaticIpaInt_) ShowWindow(hInspectStaticIpaInt_, SW_HIDE);
+                if (hInspectComboIpaInt_) ShowWindow(hInspectComboIpaInt_, SW_HIDE);
+                if (hInspectStaticIpaPer_) ShowWindow(hInspectStaticIpaPer_, SW_HIDE);
+                if (hInspectComboIpaPer_) ShowWindow(hInspectComboIpaPer_, SW_HIDE);
             } else {
                 uint8_t moveMode = (pPed->initialLevelState() & LevelData::kPeopleStateWalking) ? 0x10 : 0x00;
                 ComboBox_SetCurSel(hInspectComboMoveMode_, (moveMode == 0x10) ? 0 : 1);
@@ -3160,6 +3221,29 @@ void WinArtPanel::refreshInspector() {
                 activeMovementMode_ = moveMode;
                 ShowWindow(hInspectStaticMoveMode_, (currentTab_ == 1) ? SW_SHOW : SW_HIDE);
                 ShowWindow(hInspectComboMoveMode_, (currentTab_ == 1) ? SW_SHOW : SW_HIDE);
+
+                auto lockToIdx = [](uint8_t lock) -> int {
+                    switch (lock) {
+                        case 0x00: return 0;
+                        case 0x32: return 1;
+                        case 0x50: return 2;
+                        case 0x6E: return 3;
+                        default:   return 2;
+                    }
+                };
+                origIpaAdr_ = activeIpaAdr_ = pPed->ipaPresetLock(IPAStim::Adrenaline);
+                origIpaInt_ = activeIpaInt_ = pPed->ipaPresetLock(IPAStim::Intelligence);
+                origIpaPer_ = activeIpaPer_ = pPed->ipaPresetLock(IPAStim::Perception);
+                if (hInspectComboIpaAdr_) ComboBox_SetCurSel(hInspectComboIpaAdr_, lockToIdx(origIpaAdr_));
+                if (hInspectComboIpaInt_) ComboBox_SetCurSel(hInspectComboIpaInt_, lockToIdx(origIpaInt_));
+                if (hInspectComboIpaPer_) ComboBox_SetCurSel(hInspectComboIpaPer_, lockToIdx(origIpaPer_));
+                const int ipaShow = (currentTab_ == 1) ? SW_SHOW : SW_HIDE;
+                if (hInspectStaticIpaAdr_) ShowWindow(hInspectStaticIpaAdr_, ipaShow);
+                if (hInspectComboIpaAdr_) ShowWindow(hInspectComboIpaAdr_, ipaShow);
+                if (hInspectStaticIpaInt_) ShowWindow(hInspectStaticIpaInt_, ipaShow);
+                if (hInspectComboIpaInt_) ShowWindow(hInspectComboIpaInt_, ipaShow);
+                if (hInspectStaticIpaPer_) ShowWindow(hInspectStaticIpaPer_, ipaShow);
+                if (hInspectComboIpaPer_) ShowWindow(hInspectComboIpaPer_, ipaShow);
             }
 
             selectedWeapons_.clear();
@@ -3244,6 +3328,8 @@ void WinArtPanel::refreshInspector() {
         ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
         origMovementMode_ = 0x10;
         activeMovementMode_ = 0x10;
+        origIpaAdr_ = origIpaInt_ = origIpaPer_ = 0x50;
+        activeIpaAdr_ = activeIpaInt_ = activeIpaPer_ = 0x50;
         origFactionId_ = -1;
         activeFactionId_ = -1;
 
@@ -3319,6 +3405,8 @@ void WinArtPanel::refreshInspector() {
         ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
         origMovementMode_ = 0x10;
         activeMovementMode_ = 0x10;
+        origIpaAdr_ = origIpaInt_ = origIpaPer_ = 0x50;
+        activeIpaAdr_ = activeIpaInt_ = activeIpaPer_ = 0x50;
         origFactionId_ = -1;
         activeFactionId_ = -1;
 
@@ -3359,6 +3447,8 @@ void WinArtPanel::refreshInspector() {
         ShowWindow(hInspectBtnPlaytestConfig_, SW_HIDE);
         origMovementMode_ = 0x10;
         activeMovementMode_ = 0x10;
+        origIpaAdr_ = origIpaInt_ = origIpaPer_ = 0x50;
+        activeIpaAdr_ = activeIpaInt_ = activeIpaPer_ = 0x50;
         origFactionId_ = -1;
         activeFactionId_ = -1;
 
@@ -3445,6 +3535,12 @@ void WinArtPanel::applyInspectorChanges() {
     oldAttrs.pDriver = origDriver_;
     oldAttrs.movementMode = origMovementMode_;
     oldAttrs.factionId = origFactionId_;
+    oldAttrs.ipaAdrenaline = origIpaAdr_;
+    oldAttrs.ipaIntelligence = origIpaInt_;
+    oldAttrs.ipaPerception = origIpaPer_;
+    newAttrs.ipaAdrenaline = origIpaAdr_;
+    newAttrs.ipaIntelligence = origIpaInt_;
+    newAttrs.ipaPerception = origIpaPer_;
     for (int idx : origWeapons_) {
         if (idx >= 0 && idx < static_cast<int>(sizeof(kWeaponsList)/sizeof(kWeaponsList[0]))) {
             oldAttrs.weapons.push_back(kWeaponsList[idx].type);
@@ -3475,6 +3571,18 @@ void WinArtPanel::applyInspectorChanges() {
             } else {
                 int moveSel = ComboBox_GetCurSel(hInspectComboMoveMode_);
                 newAttrs.movementMode = (moveSel == 1) ? 0x00 : 0x10;
+                auto idxToLock = [](int idx) -> uint8_t {
+                    switch (idx) {
+                        case 0: return 0x00;
+                        case 1: return 0x32;
+                        case 2: return 0x50;
+                        case 3: return 0x6E;
+                        default: return 0x50;
+                    }
+                };
+                if (hInspectComboIpaAdr_) newAttrs.ipaAdrenaline = idxToLock(ComboBox_GetCurSel(hInspectComboIpaAdr_));
+                if (hInspectComboIpaInt_) newAttrs.ipaIntelligence = idxToLock(ComboBox_GetCurSel(hInspectComboIpaInt_));
+                if (hInspectComboIpaPer_) newAttrs.ipaPerception = idxToLock(ComboBox_GetCurSel(hInspectComboIpaPer_));
             }
 
             if (pPed->type() == rs_knl::PedInstance::kPedTypePolice ||
@@ -3539,7 +3647,10 @@ void WinArtPanel::applyInspectorChanges() {
                          oldAttrs.pDriver != newAttrs.pDriver ||
                          oldAttrs.weapons != newAttrs.weapons ||
                          oldAttrs.movementMode != newAttrs.movementMode ||
-                         oldAttrs.factionId != newAttrs.factionId);
+                         oldAttrs.factionId != newAttrs.factionId ||
+                         oldAttrs.ipaAdrenaline != newAttrs.ipaAdrenaline ||
+                         oldAttrs.ipaIntelligence != newAttrs.ipaIntelligence ||
+                         oldAttrs.ipaPerception != newAttrs.ipaPerception);
 
     if (attrsChanged) {
         if (pViewport_ && pViewport_->commandStack()) {
@@ -3556,6 +3667,9 @@ void WinArtPanel::applyInspectorChanges() {
     origDir_ = newAttrs.direction;
     origMovementMode_ = newAttrs.movementMode;
     origFactionId_ = newAttrs.factionId;
+    origIpaAdr_ = newAttrs.ipaAdrenaline;
+    origIpaInt_ = newAttrs.ipaIntelligence;
+    origIpaPer_ = newAttrs.ipaPerception;
     origWeapons_.clear();
     for (int i = 0; i < static_cast<int>(sizeof(kWeaponsList)/sizeof(kWeaponsList[0])); ++i) {
         if (selectedWeapons_.count(i) > 0) origWeapons_.push_back(i);
@@ -3653,6 +3767,23 @@ void WinArtPanel::revertInspectorChanges() {
             pPed->setInitialLevelState(origMovementMode_);
             if (hInspectComboMoveMode_) {
                 ComboBox_SetCurSel(hInspectComboMoveMode_, (origMovementMode_ & LevelData::kPeopleStateWalking) ? 0 : 1);
+            }
+            if (pPed->type() != rs_knl::PedInstance::kPedTypeAgent) {
+                auto lockToIdx = [](uint8_t lock) -> int {
+                    switch (lock) {
+                        case 0x00: return 0;
+                        case 0x32: return 1;
+                        case 0x50: return 2;
+                        case 0x6E: return 3;
+                        default:   return 2;
+                    }
+                };
+                pPed->setIpaPresetLock(IPAStim::Adrenaline, origIpaAdr_);
+                pPed->setIpaPresetLock(IPAStim::Intelligence, origIpaInt_);
+                pPed->setIpaPresetLock(IPAStim::Perception, origIpaPer_);
+                if (hInspectComboIpaAdr_) ComboBox_SetCurSel(hInspectComboIpaAdr_, lockToIdx(origIpaAdr_));
+                if (hInspectComboIpaInt_) ComboBox_SetCurSel(hInspectComboIpaInt_, lockToIdx(origIpaInt_));
+                if (hInspectComboIpaPer_) ComboBox_SetCurSel(hInspectComboIpaPer_, lockToIdx(origIpaPer_));
             }
 
             if (pPed->type() == rs_knl::PedInstance::kPedTypeAgent && !pPed->isOurAgent()) {
@@ -4776,8 +4907,27 @@ void WinArtPanel::setSelectedEntityGridIndex(int idx) {
         }
         ShowWindow(hInspectStaticMoveMode_, (isActor && !isAnyAgentItem && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
         ShowWindow(hInspectComboMoveMode_, (isActor && !isAnyAgentItem && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
+        const bool showNpcIpa = (isActor && !isAnyAgentItem && currentTab_ == 1);
+        if (hInspectStaticIpaAdr_) ShowWindow(hInspectStaticIpaAdr_, showNpcIpa ? SW_SHOW : SW_HIDE);
+        if (hInspectComboIpaAdr_) ShowWindow(hInspectComboIpaAdr_, showNpcIpa ? SW_SHOW : SW_HIDE);
+        if (hInspectStaticIpaInt_) ShowWindow(hInspectStaticIpaInt_, showNpcIpa ? SW_SHOW : SW_HIDE);
+        if (hInspectComboIpaInt_) ShowWindow(hInspectComboIpaInt_, showNpcIpa ? SW_SHOW : SW_HIDE);
+        if (hInspectStaticIpaPer_) ShowWindow(hInspectStaticIpaPer_, showNpcIpa ? SW_SHOW : SW_HIDE);
+        if (hInspectComboIpaPer_) ShowWindow(hInspectComboIpaPer_, showNpcIpa ? SW_SHOW : SW_HIDE);
         if (isActor && !isAnyAgentItem) {
             ComboBox_SetCurSel(hInspectComboMoveMode_, (activeMovementMode_ == 0x10) ? 0 : 1);
+            auto lockToIdx = [](uint8_t lock) -> int {
+                switch (lock) {
+                    case 0x00: return 0;
+                    case 0x32: return 1;
+                    case 0x50: return 2;
+                    case 0x6E: return 3;
+                    default:   return 2;
+                }
+            };
+            if (hInspectComboIpaAdr_) ComboBox_SetCurSel(hInspectComboIpaAdr_, lockToIdx(activeIpaAdr_));
+            if (hInspectComboIpaInt_) ComboBox_SetCurSel(hInspectComboIpaInt_, lockToIdx(activeIpaInt_));
+            if (hInspectComboIpaPer_) ComboBox_SetCurSel(hInspectComboIpaPer_, lockToIdx(activeIpaPer_));
         }
 
         ShowWindow(hInspectStaticFaction_, (isAnyAgentItem && currentTab_ == 1) ? SW_SHOW : SW_HIDE);
@@ -4839,6 +4989,12 @@ void WinArtPanel::setSelectedEntityGridIndex(int idx) {
             if (hInspectComboDriver_) ShowWindow(hInspectComboDriver_, SW_HIDE);
             if (hInspectStaticMoveMode_) ShowWindow(hInspectStaticMoveMode_, SW_HIDE);
             if (hInspectComboMoveMode_) ShowWindow(hInspectComboMoveMode_, SW_HIDE);
+            if (hInspectStaticIpaAdr_) ShowWindow(hInspectStaticIpaAdr_, SW_HIDE);
+            if (hInspectComboIpaAdr_) ShowWindow(hInspectComboIpaAdr_, SW_HIDE);
+            if (hInspectStaticIpaInt_) ShowWindow(hInspectStaticIpaInt_, SW_HIDE);
+            if (hInspectComboIpaInt_) ShowWindow(hInspectComboIpaInt_, SW_HIDE);
+            if (hInspectStaticIpaPer_) ShowWindow(hInspectStaticIpaPer_, SW_HIDE);
+            if (hInspectComboIpaPer_) ShowWindow(hInspectComboIpaPer_, SW_HIDE);
             if (hInspectStaticFaction_) ShowWindow(hInspectStaticFaction_, SW_HIDE);
             if (hInspectComboFaction_) ShowWindow(hInspectComboFaction_, SW_HIDE);
             if (hInspectBtnAiTactics_) ShowWindow(hInspectBtnAiTactics_, SW_HIDE);
@@ -4908,9 +5064,29 @@ void WinArtPanel::applyEntityPlacementFromSelection() {
 
         if (pType == rs_knl::PedInstance::kPedTypeAgent) {
             activeMovementMode_ = 0x00;
-        } else if (hInspectComboMoveMode_ && IsWindowVisible(hInspectComboMoveMode_)) {
-            int sel = ComboBox_GetCurSel(hInspectComboMoveMode_);
-            activeMovementMode_ = (sel == 1) ? 0x00 : 0x10;
+        } else {
+            if (hInspectComboMoveMode_ && IsWindowVisible(hInspectComboMoveMode_)) {
+                int sel = ComboBox_GetCurSel(hInspectComboMoveMode_);
+                activeMovementMode_ = (sel == 1) ? 0x00 : 0x10;
+            }
+            auto idxToLock = [](int idx) -> uint8_t {
+                switch (idx) {
+                    case 0: return 0x00;
+                    case 1: return 0x32;
+                    case 2: return 0x50;
+                    case 3: return 0x6E;
+                    default: return 0x50;
+                }
+            };
+            if (hInspectComboIpaAdr_ && IsWindowVisible(hInspectComboIpaAdr_)) {
+                activeIpaAdr_ = idxToLock(ComboBox_GetCurSel(hInspectComboIpaAdr_));
+            }
+            if (hInspectComboIpaInt_ && IsWindowVisible(hInspectComboIpaInt_)) {
+                activeIpaInt_ = idxToLock(ComboBox_GetCurSel(hInspectComboIpaInt_));
+            }
+            if (hInspectComboIpaPer_ && IsWindowVisible(hInspectComboIpaPer_)) {
+                activeIpaPer_ = idxToLock(ComboBox_GetCurSel(hInspectComboIpaPer_));
+            }
         }
 
         if (pType == rs_knl::PedInstance::kPedTypeAgent) {
@@ -4923,7 +5099,8 @@ void WinArtPanel::applyEntityPlacementFromSelection() {
         }
 
         pViewport_->setActorPlacement(pType, ori, pItem->baseAnim, hp, weapons,
-                                      activeMovementMode_, activeFactionId_, isOurAgent);
+                                      activeMovementMode_, activeFactionId_, isOurAgent, -1,
+                                      activeIpaAdr_, activeIpaInt_, activeIpaPer_);
         if (isPlacing) {
             pViewport_->setTool(ViewportTool::PlaceActor);
         }
@@ -5641,7 +5818,9 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                 if (id == IDC_INSPECT_ORIENT || id == IDC_INSPECT_HEALTH ||
                     id == IDC_INSPECT_WEAPONS || id == IDC_INSPECT_DRIVER ||
                     id == IDC_INSPECT_CHECK_DEAD ||
-                    id == IDC_INSPECT_MOVEMENT_MODE || id == IDC_INSPECT_FACTION) {
+                    id == IDC_INSPECT_MOVEMENT_MODE || id == IDC_INSPECT_FACTION ||
+                    id == IDC_INSPECT_IPA_ADRENALINE || id == IDC_INSPECT_IPA_INTELLIGENCE ||
+                    id == IDC_INSPECT_IPA_PERCEPTION) {
                     return 0;
                 }
             }
@@ -5915,6 +6094,32 @@ LRESULT WinArtPanel::handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                 } else {
                     int sel = ComboBox_GetCurSel(hInspectComboMoveMode_);
                     activeMovementMode_ = (sel == 1) ? 0x00 : 0x10;
+                    applyEntityPlacementFromSelection();
+                }
+                return 0;
+            }
+
+            if ((id == IDC_INSPECT_IPA_ADRENALINE || id == IDC_INSPECT_IPA_INTELLIGENCE ||
+                 id == IDC_INSPECT_IPA_PERCEPTION) && code == CBN_SELCHANGE) {
+                if (pSelectedEntity_) {
+                    markEntityDirty();
+                } else {
+                    auto idxToLock = [](int idx) -> uint8_t {
+                        switch (idx) {
+                            case 0: return 0x00;
+                            case 1: return 0x32;
+                            case 2: return 0x50;
+                            case 3: return 0x6E;
+                            default: return 0x50;
+                        }
+                    };
+                    if (id == IDC_INSPECT_IPA_ADRENALINE && hInspectComboIpaAdr_) {
+                        activeIpaAdr_ = idxToLock(ComboBox_GetCurSel(hInspectComboIpaAdr_));
+                    } else if (id == IDC_INSPECT_IPA_INTELLIGENCE && hInspectComboIpaInt_) {
+                        activeIpaInt_ = idxToLock(ComboBox_GetCurSel(hInspectComboIpaInt_));
+                    } else if (id == IDC_INSPECT_IPA_PERCEPTION && hInspectComboIpaPer_) {
+                        activeIpaPer_ = idxToLock(ComboBox_GetCurSel(hInspectComboIpaPer_));
+                    }
                     applyEntityPlacementFromSelection();
                 }
                 return 0;

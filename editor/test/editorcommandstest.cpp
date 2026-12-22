@@ -748,3 +748,78 @@ TEST_CASE("AiTacticsDialog resolveInitialFactionForAgent selects Global fallback
     CHECK(rs_win_editor::AiTacticsDialog::resolveInitialFactionForAgent(&mission, LevelData::kAIFactionOrange) ==
           LevelData::kAIFactionOrange);
 }
+
+TEST_CASE("Editor Commands for NPC IPA Preset Locks", "[editor][commands][ipa][requires-data]") {
+    rs_eng::AppContext ctx;
+    auto pSys = rs_eng::System::createSystem();
+    initTestDataFolders();
+    rs_eng::AnimationManager animMgr;
+    rs_eng::OriginalFilesAnimationLoader animLoader;
+    animLoader.loadAnimations(animMgr);
+    rs_knl::ModManager modMgr;
+    modMgr.reset();
+    rs_knl::WeaponManager weaponMgr;
+    weaponMgr.reset();
+    rs_knl::AgentManager agentMgr;
+    agentMgr.setModManager(&modMgr);
+    agentMgr.setWeaponManager(&weaponMgr);
+    agentMgr.reset();
+    rs_eng::TileManager tileMgr;
+    tileMgr.loadTiles();
+    rs_knl::MissionManager misMgr(&tileMgr);
+
+    LevelData::LevelDataAll ld;
+    REQUIRE(misMgr.load_level_data(2, ld));
+    rs_knl::Mission *m = misMgr.create_mission(ld);
+    REQUIRE(m != nullptr);
+
+    // 1. SpawnPedCommand applies independent mixed A/I/P presets (High/Low/None)
+    rs_knl::TilePoint spawnPos(48, 38, 2, 128, 128, 0);
+    rs_win_editor::SpawnPedCommand spawnCmd(
+        m, rs_knl::PedInstance::kPedTypeCivilian, spawnPos, 0, 0,
+        0x10, -1, false, -1,
+        0x6E, 0x32, 0x00);
+    REQUIRE(spawnCmd.execute());
+    rs_knl::PedInstance *pNpc = spawnCmd.getSpawnedPed();
+    REQUIRE(pNpc != nullptr);
+
+    CHECK(pNpc->ipaPresetLock(IPAStim::Adrenaline) == 0x6E);
+    CHECK(pNpc->ipaPresetLock(IPAStim::Intelligence) == 0x32);
+    CHECK(pNpc->ipaPresetLock(IPAStim::Perception) == 0x00);
+    CHECK(pNpc->adrenaline().amount() > pNpc->adrenaline().dependency());
+    CHECK(pNpc->intelligence().amount() > pNpc->intelligence().dependency());
+    CHECK(pNpc->perception().amount() == pNpc->perception().dependency());
+
+    // 2. ModifyEntityAttributesCommand updates all three locks independently and restores on undo
+    rs_win_editor::ModifyEntityAttributesCommand::Attrs oldAttrs;
+    oldAttrs.health = pNpc->health();
+    oldAttrs.direction = pNpc->direction();
+    oldAttrs.movementMode = pNpc->initialLevelState();
+    oldAttrs.ipaAdrenaline = 0x6E;
+    oldAttrs.ipaIntelligence = 0x32;
+    oldAttrs.ipaPerception = 0x00;
+
+    rs_win_editor::ModifyEntityAttributesCommand::Attrs newAttrs = oldAttrs;
+    newAttrs.ipaAdrenaline = 0x00;
+    newAttrs.ipaIntelligence = 0x6E;
+    newAttrs.ipaPerception = 0x50;
+
+    rs_win_editor::ModifyEntityAttributesCommand modCmd(m, pNpc, oldAttrs, newAttrs);
+    REQUIRE(modCmd.execute());
+    CHECK(pNpc->ipaPresetLock(IPAStim::Adrenaline) == 0x00);
+    CHECK(pNpc->ipaPresetLock(IPAStim::Intelligence) == 0x6E);
+    CHECK(pNpc->ipaPresetLock(IPAStim::Perception) == 0x50);
+    CHECK(pNpc->adrenaline().amount() == pNpc->adrenaline().dependency());
+    CHECK(pNpc->intelligence().amount() > pNpc->intelligence().dependency());
+    CHECK(pNpc->perception().amount() > pNpc->perception().dependency());
+
+    REQUIRE(modCmd.undo());
+    CHECK(pNpc->ipaPresetLock(IPAStim::Adrenaline) == 0x6E);
+    CHECK(pNpc->ipaPresetLock(IPAStim::Intelligence) == 0x32);
+    CHECK(pNpc->ipaPresetLock(IPAStim::Perception) == 0x00);
+    CHECK(pNpc->adrenaline().amount() > pNpc->adrenaline().dependency());
+    CHECK(pNpc->intelligence().amount() > pNpc->intelligence().dependency());
+    CHECK(pNpc->perception().amount() == pNpc->perception().dependency());
+
+    misMgr.destroyMission();
+}

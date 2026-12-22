@@ -3047,9 +3047,17 @@ PedInstance* Mission::spawnPed(PedInstance::PedType type, const TilePoint &pos, 
     p->setSize(32, 32, 256);
     p->setPosition(pos.tx, pos.ty, pos.tz, pos.ox, pos.oy, pos.oz);
 
-    p->initAllLevelsForIPAType(IPAStim::Adrenaline, 0, 0, 0);
-    p->initAllLevelsForIPAType(IPAStim::Intelligence, 0, 0, 0);
-    p->initAllLevelsForIPAType(IPAStim::Perception, 0, 0, 0);
+    if (type == PedInstance::kPedTypeAgent) {
+        p->setIpaPresetLock(IPAStim::Adrenaline, 0x00);
+        p->setIpaPresetLock(IPAStim::Intelligence, 0x00);
+        p->setIpaPresetLock(IPAStim::Perception, 0x00);
+    } else {
+        // Default non-agent NPCs to the Medium IPA preset (lock/dep=0x50, eff=0xD0).
+        constexpr uint8_t kDefaultNpcIpaLock = 0x50;
+        p->setIpaPresetLock(IPAStim::Adrenaline, kDefaultNpcIpaLock);
+        p->setIpaPresetLock(IPAStim::Intelligence, kDefaultNpcIpaLock);
+        p->setIpaPresetLock(IPAStim::Perception, kDefaultNpcIpaLock);
+    }
 
     unsigned int mt = p->type();
     p->setObjGroupDef(mt);

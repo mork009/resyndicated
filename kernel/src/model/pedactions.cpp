@@ -279,6 +279,7 @@ void PedInstance::destroyAllActions(bool includeScripted) {
     }
 
     if (includeScripted) {
+        suspendedDefaultAction_ = NULL;
         while (defaultAction_ != NULL) {
             MovementAction *pNext = defaultAction_->next();
             defaultAction_->unlinkNext();
@@ -328,7 +329,23 @@ void PedInstance::cancelAltActions() {
     }
     destroyAltActions();
     if (currentAction_ == nullptr) {
-        resetActions(Action::kActionDefault);
+        if (suspendedDefaultAction_ != NULL) {
+            resetActions(Action::kActionDefault);
+        } else if (defaultAction_ != NULL) {
+            bool allFinished = true;
+            bool loops = false;
+            for (MovementAction *pAct = defaultAction_; pAct != nullptr; pAct = pAct->next()) {
+                if (pAct->type() == Action::kActTypeReset && pAct->next() == nullptr) {
+                    loops = true;
+                }
+                if (!pAct->isFinished()) {
+                    allFinished = false;
+                }
+            }
+            if (loops || !allFinished) {
+                resetActions(Action::kActionDefault);
+            }
+        }
     }
 }
 
@@ -348,8 +365,13 @@ void PedInstance::destroyUseWeaponAction() {
  * \param source
  */
 void PedInstance::resetActions(Action::ActionSource source) {
-    currentAction_ = (source == Action::kActionDefault) ?
-                                            defaultAction_ : altAction_;
+    if (source == Action::kActionDefault && suspendedDefaultAction_ != NULL) {
+        currentAction_ = suspendedDefaultAction_;
+        suspendedDefaultAction_ = NULL;
+    } else {
+        currentAction_ = (source == Action::kActionDefault) ?
+                                                defaultAction_ : altAction_;
+    }
 
     if (currentAction_) {
         // reset all scripted actions
@@ -365,6 +387,7 @@ void PedInstance::releaseScriptToWander() {
     int savedDir = dir_;
     initialLevelState_ |= LevelData::kPeopleStateWalking;
     scriptReleasedToWander_ = true;
+    suspendedDefaultAction_ = NULL;
     destroyAllActions(true);
     auto *pWander = new WalkToDirectionAction();
     pWander->setWanderDrift(true);
@@ -382,6 +405,11 @@ void PedInstance::setCurrentActionWithSource(Action::ActionSource source) {
         // no action currently defined so immediately assign new chain
         resetActions(source);
     } else {
+        if (source == Action::kActionAlt &&
+            currentAction_->source() == Action::kActionDefault &&
+            currentAction_->type() != Action::kActTypeReset) {
+            suspendedDefaultAction_ = currentAction_;
+        }
         MovementAction *pAction = new ResetScriptedAction(source);
         if (currentAction_->suspend(this)) {
             // action has been suspended

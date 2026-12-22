@@ -1,3 +1,15 @@
+[1.3.0] - 2026-12-21
+- **New Features**:
+  - Added independent **Adrenaline**, **Intelligence**, and **Perception** preset controls (`None`, `Low`, `Medium`, `High`) in the Mission Editor Entity Inspector and actor placement tool for non-agent NPCs (Civilians, Police, Guards, Criminals), with full Undo/Redo and exact binary save/load fidelity.
+- **Gameplay & Bug Fixes**:
+  - Defaulted newly spawned non-agent NPCs in the Mission Editor to Medium (`0x50`) IPA preset locks instead of neutral `0x00` so they react normally in both ReSyndicated and original Syndicate.
+  - Honored per-ped Perception IPA strictly for Police, Civilians, and Guards, removing the neutral-perception fallback so neutral-perception NPCs have `0` passive sight range.
+  - Allowed scripted civilians with active Perception to panic and flee from drawn weapons and resume their exact interrupted scripted waypoint once calm (while neutral-perception scripted targets stay calm unless attacked or ejected from a vehicle).
+  - Aligned remaining non-agent NPC IPA behaviors while keeping Player Agents, Enemy Agents, and persuaded followers isolated: Adrenaline-scaled NPC walking speed, post-shot firing burst cooldowns, and Police/Guard combat attention timers, plus Perception-scaled NPC combat firing range and panic calm-down distance.
+  - Kept pedestrians inside vehicles passive until disembarking, and prevented autonomous player agents from swapping away intentionally equipped non-shooting tools (Energy Shield, Persuadertron, Medikit, Scanner, Time Bomb, Access Card) when auto-drawing firearms.
+- **Documentation & Tests**:
+  - Updated `docs/CHARACTERS.md`, `EDITOR.md`, and expanded Catch2 unit tests for NPC IPA presets, speed/range/cooldown/attention scaling, scripted civilian panic resumption, vehicle passivity, tool preservation, and Mission Editor Undo/Redo commands.
+
 [1.2.2] - 2026-12-13
 - **Bug Fixes**:
   - Fixed road-vehicle burning and burnt-wreckage animation direction indexing (`SW`, `SE`, `NE`, `NW`) across all road vehicle types so destroyed vehicles preserve their facing direction, reliably play fire animations, and remain visible as burnt wreckage instead of disappearing.

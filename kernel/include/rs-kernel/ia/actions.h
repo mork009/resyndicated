@@ -677,6 +677,9 @@ protected:
     PedInstance *pTarget_;
     /*! tells if it is a single or automatic shot.*/
     uint8_t shootType_;
+    /*! Post-shot Adrenaline-scaled cooldown for non-agent NPCs (agents skip this). */
+    bool inPostShotCooldown_{false};
+    rs_utl::Timer postShotCooldownTimer_{0};
 };
 
 /*!
