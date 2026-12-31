@@ -1,3 +1,15 @@
+[1.3.1] - 2026-12-30
+- **New Features & Platform Support**:
+  - Added native Linux (`x86_64`) build, runtime, and release packaging support (`ReSyndicated-<version>-linux-x86_64.tar.gz`) using system SDL3/SDL3_image libraries, CMake `linux-debug`/`linux-release` presets, case-insensitive DOS asset lookup, Linux file/folder dialogs (XDG desktop portal / `zenity` fallback), and keyboard shortcuts.
+  - Added a dark-Syndicate-themed, pure-SDL3 fixed top menu bar on Linux mirroring the full Windows menu hierarchy (`File`, `View`, `Audio`, `Debug`, `Help`) along with in-window modal dialogs for `Settings...`, `Custom Window Size`, `Custom Map Zoom`, and `About`.
+- **Improvements & Bug Fixes**:
+  - Kept `SIGINT`/`SIGTERM` (`Ctrl+C`) responsive during blocking Linux SDL message boxes and logged actionable file-dialog error hints upfront.
+  - Hardened case-insensitive directory scanning against broken symlinks, synced modifier key state across Linux shortcuts and window focus changes, and normalized SDL file filter extension casing.
+  - Added cross-platform `build.sh` and `test.sh` scripts (with `.gitattributes` LF/CRLF rules) and OS-aware `.vscode/tasks.json` entries for Windows, macOS, and Linux.
+- **Documentation & Tests**:
+  - Updated `README.md` with Linux Quick Start, Linux keyboard shortcuts, and cross-platform `build.sh`/`test.sh` build and test instructions.
+  - Expanded Catch2 unit tests for case-insensitive file resolution, Linux shortcuts, viewport geometry, and `LinuxMenuBar` interactions, and added Linux CI and Release GitHub Actions jobs.
+
 [1.3.0] - 2026-12-21
 - **New Features**:
   - Added independent **Adrenaline**, **Intelligence**, and **Perception** preset controls (`None`, `Low`, `Medium`, `High`) in the Mission Editor Entity Inspector and actor placement tool for non-agent NPCs (Civilians, Police, Guards, Criminals), with full Undo/Redo and exact binary save/load fidelity.
