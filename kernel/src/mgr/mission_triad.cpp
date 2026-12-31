@@ -87,7 +87,7 @@ bool MissionTriad::resolveFromAnyFile(const std::filesystem::path &chosenPath, M
     if (lowerName.rfind("game", 0) == 0) {
         outPaths.gameFile = chosenPath;
     } else {
-        std::filesystem::path candDir = dir.empty() ? std::filesystem::path(std::format("game{:02}.dat", parsedId)) : (dir / std::format("game{:02}.dat", parsedId));
+        std::filesystem::path candDir = rs_utl::File::resolveIgnoreCase(dir, std::format("game{:02}.dat", parsedId));
         if (std::filesystem::exists(candDir)) {
             outPaths.gameFile = candDir;
         } else {
@@ -112,8 +112,8 @@ bool MissionTriad::resolveFromAnyFile(const std::filesystem::path &chosenPath, M
         outPaths.mapFile = chosenPath;
         outPaths.mapId = parsedId;
     } else {
-        std::filesystem::path cand1 = dir.empty() ? std::filesystem::path(std::format("map{:02}.dat", referencedMapId)) : (dir / std::format("map{:02}.dat", referencedMapId));
-        std::filesystem::path cand2 = dir.empty() ? std::filesystem::path(std::format("map{:02}.dat", parsedId)) : (dir / std::format("map{:02}.dat", parsedId));
+        std::filesystem::path cand1 = rs_utl::File::resolveIgnoreCase(dir, std::format("map{:02}.dat", referencedMapId));
+        std::filesystem::path cand2 = rs_utl::File::resolveIgnoreCase(dir, std::format("map{:02}.dat", parsedId));
         std::filesystem::path candData1 = rs_utl::File::getOriginalDataFullPath(std::format("map{:02}.dat", referencedMapId));
         std::filesystem::path candData2 = rs_utl::File::getOriginalDataFullPath(std::format("map{:02}.dat", parsedId));
 
@@ -137,7 +137,7 @@ bool MissionTriad::resolveFromAnyFile(const std::filesystem::path &chosenPath, M
     if (lowerName.rfind("miss", 0) == 0) {
         outPaths.missFile = chosenPath;
     } else {
-        std::filesystem::path candMiss = dir.empty() ? std::filesystem::path(std::format("miss{:02}.dat", parsedId)) : (dir / std::format("miss{:02}.dat", parsedId));
+        std::filesystem::path candMiss = rs_utl::File::resolveIgnoreCase(dir, std::format("miss{:02}.dat", parsedId));
         std::filesystem::path candDataMiss = rs_utl::File::getOriginalDataFullPath(std::format("miss{:02}.dat", parsedId));
         if (std::filesystem::exists(candMiss)) {
             outPaths.missFile = candMiss;
@@ -157,21 +157,21 @@ MissionTriadPaths MissionTriad::resolveFromId(int missionId, const std::filesyst
     paths.mapId = missionId;
 
     if (!customDir.empty()) {
-        paths.gameFile = customDir / std::format("game{:02}.dat", missionId);
+        paths.gameFile = rs_utl::File::resolveIgnoreCase(customDir, std::format("game{:02}.dat", missionId));
         int refMap = readMapIdFromGameFile(paths.gameFile);
         if (refMap > 0) paths.mapId = refMap;
-        paths.mapFile = customDir / std::format("map{:02}.dat", paths.mapId);
-        paths.missFile = customDir / std::format("miss{:02}.dat", missionId);
+        paths.mapFile = rs_utl::File::resolveIgnoreCase(customDir, std::format("map{:02}.dat", paths.mapId));
+        paths.missFile = rs_utl::File::resolveIgnoreCase(customDir, std::format("miss{:02}.dat", missionId));
     } else {
         std::filesystem::path baseDir = rs_utl::File::getOriginalDataFolder();
-        if (baseDir.empty() || !std::filesystem::exists(baseDir / std::format("game{:02}.dat", missionId))) {
+        if (baseDir.empty() || !std::filesystem::exists(rs_utl::File::resolveIgnoreCase(baseDir, std::format("game{:02}.dat", missionId)))) {
             std::filesystem::path cur = std::filesystem::current_path();
             for (int i = 0; i < 6; ++i) {
-                if (std::filesystem::exists(cur / "synd" / "data" / std::format("game{:02}.dat", missionId))) {
+                if (std::filesystem::exists(rs_utl::File::resolveIgnoreCase(cur / "synd" / "data", std::format("game{:02}.dat", missionId)))) {
                     baseDir = cur / "synd" / "data";
                     break;
                 }
-                if (std::filesystem::exists(cur / "data" / std::format("game{:02}.dat", missionId))) {
+                if (std::filesystem::exists(rs_utl::File::resolveIgnoreCase(cur / "data", std::format("game{:02}.dat", missionId)))) {
                     baseDir = cur / "data";
                     break;
                 }
@@ -182,11 +182,11 @@ MissionTriadPaths MissionTriad::resolveFromId(int missionId, const std::filesyst
         if (baseDir.empty()) {
             baseDir = "data";
         }
-        paths.gameFile = baseDir / std::format("game{:02}.dat", missionId);
+        paths.gameFile = rs_utl::File::resolveIgnoreCase(baseDir, std::format("game{:02}.dat", missionId));
         int refMap = readMapIdFromGameFile(paths.gameFile);
         if (refMap > 0) paths.mapId = refMap;
-        paths.mapFile = baseDir / std::format("map{:02}.dat", paths.mapId);
-        paths.missFile = baseDir / std::format("miss{:02}.dat", missionId);
+        paths.mapFile = rs_utl::File::resolveIgnoreCase(baseDir, std::format("map{:02}.dat", paths.mapId));
+        paths.missFile = rs_utl::File::resolveIgnoreCase(baseDir, std::format("miss{:02}.dat", missionId));
     }
 
     return paths;

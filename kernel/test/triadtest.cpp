@@ -21,8 +21,10 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cwctype>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -123,6 +125,13 @@ TEST_CASE("MissionTriad Validation", "[editor][triad][requires-data]") {
     }
 }
 
+//! Original files keep their uppercase DOS names on case-sensitive filesystems.
+static std::wstring toLower(std::wstring text) {
+    std::transform(text.begin(), text.end(), text.begin(),
+                   [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
+    return text;
+}
+
 TEST_CASE("MissionTriad Overwrite Detection", "[editor][triad][requires-data]") {
     initTestDataFolders();
     SECTION("No files exist") {
@@ -146,9 +155,9 @@ TEST_CASE("MissionTriad Overwrite Detection", "[editor][triad][requires-data]") 
         REQUIRE(info.gameExists);
         REQUIRE(info.mapExists);
         REQUIRE(info.missExists);
-        REQUIRE(info.warningMessage.find(L"game01.dat") != std::wstring::npos);
-        REQUIRE(info.warningMessage.find(L"map01.dat") != std::wstring::npos);
-        REQUIRE(info.warningMessage.find(L"miss01.dat") != std::wstring::npos);
+        REQUIRE(toLower(info.warningMessage).find(L"game01.dat") != std::wstring::npos);
+        REQUIRE(toLower(info.warningMessage).find(L"map01.dat") != std::wstring::npos);
+        REQUIRE(toLower(info.warningMessage).find(L"miss01.dat") != std::wstring::npos);
         REQUIRE(info.warningMessage.find(L"\u2022") != std::wstring::npos);
         REQUIRE(info.warningMessage.find(L"\u00E2\u20AC\u00A2") == std::wstring::npos);
     }
@@ -162,7 +171,7 @@ TEST_CASE("MissionTriad Overwrite Detection", "[editor][triad][requires-data]") 
         REQUIRE(info.missExists);
         REQUIRE_FALSE(info.gameExists);
         REQUIRE_FALSE(info.mapExists);
-        REQUIRE(info.warningMessage.find(L"miss101.dat") != std::wstring::npos);
+        REQUIRE(toLower(info.warningMessage).find(L"miss101.dat") != std::wstring::npos);
         REQUIRE(info.warningMessage.find(L"\u2022") != std::wstring::npos);
         REQUIRE(info.warningMessage.find(L"\u00E2\u20AC\u00A2") == std::wstring::npos);
     }
@@ -326,6 +335,47 @@ struct TriadTempScope {
 };
 
 } // namespace
+
+TEST_CASE("MissionTriad finds uppercase DOS files", "[editor][triad]") {
+    TriadTempScope temp("resynd_triad_uppercase_test");
+    const std::filesystem::path game = temp.dir / "GAME77.DAT";
+    const std::filesystem::path map = temp.dir / "MAP78.DAT";
+    const std::filesystem::path miss = temp.dir / "MISS77.DAT";
+
+    // Mission 77 uses map 78: the map is only found if the game file has been read
+    std::vector<char> level(113962, 0);
+    level[113960] = 78;
+    std::ofstream(game, std::ios::binary).write(level.data(), static_cast<std::streamsize>(level.size()));
+    std::ofstream(map, std::ios::binary) << "map";
+    std::ofstream(miss, std::ios::binary) << "miss";
+
+    auto requireTriad = [&](const MissionTriadPaths &paths) {
+        REQUIRE(paths.missionId == 77);
+        REQUIRE(paths.mapId == 78);
+        REQUIRE(std::filesystem::exists(paths.gameFile));
+        REQUIRE(std::filesystem::exists(paths.mapFile));
+        REQUIRE(std::filesystem::exists(paths.missFile));
+        REQUIRE(std::filesystem::equivalent(paths.gameFile, game));
+        REQUIRE(std::filesystem::equivalent(paths.mapFile, map));
+        REQUIRE(std::filesystem::equivalent(paths.missFile, miss));
+    };
+
+    SECTION("From the mission id") {
+        requireTriad(MissionTriad::resolveFromId(77, temp.dir));
+    }
+
+    SECTION("From the game file") {
+        MissionTriadPaths paths;
+        REQUIRE(MissionTriad::resolveFromAnyFile(game, paths));
+        requireTriad(paths);
+    }
+
+    SECTION("From the briefing file") {
+        MissionTriadPaths paths;
+        REQUIRE(MissionTriad::resolveFromAnyFile(miss, paths));
+        requireTriad(paths);
+    }
+}
 
 TEST_CASE("Original mission triad bit-identical round-trip (local test assets)", "[triad][roundtrip][local][requires-data]") {
     std::string vanillaDir = getTestVanillaDataFolder();

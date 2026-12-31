@@ -22,6 +22,7 @@
 add_executable(test-utils
     rnctest.cpp
     configfiletest.cpp
+    filetest.cpp
 )
 
 target_link_libraries(test-utils PRIVATE Catch2::Catch2WithMain ReSyndicated::Utils)

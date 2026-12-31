@@ -25,6 +25,8 @@ add_custom_target(bundle_resynd_data ALL
 
 if(WIN32)
     set(data_destinations game/data editor/data)
+elseif(LINUX)
+    set(data_destinations game/data)
 endif()
 if(BUILD_TESTING)
     list(APPEND data_destinations kernel/test/data game/test/data)

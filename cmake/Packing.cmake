@@ -21,10 +21,14 @@
 
 set(CPACK_PACKAGE_DESCRIPTION "This package will install the ReSyndicated application.")
 set(CPACK_PACKAGE_CHECKSUM SHA256)
-if(NOT RESYND_ARCH)
-    set(RESYND_ARCH "x64")
+if(LINUX)
+    set(CPACK_PACKAGE_FILE_NAME "${PROJECT_NAME}-${PROJECT_VERSION}-linux-${CMAKE_SYSTEM_PROCESSOR}")
+else()
+    if(NOT RESYND_ARCH)
+        set(RESYND_ARCH "x64")
+    endif()
+    set(CPACK_PACKAGE_FILE_NAME "${PROJECT_NAME}-${PROJECT_VERSION}-win-${RESYND_ARCH}")
 endif()
-set(CPACK_PACKAGE_FILE_NAME "${PROJECT_NAME}-${PROJECT_VERSION}-win-${RESYND_ARCH}")
 
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE.md")
 set(CPACK_RESOURCE_FILE_README "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
@@ -33,12 +37,15 @@ install(FILES "${CMAKE_SOURCE_DIR}/changelog.txt" DESTINATION .)
 install(FILES "${CMAKE_SOURCE_DIR}/README.md" DESTINATION .)
 install(FILES "${CMAKE_SOURCE_DIR}/LICENSE.md" DESTINATION .)
 
-install(DIRECTORY "${CMAKE_SOURCE_DIR}/extern/sdl3/lib/${RESYND_ARCH}/" DESTINATION .
-        FILES_MATCHING PATTERN "*.dll")
+# On Linux the libraries come from the distribution
+if(WIN32)
+    install(DIRECTORY "${CMAKE_SOURCE_DIR}/extern/sdl3/lib/${RESYND_ARCH}/" DESTINATION .
+            FILES_MATCHING PATTERN "*.dll")
 
-install(DIRECTORY "${CMAKE_SOURCE_DIR}/extern/SDL3_image/lib/${RESYND_ARCH}/" DESTINATION .
-        FILES_MATCHING PATTERN "*.dll"
-        PATTERN "optional" EXCLUDE)
+    install(DIRECTORY "${CMAKE_SOURCE_DIR}/extern/SDL3_image/lib/${RESYND_ARCH}/" DESTINATION .
+            FILES_MATCHING PATTERN "*.dll"
+            PATTERN "optional" EXCLUDE)
+endif()
 
 # Resulting package will be generated in this directory
 set(CPACK_PACKAGE_DIRECTORY "PackageOutput")
@@ -55,6 +62,10 @@ set(CPACK_SOURCE_IGNORE_FILES
     game/version.h)
 
 # Binary package generator
-set(CPACK_GENERATOR ZIP)
+if(LINUX)
+    set(CPACK_GENERATOR TGZ)
+else()
+    set(CPACK_GENERATOR ZIP)
+endif()
 
 include(CPack)

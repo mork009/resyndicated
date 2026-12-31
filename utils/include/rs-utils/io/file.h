@@ -91,6 +91,15 @@ namespace rs_utl {
         static uint8_t *loadOriginalFileToMem(const std::string& filename, size_t &filesize);
         //! Returns the full path of the given original game resource using the current root path.
         static std::string getOriginalDataFullPath(const std::string& filename, bool uppercase = false);
+        //! Returns the path of the file in dir whose name matches regardless of letter case.
+        /*!
+         * The original DOS files are usually uppercase while the code asks for lowercase names,
+         * which only works by itself on case-insensitive filesystems (Windows, macOS).
+         * \param dir Directory to search.
+         * \param filename Bare filename with no directory separators.
+         * \return dir / filename, unchanged, if there is no such file.
+         */
+        static fs::path resolveIgnoreCase(const fs::path &dir, const std::string &filename);
 
     private:
         static void addSaveFilenameAtIndex(const fs::path& filename, std::vector<std::string> &files);

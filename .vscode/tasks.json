@@ -4,12 +4,22 @@
         {
             "label": "Build ReSyndicated (Debug)",
             "type": "shell",
-            "command": "cmd /c build.bat debug",
+            "command": "./build.sh debug",
+            "windows": {
+                "command": "cmd /c build.bat debug"
+            },
+            "linux": {
+                "command": "./build.sh debug"
+            },
+            "osx": {
+                "command": "./build.sh debug"
+            },
             "options": {
                 "cwd": "${workspaceFolder}"
             },
             "problemMatcher": [
-                "$msCompile"
+                "$msCompile",
+                "$gcc"
             ],
             "group": {
                 "kind": "build",
@@ -19,31 +29,60 @@
         {
             "label": "Build ReSyndicated (Release)",
             "type": "shell",
-            "command": "cmd /c build.bat release",
+            "command": "./build.sh release",
+            "windows": {
+                "command": "cmd /c build.bat release"
+            },
+            "linux": {
+                "command": "./build.sh release"
+            },
+            "osx": {
+                "command": "./build.sh release"
+            },
             "options": {
                 "cwd": "${workspaceFolder}"
             },
             "problemMatcher": [
-                "$msCompile"
+                "$msCompile",
+                "$gcc"
             ],
             "group": "build"
         },
         {
-            "label": "Package ReSyndicated Distribution (Release ZIP)",
+            "label": "Package ReSyndicated Distribution (Release)",
             "type": "shell",
-            "command": "cmd /c build.bat package",
+            "command": "./build.sh package",
+            "windows": {
+                "command": "cmd /c build.bat package"
+            },
+            "linux": {
+                "command": "./build.sh package"
+            },
+            "osx": {
+                "command": "./build.sh package"
+            },
             "options": {
                 "cwd": "${workspaceFolder}"
             },
             "problemMatcher": [
-                "$msCompile"
+                "$msCompile",
+                "$gcc"
             ],
             "group": "build"
         },
         {
-            "label": "Configure CMake Debug (MSVC + Ninja)",
+            "label": "Configure CMake Debug",
             "type": "shell",
-            "command": "cmd /c build.bat debug --configure",
+            "command": "./build.sh debug --configure",
+            "windows": {
+                "command": "cmd /c build.bat debug --configure"
+            },
+            "linux": {
+                "command": "./build.sh debug --configure"
+            },
+            "osx": {
+                "command": "./build.sh debug --configure"
+            },
             "options": {
                 "cwd": "${workspaceFolder}"
             },
@@ -51,9 +90,18 @@
             "group": "build"
         },
         {
-            "label": "Configure CMake Release (MSVC + Ninja)",
+            "label": "Configure CMake Release",
             "type": "shell",
-            "command": "cmd /c build.bat release --configure",
+            "command": "./build.sh release --configure",
+            "windows": {
+                "command": "cmd /c build.bat release --configure"
+            },
+            "linux": {
+                "command": "./build.sh release --configure"
+            },
+            "osx": {
+                "command": "./build.sh release --configure"
+            },
             "options": {
                 "cwd": "${workspaceFolder}"
             },
@@ -63,7 +111,16 @@
         {
             "label": "Clean Build Files",
             "type": "shell",
-            "command": "powershell -Command \"Remove-Item -Path 'build' -Recurse -Force -ErrorAction SilentlyContinue\"",
+            "command": "rm -rf build",
+            "windows": {
+                "command": "powershell -Command \"Remove-Item -Path 'build' -Recurse -Force -ErrorAction SilentlyContinue\""
+            },
+            "linux": {
+                "command": "rm -rf build"
+            },
+            "osx": {
+                "command": "rm -rf build"
+            },
             "options": {
                 "cwd": "${workspaceFolder}"
             },
@@ -73,7 +130,16 @@
         {
             "label": "Run Kernel Tests (Debug)",
             "type": "shell",
-            "command": "cmd /c test.bat debug",
+            "command": "./test.sh debug",
+            "windows": {
+                "command": "cmd /c test.bat debug"
+            },
+            "linux": {
+                "command": "./test.sh debug"
+            },
+            "osx": {
+                "command": "./test.sh debug"
+            },
             "options": {
                 "cwd": "${workspaceFolder}"
             },
@@ -86,7 +152,16 @@
         {
             "label": "Run Kernel Tests (Release)",
             "type": "shell",
-            "command": "cmd /c test.bat release",
+            "command": "./test.sh release",
+            "windows": {
+                "command": "cmd /c test.bat release"
+            },
+            "linux": {
+                "command": "./test.sh release"
+            },
+            "osx": {
+                "command": "./test.sh release"
+            },
             "options": {
                 "cwd": "${workspaceFolder}"
             },
@@ -96,7 +171,16 @@
         {
             "label": "Generate All Icons",
             "type": "shell",
-            "command": "python editor/scripts/generate_editor_icons.py --input \"${input:iconSourcePath}\" --logo \"${input:logoSourcePath}\"",
+            "command": "python3 editor/scripts/generate_editor_icons.py --input \"${input:iconSourcePath}\" --logo \"${input:logoSourcePath}\"",
+            "windows": {
+                "command": "python editor/scripts/generate_editor_icons.py --input \"${input:iconSourcePath}\" --logo \"${input:logoSourcePath}\""
+            },
+            "linux": {
+                "command": "python3 editor/scripts/generate_editor_icons.py --input \"${input:iconSourcePath}\" --logo \"${input:logoSourcePath}\""
+            },
+            "osx": {
+                "command": "python3 editor/scripts/generate_editor_icons.py --input \"${input:iconSourcePath}\" --logo \"${input:logoSourcePath}\""
+            },
             "options": {
                 "cwd": "${workspaceFolder}"
             },

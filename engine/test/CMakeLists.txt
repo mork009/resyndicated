@@ -26,5 +26,12 @@ add_executable(test-engine
 
 target_link_libraries(test-engine PRIVATE Catch2::Catch2WithMain ReSyndicated::Utils ReSyndicated::Engine)
 
+if(LINUX)
+    # Tests a private header of the SDL backend
+    target_sources(test-engine PRIVATE linuxmenutest.cpp)
+    target_include_directories(test-engine PRIVATE ${ReSyndicated_SOURCE_DIR}/engine/src)
+    target_link_libraries(test-engine PRIVATE ReSyndicated::Engine::Sdl)
+endif()
+
 # catch_discover_tests(test-kernel)
 add_test(test-engine test-engine)

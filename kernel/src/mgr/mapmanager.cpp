@@ -128,7 +128,7 @@ Map * MapManager::getMap(const LevelData::MapInfos &mapInfo) {
 
     // If custom directory is specified, search it first
     if (!customDataDir_.empty()) {
-        std::filesystem::path customFile = std::filesystem::path(customDataDir_) / filename;
+        std::filesystem::path customFile = rs_utl::File::resolveIgnoreCase(customDataDir_, filename);
         if (std::filesystem::exists(customFile)) {
             return getMapFromPath(customFile.string(), mapInfo);
         }

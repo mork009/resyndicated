@@ -74,3 +74,33 @@ jobs:
           ./build/macos/engine/test/test-engine
           ./build/macos/kernel/test/test-kernel "~[requires-data]"
           ./build/macos/game/test/test-game "~[requires-data]"
+
+  build-linux:
+    name: Build & Unit Tests (Linux x86_64)
+    # SDL3 is packaged since Ubuntu 26.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            cmake ninja-build g++ libsdl3-dev libsdl3-image-dev libpng-dev \
+            libcli11-dev libutfcpp-dev catch2
+
+      - name: Configure and build (Release)
+        run: |
+          cmake --preset linux-release
+          cmake --build --preset linux-release
+
+      - name: Run asset-independent unit tests
+        run: |
+          ./build/linux-release/utils/test/test-utils
+          ./build/linux-release/engine/test/test-engine
+          ./build/linux-release/kernel/test/test-kernel "~[requires-data]"
+          ./build/linux-release/game/test/test-game "~[requires-data]"

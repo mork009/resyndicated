@@ -28,6 +28,7 @@
 #define SYSTEM_SDL_H
 
 #include <SDL3/SDL.h>
+#include <memory>
 #include <queue>
 
 #if defined(_WIN32)
@@ -44,6 +45,11 @@
 #include "rs-engine/io/keys.h"
 
 namespace rs_eng {
+
+#ifdef __linux__
+class LinuxMenuBar;
+struct LinuxMenuState;
+#endif
 
 enum GameMenuAudioCommand {
     kMenuCmdSoundVolUp = 7001,
@@ -218,6 +224,12 @@ protected:
     void *hCheatsMenu_;
 #elif defined(__APPLE__)
     void *macMenuController_ = nullptr;
+#elif defined(__linux__)
+    SDL_Texture *pGameTarget_ = nullptr;
+    std::unique_ptr<LinuxMenuBar> linuxMenuBar_;
+    LinuxMenuState buildLinuxMenuState() const;
+    void renderLinuxFrameBackdrop(int winW, int winH);
+    void updateLinuxCursorVisibility();
 #endif
 
     /*!
@@ -237,6 +249,7 @@ protected:
      * See KeyMod enumeration to know all modifier buttons.
      */
     int keyModState_;
+    void syncKeyModState();
     void toggleFullscreen();
     bool showCoordinates_;
     bool showAgentPaths_;

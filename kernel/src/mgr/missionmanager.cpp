@@ -147,10 +147,10 @@ MissionBriefing *MissionManager::loadBriefing(int n) {
     }
 
     if (!mapManager_.customDataDir().empty()) {
-        std::filesystem::path customBriefing = std::filesystem::path(mapManager_.customDataDir()) / filename;
+        std::filesystem::path customBriefing = rs_utl::File::resolveIgnoreCase(mapManager_.customDataDir(), filename);
         if (!std::filesystem::exists(customBriefing)) {
             std::string defaultFilename = std::format("miss{:02}.dat", n);
-            std::filesystem::path fallbackBriefing = std::filesystem::path(mapManager_.customDataDir()) / defaultFilename;
+            std::filesystem::path fallbackBriefing = rs_utl::File::resolveIgnoreCase(mapManager_.customDataDir(), defaultFilename);
             if (std::filesystem::exists(fallbackBriefing)) {
                 customBriefing = fallbackBriefing;
             }
@@ -387,7 +387,7 @@ bool MissionManager::load_level_data(int n, LevelData::LevelDataAll &level_data,
     } else {
         std::string filename = std::format("game{:02}.dat", n);
         if (!mapManager_.customDataDir().empty()) {
-            std::filesystem::path customGame = std::filesystem::path(mapManager_.customDataDir()) / filename;
+            std::filesystem::path customGame = rs_utl::File::resolveIgnoreCase(mapManager_.customDataDir(), filename);
             if (std::filesystem::exists(customGame)) {
                 return load_level_data(n, level_data, customGame.string(), applyHacks);
             }

@@ -63,6 +63,9 @@ static HWND getHwndFromWindow(SDL_Window *pWindow) {
 #include "rs-engine/appcontext.h"
 #ifdef __APPLE__
 #include "../../ui/game_menu_macos.h"
+#elif defined(__linux__)
+#include "../../ui/game_menu_linux.h"
+#include "../../ui/linux_menu_bar.h"
 #endif
 
 namespace rs_eng {
@@ -906,6 +909,12 @@ SystemSDL::SystemSDL() {
 SystemSDL::~SystemSDL() {
 #ifdef __APPLE__
     removeMacGameMenus(macMenuController_);
+#elif defined(__linux__)
+    linuxMenuBar_.reset();
+    if (pGameTarget_) {
+        SDL_DestroyTexture(pGameTarget_);
+        pGameTarget_ = nullptr;
+    }
 #endif
     if (pCursorTexture_) {
         SDL_DestroyTexture(pCursorTexture_);
@@ -1074,8 +1083,21 @@ void SystemSDL::initialize(bool fullscreen) {
     // initialize the screen to black
     SDL_SetRenderDrawColor(pRenderer_, 0, 0, 0, 255);
     SDL_RenderClear(pRenderer_);
+#ifdef __linux__
+    pGameTarget_ = SDL_CreateTexture(pRenderer_, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
+                                     rs_eng::kScreenWidth, rs_eng::kScreenHeight);
+    if (pGameTarget_ == nullptr) {
+        throw InitializationFailedException(std::format("Critical error, could not create game render target! SDL Error :  {}", SDL_GetError()));
+    }
+    SDL_SetTextureScaleMode(pGameTarget_, SDL_SCALEMODE_NEAREST);
+    linuxMenuBar_ = std::make_unique<LinuxMenuBar>();
+    SDL_SetRenderTarget(pRenderer_, pGameTarget_);
+    SDL_SetRenderDrawColor(pRenderer_, 0, 0, 0, 255);
+    SDL_RenderClear(pRenderer_);
+#else
     // in case we are fullscreen and did not specify dimensions
     SDL_SetRenderLogicalPresentation(pRenderer_, rs_eng::kScreenWidth, rs_eng::kScreenHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+#endif
 
     // Load the cursor sprites
     if (loadCursorSprites()) {
@@ -1113,8 +1135,12 @@ SDL_Window * SystemSDL::createWindow(bool fullscreen) {
                              rs_eng::kScreenWidth, rs_eng::kScreenHeight,
                              SDL_WINDOW_FULLSCREEN);
     } else {
+        int initH = rs_eng::kScreenHeight;
+#ifdef __linux__
+        initH += LinuxMenuBar::kBarHeight;
+#endif
         sdlWindow = SDL_CreateWindow("ReSyndicated - " RS_VERSION_STRING,
-                          rs_eng::kScreenWidth, rs_eng::kScreenHeight,
+                          rs_eng::kScreenWidth, initH,
                           SDL_WINDOW_RESIZABLE);
         if (sdlWindow) {
             SDL_SetWindowPosition(sdlWindow, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
@@ -1138,11 +1164,15 @@ SDL_Window * SystemSDL::createWindow(bool fullscreen) {
 }
 
 void SystemSDL::showError(const char *errorMsg) {
+    RSERR(Log::k_FLG_IO, "SystemSDL", "showError", ("%s", errorMsg));
+#ifdef __linux__
+    showLinuxMessageBox(SDL_MESSAGEBOX_ERROR, "Error in ReSyndicated", errorMsg, pWindow_);
+#else
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,
                                 "Error in ReSyndicated",
                                 errorMsg,
                                 pWindow_);
-    RSERR(Log::k_FLG_IO, "SystemSDL", "showError", (errorMsg));
+#endif
 }
 
 #ifdef _WIN32
@@ -1204,11 +1234,120 @@ bool SystemSDL::browseFile(const char *title, const char *filterDesc, const char
  * @return True if ok.
  */
 bool SystemSDL::clearScreen() {
+#ifdef __linux__
+    if (pGameTarget_) {
+        SDL_SetRenderTarget(pRenderer_, pGameTarget_);
+    }
+#endif
     SDL_SetRenderDrawColor(pRenderer_, 0x00, 0x00, 0x00, 0xFF);
     return SDL_RenderClear(pRenderer_);
 }
 
-void SystemSDL::updateScreen() {        
+#ifdef __linux__
+LinuxMenuState SystemSDL::buildLinuxMenuState() const {
+    LinuxMenuState state;
+    if (pWindow_) {
+        int winW = rs_eng::kScreenWidth;
+        int winH = rs_eng::kScreenHeight + LinuxMenuBar::kBarHeight;
+        SDL_GetWindowSize(pWindow_, &winW, &winH);
+        state.gameWidth = winW;
+        state.gameHeight = std::max(1, winH - LinuxMenuBar::kBarHeight);
+        state.isFullscreen = (SDL_GetWindowFlags(pWindow_) & SDL_WINDOW_FULLSCREEN) != 0;
+    }
+    for (int s = 1; s <= 4; ++s) {
+        state.scaleAllowed[s] = isScaleAllowed(s);
+    }
+    state.mapZoom = g_mapZoom;
+
+    if (const SoundManager *snd = SoundManager::singletonPtr()) {
+        state.soundEnabled = !snd->isDisabled();
+        state.soundMuted = snd->isMuted();
+        state.soundVolPct = snd->getVolumePercent();
+    }
+    if (const MusicManager *mus = MusicManager::singletonPtr()) {
+        state.musicEnabled = !mus->isDisabled();
+        state.musicMuted = mus->isMuted();
+        state.musicVolPct = mus->getVolumePercent();
+    }
+
+    state.showCoords = showCoordinates_;
+    state.showPaths = showAgentPaths_;
+    state.showStats = showStats_;
+    state.allowPausePanning = allowPausePanning_;
+    state.invulnerability = invulnerabilityEnabled_;
+    return state;
+}
+
+void SystemSDL::renderLinuxFrameBackdrop(int winW, int winH) {
+    if (!pRenderer_) return;
+    SDL_SetRenderTarget(pRenderer_, nullptr);
+    int outW = winW;
+    int outH = winH;
+    SDL_GetRenderOutputSize(pRenderer_, &outW, &outH);
+    const float sx = winW > 0 ? static_cast<float>(outW) / static_cast<float>(winW) : 1.0f;
+    const float sy = winH > 0 ? static_cast<float>(outH) / static_cast<float>(winH) : 1.0f;
+    SDL_SetRenderScale(pRenderer_, sx > 0.0f ? sx : 1.0f, sy > 0.0f ? sy : 1.0f);
+
+    SDL_SetRenderDrawColor(pRenderer_, 0, 0, 0, 255);
+    SDL_RenderClear(pRenderer_);
+
+    if (pGameTarget_) {
+        const SDL_FRect dst = computeLinuxGameRect(winW, winH, LinuxMenuBar::kBarHeight);
+        SDL_RenderTexture(pRenderer_, pGameTarget_, nullptr, &dst);
+    }
+    if (linuxMenuBar_) {
+        linuxMenuBar_->render(pRenderer_, winW, winH, buildLinuxMenuState());
+    }
+    SDL_SetRenderScale(pRenderer_, 1.0f, 1.0f);
+}
+
+void SystemSDL::updateLinuxCursorVisibility() {
+    if (!pCursorTexture_) return;
+    const bool wantSystem = linuxMenuBar_ && linuxMenuBar_->wantsSystemCursor();
+    if (wantSystem) {
+        if (!SDL_CursorVisible()) SDL_ShowCursor();
+    } else {
+        if (SDL_CursorVisible()) SDL_HideCursor();
+    }
+}
+#endif
+
+void SystemSDL::updateScreen() {
+#ifdef __linux__
+    const bool drawGameCursor = cursor_visible_ && mouse_in_window_ &&
+                                (!linuxMenuBar_ || !linuxMenuBar_->wantsSystemCursor());
+    if (pGameTarget_) {
+        SDL_SetRenderTarget(pRenderer_, pGameTarget_);
+    }
+    if (drawGameCursor && pCursorTexture_) {
+        SDL_FRect dst = {
+            static_cast<float>(cursor_x_ - cursor_hs_x_),
+            static_cast<float>(cursor_y_ - cursor_hs_y_),
+            static_cast<float>(kCursorWidth),
+            static_cast<float>(kCursorWidth)
+        };
+        SDL_FRect src = {
+            static_cast<float>(cursor_rect_.x),
+            static_cast<float>(cursor_rect_.y),
+            static_cast<float>(cursor_rect_.w),
+            static_cast<float>(cursor_rect_.h)
+        };
+
+        SDL_RenderTexture(pRenderer_, pCursorTexture_, &src, &dst);
+        update_cursor_ = false;
+    }
+
+    int winW = rs_eng::kScreenWidth;
+    int winH = rs_eng::kScreenHeight + LinuxMenuBar::kBarHeight;
+    if (pWindow_) {
+        SDL_GetWindowSize(pWindow_, &winW, &winH);
+    }
+    renderLinuxFrameBackdrop(winW, winH);
+    SDL_RenderPresent(pRenderer_);
+    if (pGameTarget_) {
+        SDL_SetRenderTarget(pRenderer_, pGameTarget_);
+    }
+#else
     if (cursor_visible_ && mouse_in_window_) {
         SDL_FRect dst = {
             static_cast<float>(cursor_x_ - cursor_hs_x_),
@@ -1229,10 +1368,16 @@ void SystemSDL::updateScreen() {
 
     // Flip screen
     SDL_RenderPresent(pRenderer_);
+#endif
 }
 
 bool SystemSDL::resetRenderTarget() {
-    if (!SDL_SetRenderTarget(pRenderer_, NULL)) {
+#ifdef __linux__
+    SDL_Texture *defaultTarget = pGameTarget_;
+#else
+    SDL_Texture *defaultTarget = NULL;
+#endif
+    if (!SDL_SetRenderTarget(pRenderer_, defaultTarget)) {
         RSERR(Log::k_FLG_GFX, "SystemSDL", "resetRenderTarget", ("Critical error, Could not reset target texture! SDL Error : %s", SDL_GetError()))
         return false;
     }
@@ -1287,6 +1432,9 @@ bool SystemSDL::isScaleAllowed(int scale) const {
 
     int w = rs_eng::kScreenWidth * scale;
     int h = rs_eng::kScreenHeight * scale;
+#ifdef __linux__
+    h += LinuxMenuBar::kBarHeight;
+#endif
 
     return (w <= usableBounds.w && h <= usableBounds.h);
 }
@@ -1319,6 +1467,12 @@ void SystemSDL::setWindowScale(int scale) {
 
     int w = rs_eng::kScreenWidth * scale;
     int h = rs_eng::kScreenHeight * scale;
+#ifdef __linux__
+    if ((SDL_GetWindowFlags(pWindow_) & SDL_WINDOW_FULLSCREEN) != 0) {
+        SDL_SetWindowFullscreen(pWindow_, false);
+    }
+    h += LinuxMenuBar::kBarHeight;
+#endif
     SDL_SetWindowSize(pWindow_, w, h);
     SDL_SetWindowPosition(pWindow_, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 
@@ -1337,16 +1491,27 @@ void SystemSDL::setWindowDimensions(int width, int height) {
     SDL_DisplayID displayID = SDL_GetDisplayForWindow(pWindow_);
     SDL_Rect usableBounds = {0, 0, 0, 0};
     if (displayID != 0 && SDL_GetDisplayUsableBounds(displayID, &usableBounds) && usableBounds.w > 0 && usableBounds.h > 0) {
-        if (width > usableBounds.w || height > usableBounds.h) {
+        int maxH = usableBounds.h;
+#ifdef __linux__
+        maxH = std::max(1, usableBounds.h - LinuxMenuBar::kBarHeight);
+#endif
+        if (width > usableBounds.w || height > maxH) {
             LOG(Log::k_FLG_GFX, "SystemSDL", "setWindowDimensions",
                 ("Requested window size (%dx%d) exceeds display resolution (%dx%d). Clamping.",
-                 width, height, usableBounds.w, usableBounds.h))
+                 width, height, usableBounds.w, maxH))
             width = std::min(width, usableBounds.w);
-            height = std::min(height, usableBounds.h);
+            height = std::min(height, maxH);
         }
     }
 
-    SDL_SetWindowSize(pWindow_, width, height);
+    int targetH = height;
+#ifdef __linux__
+    if ((SDL_GetWindowFlags(pWindow_) & SDL_WINDOW_FULLSCREEN) != 0) {
+        SDL_SetWindowFullscreen(pWindow_, false);
+    }
+    targetH += LinuxMenuBar::kBarHeight;
+#endif
+    SDL_SetWindowSize(pWindow_, width, targetH);
     SDL_SetWindowPosition(pWindow_, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 
 #ifdef _WIN32
@@ -1441,6 +1606,18 @@ void SystemSDL::fillKeyEvent(const SDL_KeyboardEvent &keyEvt, RS_Event &evtOut) 
     evtOut.key.keyMods = keyModState_;
 }
 
+void SystemSDL::syncKeyModState() {
+    const SDL_Keymod sdlMods = SDL_GetModState();
+    int mods = KMD_NONE;
+    if (sdlMods & SDL_KMOD_LSHIFT) mods |= KMD_LSHIFT;
+    if (sdlMods & SDL_KMOD_RSHIFT) mods |= KMD_RSHIFT;
+    if (sdlMods & SDL_KMOD_LCTRL) mods |= KMD_LCTRL;
+    if (sdlMods & SDL_KMOD_RCTRL) mods |= KMD_RCTRL;
+    if (sdlMods & SDL_KMOD_LALT) mods |= KMD_LALT;
+    if (sdlMods & SDL_KMOD_RALT) mods |= KMD_RALT;
+    keyModState_ = mods;
+}
+
 //! Pumps an event from the event queue
 /*!
  * Watch the event queue and dispatch events.
@@ -1481,8 +1658,12 @@ void SystemSDL::handleMenuCommand(int wmId) {
 #ifdef _WIN32
         bool changed = showSettingsDialog(hParent, curDir, newDir, L"ReSyndicated") &&
                        pathsAreDifferent(curDir, newDir);
-#else
+#elif defined(__APPLE__)
         bool changed = chooseMacDataFolder(curDir, newDir);
+#else
+        auto backdrop = [this](int w, int h) { renderLinuxFrameBackdrop(w, h); };
+        bool changed = runLinuxSettingsDialog(pWindow_, pRenderer_, backdrop, curDir, newDir);
+        resetRenderTarget();
 #endif
         if (changed) {
             rs_utl::File::setOriginalDataFolder(newDir);
@@ -1508,6 +1689,9 @@ void SystemSDL::handleMenuCommand(int wmId) {
         int curH = rs_eng::kScreenHeight;
         if (pWindow_) {
             SDL_GetWindowSize(pWindow_, &curW, &curH);
+#ifdef __linux__
+            curH = std::max(rs_eng::kScreenHeight, curH - LinuxMenuBar::kBarHeight);
+#endif
         }
         SDL_DisplayID dispId = pWindow_ ? SDL_GetDisplayForWindow(pWindow_) : 0;
         SDL_Rect usableBounds = {0, 0, 0, 0};
@@ -1516,15 +1700,33 @@ void SystemSDL::handleMenuCommand(int wmId) {
         if (dispId != 0 && SDL_GetDisplayUsableBounds(dispId, &usableBounds) && usableBounds.w > 0 && usableBounds.h > 0) {
             maxW = usableBounds.w;
             maxH = usableBounds.h;
+#ifdef __linux__
+            maxH = std::max(rs_eng::kScreenHeight, usableBounds.h - LinuxMenuBar::kBarHeight);
+#endif
         }
         int newW = curW;
         int newH = curH;
-        if (showCustomSizeDialog(hParent, newW, newH, rs_eng::kScreenWidth, rs_eng::kScreenHeight, maxW, maxH)) {
+#ifdef __linux__
+        auto backdrop = [this](int w, int h) { renderLinuxFrameBackdrop(w, h); };
+        const bool accepted = runLinuxCustomSizeDialog(pWindow_, pRenderer_, backdrop,
+                                                       newW, newH,
+                                                       rs_eng::kScreenWidth, rs_eng::kScreenHeight,
+                                                       maxW, maxH);
+        resetRenderTarget();
+#else
+        const bool accepted = showCustomSizeDialog(hParent, newW, newH,
+                                                   rs_eng::kScreenWidth, rs_eng::kScreenHeight,
+                                                   maxW, maxH);
+#endif
+        if (accepted) {
             setWindowDimensions(newW, newH);
             int actualW = newW;
             int actualH = newH;
             if (pWindow_) {
                 SDL_GetWindowSize(pWindow_, &actualW, &actualH);
+#ifdef __linux__
+                actualH = std::max(1, actualH - LinuxMenuBar::kBarHeight);
+#endif
             }
             if (AppContext::singletonPtr()) {
                 g_Ctx.updateWindowSize(actualW, actualH);
@@ -1556,7 +1758,14 @@ void SystemSDL::handleMenuCommand(int wmId) {
         pendingEvents_.push(evt);
     } else if (wmId == 4004) {
         double curZoom = g_mapZoom;
-        if (showCustomZoomDialog(hParent, curZoom)) {
+#ifdef __linux__
+        auto backdrop = [this](int w, int h) { renderLinuxFrameBackdrop(w, h); };
+        const bool accepted = runLinuxCustomZoomDialog(pWindow_, pRenderer_, backdrop, curZoom);
+        resetRenderTarget();
+#else
+        const bool accepted = showCustomZoomDialog(hParent, curZoom);
+#endif
+        if (accepted) {
             setMapZoom(curZoom);
             if (AppContext::singletonPtr()) {
                 g_Ctx.updateMapZoom(g_mapZoom);
@@ -1575,7 +1784,13 @@ void SystemSDL::handleMenuCommand(int wmId) {
     } else if (wmId == 5004) {
         setAllowPausePanning(!allowPausePanning_);
     } else if (wmId == 6001) {
+#ifdef __linux__
+        auto backdrop = [this](int w, int h) { renderLinuxFrameBackdrop(w, h); };
+        runLinuxAboutDialog(pWindow_, pRenderer_, backdrop);
+        resetRenderTarget();
+#else
         showGameAboutDialog(hParent);
+#endif
     } else if (wmId == kMenuCmdSoundVolUp || wmId == kMenuCmdSoundVolDown || wmId == kMenuCmdSoundMute ||
                (wmId >= kMenuCmdSoundPreset0 && wmId <= kMenuCmdSoundPreset100)) {
         if (SoundManager *snd = SoundManager::singletonPtr(); snd && !snd->isDisabled()) {
@@ -1624,9 +1839,47 @@ bool SystemSDL::pumpEvents(RS_Event &evtOut) {
     evtOut.type = EVT_NONE;
 
     while (evtOut.type == EVT_NONE && SDL_PollEvent(&evtIn)) {
+#ifdef __linux__
+        int winW = rs_eng::kScreenWidth;
+        int winH = rs_eng::kScreenHeight + LinuxMenuBar::kBarHeight;
+        if (pWindow_) {
+            SDL_GetWindowSize(pWindow_, &winW, &winH);
+        }
+        if (linuxMenuBar_) {
+            int menuCmd = 0;
+            const bool consumed = linuxMenuBar_->handleEvent(evtIn, winW, winH, buildLinuxMenuState(), menuCmd);
+            updateLinuxCursorVisibility();
+            if (menuCmd != 0) {
+                handleMenuCommand(menuCmd);
+                syncKeyModState();
+                updateLinuxCursorVisibility();
+            }
+            if (consumed) {
+                continue;
+            }
+        }
+        if (evtIn.type == SDL_EVENT_MOUSE_BUTTON_DOWN || evtIn.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+            float gx = 0.0f, gy = 0.0f;
+            if (!windowToLinuxGameCoords(evtIn.button.x, evtIn.button.y, winW, winH,
+                                         LinuxMenuBar::kBarHeight, gx, gy)) {
+                continue;
+            }
+            evtIn.button.x = gx;
+            evtIn.button.y = gy;
+        } else if (evtIn.type == SDL_EVENT_MOUSE_MOTION) {
+            float gx = 0.0f, gy = 0.0f;
+            if (!windowToLinuxGameCoords(evtIn.motion.x, evtIn.motion.y, winW, winH,
+                                         LinuxMenuBar::kBarHeight, gx, gy)) {
+                continue;
+            }
+            evtIn.motion.x = gx;
+            evtIn.motion.y = gy;
+        }
+#else
         if (pRenderer_) {
             SDL_ConvertEventToRenderCoordinates(pRenderer_, &evtIn);
         }
+#endif
 
         switch (evtIn.type) {
         case SDL_EVENT_QUIT:
@@ -1643,6 +1896,16 @@ bool SystemSDL::pumpEvents(RS_Event &evtOut) {
             break;
         case SDL_EVENT_KEY_DOWN:
             {
+#ifdef __linux__
+                // Keep Linux keyboard shortcuts working alongside the in-window menu bar
+                if (const int command = getLinuxShortcutCommand(evtIn.key)) {
+                    if (!evtIn.key.repeat) {
+                        handleMenuCommand(command);
+                        syncKeyModState();
+                    }
+                    break;
+                }
+#endif
                 switch(evtIn.key.key) {
                     case SDLK_RSHIFT:
                         keyModState_ = keyModState_ | KMD_RSHIFT;
@@ -1725,16 +1988,37 @@ bool SystemSDL::pumpEvents(RS_Event &evtOut) {
             {
                 float mx = 0.0f, my = 0.0f;
                 SDL_GetMouseState(&mx, &my);
+#ifdef __linux__
+                int winW = rs_eng::kScreenWidth;
+                int winH = rs_eng::kScreenHeight + LinuxMenuBar::kBarHeight;
+                if (pWindow_) {
+                    SDL_GetWindowSize(pWindow_, &winW, &winH);
+                }
+                float gx = 0.0f, gy = 0.0f;
+                if (windowToLinuxGameCoords(mx, my, winW, winH, LinuxMenuBar::kBarHeight, gx, gy)) {
+                    cursor_x_ = static_cast<int>(std::round(gx));
+                    cursor_y_ = static_cast<int>(std::round(gy));
+                    update_cursor_ = true;
+                }
+                updateLinuxCursorVisibility();
+#else
                 if (pRenderer_) {
                     SDL_RenderCoordinatesFromWindow(pRenderer_, mx, my, &mx, &my);
                 }
                 cursor_x_ = static_cast<int>(std::round(mx));
                 cursor_y_ = static_cast<int>(std::round(my));
                 update_cursor_ = true;
+#endif
             }
             break;
         case SDL_EVENT_WINDOW_MOUSE_LEAVE:
             mouse_in_window_ = false;
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            keyModState_ = KMD_NONE;
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            syncKeyModState();
             break;
 #ifdef _WIN32
         case SDL_EVENT_WINDOW_MOVED:
@@ -2058,6 +2342,29 @@ bool SystemSDL::loadCursorSprites() {
  * \return See SDL_GetMouseState.
  */
 uint32_t SystemSDL::getMousePos(Point2D &point) {
+#ifdef __linux__
+    if (linuxMenuBar_ && linuxMenuBar_->wantsSystemCursor()) {
+        point.x = rs_eng::kScreenWidth / 2;
+        point.y = rs_eng::kScreenHeight / 2;
+        return 0;
+    }
+    float wx = 0.0f, wy = 0.0f;
+    SDL_MouseButtonFlags state = SDL_GetMouseState(&wx, &wy);
+    int winW = rs_eng::kScreenWidth;
+    int winH = rs_eng::kScreenHeight + LinuxMenuBar::kBarHeight;
+    if (pWindow_) {
+        SDL_GetWindowSize(pWindow_, &winW, &winH);
+    }
+    float gx = 0.0f, gy = 0.0f;
+    if (windowToLinuxGameCoords(wx, wy, winW, winH, LinuxMenuBar::kBarHeight, gx, gy)) {
+        point.x = static_cast<int>(gx);
+        point.y = static_cast<int>(gy);
+    } else {
+        point.x = rs_eng::kScreenWidth / 2;
+        point.y = rs_eng::kScreenHeight / 2;
+    }
+    return static_cast<uint32_t>(state);
+#else
     float wx = 0.0f, wy = 0.0f;
     SDL_MouseButtonFlags state = SDL_GetMouseState(&wx, &wy);
     if (pRenderer_) {
@@ -2071,6 +2378,7 @@ uint32_t SystemSDL::getMousePos(Point2D &point) {
         point.y = static_cast<int>(wy);
     }
     return static_cast<uint32_t>(state);
+#endif
 }
 
 void SystemSDL::hideCursor() {

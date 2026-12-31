@@ -140,9 +140,58 @@ jobs:
             build/macos/PackageOutput/*.sha256
           if-no-files-found: error
 
+  build-linux:
+    name: Build & Package Linux x86_64
+    # SDL3 is packaged since Ubuntu 26.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            cmake ninja-build g++ libsdl3-dev libsdl3-image-dev libpng-dev \
+            libcli11-dev libutfcpp-dev catch2
+
+      - name: Configure and build (Release)
+        run: |
+          cmake --preset linux-release
+          cmake --build --preset linux-release
+
+      - name: Run asset-independent unit tests
+        run: |
+          ./build/linux-release/utils/test/test-utils
+          ./build/linux-release/engine/test/test-engine
+          ./build/linux-release/kernel/test/test-kernel "~[requires-data]"
+          ./build/linux-release/game/test/test-game "~[requires-data]"
+
+      - name: Package Release archive
+        run: cmake --build --preset linux-release --target package
+
+      - name: Verify that the packaged game starts
+        run: |
+          mkdir package-test
+          tar -xzf build/linux-release/PackageOutput/*.tar.gz -C package-test --strip-components=1
+          ./package-test/resynd_game --help
+          test -f package-test/data/ref/characters.dat
+
+      - name: Upload Linux release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-linux-x86_64
+          path: |
+            build/linux-release/PackageOutput/*.tar.gz
+            build/linux-release/PackageOutput/*.sha256
+          if-no-files-found: error
+
   publish-release:
     name: Publish GitHub Release
-    needs: [ build-windows, build-macos ]
+    needs: [ build-windows, build-macos, build-linux ]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -167,7 +216,7 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
-          mapfile -t FILES < <(find release-assets -type f \( -name '*.zip' -o -name '*.sha256' \) | sort)
+          mapfile -t FILES < <(find release-assets -type f \( -name '*.zip' -o -name '*.tar.gz' -o -name '*.sha256' \) | sort)
           if [ ${#FILES[@]} -eq 0 ]; then
             echo "ERROR: No release files downloaded"
             exit 1
